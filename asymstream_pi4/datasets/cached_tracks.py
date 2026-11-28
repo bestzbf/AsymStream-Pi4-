@@ -33,6 +33,7 @@ class CachedTier2TrackDataset(Dataset):
         cache_dir: str | Path | Sequence[str | Path],
         seq_len: int = 256,
         group_size: Optional[int] = None,
+        align_gt_scale: bool = True,
         augment_periodic_roll: bool = False,
         aug_occl_prob: float = 0.40,
         aug_min_occl: int = 32,
@@ -42,6 +43,7 @@ class CachedTier2TrackDataset(Dataset):
         self.cache_dir = self.cache_dirs[0] if self.cache_dirs else Path(".")
         self.seq_len = seq_len
         self.group_size = group_size
+        self.align_gt_scale = bool(align_gt_scale)
         self.augment_periodic_roll = bool(augment_periodic_roll)
         self.aug_occl_prob = float(aug_occl_prob)
         self.aug_min_occl = int(aug_min_occl)
@@ -50,10 +52,29 @@ class CachedTier2TrackDataset(Dataset):
         for d in self.cache_dirs:
             if d.exists():
                 self.files.extend(sorted(d.glob("*.npz")))
+        self._seq_scales: List[float] = []
         self._index: List[Tuple[int, int, int]] = []  # (file_idx, track_or_group_start, start_t)
         for f_i, fpath in enumerate(self.files):
             with np.load(fpath) as d:
                 n_q, t_len = d["gt_3d"].shape[:2]
+                scale = 1.0
+                is_sup = float(d["is_supervised"]) if "is_supervised" in d else 1.0
+                if self.align_gt_scale and is_sup > 0.5:
+                    raw_arr = d["raw_3d"]
+                    gt_arr = d["gt_3d"]
+                    vis_mask = (
+                        (d["gt_vis"] > 0.5)
+                        & (d["valid"] > 0.5)
+                        & np.isfinite(raw_arr).all(axis=-1)
+                        & np.isfinite(gt_arr).all(axis=-1)
+                    )
+                    if np.any(vis_mask):
+                        rn = np.linalg.norm(raw_arr[vis_mask], axis=-1)
+                        gn = np.linalg.norm(gt_arr[vis_mask], axis=-1)
+                        ok = (rn > 1e-3) & (gn > 1e-3)
+                        if np.any(ok):
+                            scale = float(np.clip(np.median(rn[ok]) / max(float(np.median(gn[ok])), 1e-6), 0.25, 4.0))
+            self._seq_scales.append(scale)
             if n_q == 0 or t_len < 8:
                 continue
             t_starts = (
@@ -98,6 +119,9 @@ class CachedTier2TrackDataset(Dataset):
             raw_3d = d["raw_3d"][sl, st:end].astype(np.float32)
             ref_3d = d["ref_3d"][sl, st:end].astype(np.float32) if "ref_3d" in d else raw_3d
             gt_3d = d["gt_3d"][sl, st:end].astype(np.float32)
+            seq_scale = self._seq_scales[f_i]
+            if seq_scale != 1.0:
+                gt_3d = (gt_3d * seq_scale).astype(np.float32)
             gt_vis = d["gt_vis"][sl, st:end].astype(np.float32)
             valid = d["valid"][sl, st:end].astype(np.float32)
             seam = d["seam_mask"][st:end].astype(np.float32)

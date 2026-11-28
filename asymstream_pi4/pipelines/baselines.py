@@ -10,7 +10,7 @@ import torch
 import torch.nn.functional as F
 
 from ..config import ExperimentConfig
-from ..geometry.sim3_stitcher import DynamicMaskedSim3Stitcher, interpolate_poses_se3
+from ..geometry.sim3_stitcher import DynamicMaskedSim3Stitcher, Sim3Transform, interpolate_poses_se3
 from ..memory.window_scheduler import HybridWindowScheduler
 from ..pi4_adapter import FrozenPi4Adapter
 from .base import Streaming4DOutput, canonicalize_world_to_frame0
@@ -47,6 +47,71 @@ def _sample_dense_tracks(
     svis = F.grid_sample(tvis, grid, align_corners=False)[:, 0, 0, :].permute(1, 0).numpy()
     sconf = F.grid_sample(tconf, grid, align_corners=False)[:, 0, 0, :].permute(1, 0).numpy()
     return s2d, s3d, svis, sconf
+
+
+def _sample_and_lift_sparse_tracks_gpu(
+    dense_2d: torch.Tensor,          # [T, H_d, W_d, 2]
+    dense_vis: torch.Tensor,         # [T, H_d, W_d]
+    dense_conf: torch.Tensor,        # [T, H_d, W_d]
+    local_points: torch.Tensor,      # [1, T, H, W, 3]
+    camera_poses: torch.Tensor,      # [1, T, 4, 4]
+    metric_scale: torch.Tensor,      # [1]
+    query_points_2d: np.ndarray,     # [N_q, 2]
+    sim3: Optional[Sim3Transform] = None,
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Sample sparse query coordinates on GPU first, then 3D-lift and Sim(3)-align only those [N_q, T] points."""
+    t_len, h_d, w_d, _ = dense_2d.shape
+    n_q = int(len(query_points_2d))
+    if n_q == 0 or t_len == 0:
+        return (
+            np.zeros((n_q, t_len, 2), dtype=np.float32),
+            np.zeros((n_q, t_len, 3), dtype=np.float32),
+            np.zeros((n_q, t_len), dtype=np.float32),
+            np.zeros((n_q, t_len), dtype=np.float32),
+        )
+
+    device = dense_2d.device
+    q_t = torch.as_tensor(query_points_2d, device=device, dtype=torch.float32)
+    gx = (q_t[:, 0] + 0.5) * (2.0 / w_d) - 1.0
+    gy = (q_t[:, 1] + 0.5) * (2.0 / h_d) - 1.0
+    grid_q = torch.stack((gx, gy), dim=-1).view(1, 1, n_q, 2).expand(t_len, -1, -1, -1)
+
+    s2d_t = F.grid_sample(dense_2d.permute(0, 3, 1, 2).float(), grid_q, align_corners=False)[
+        :, :, 0, :
+    ].permute(0, 2, 1)  # [T, N_q, 2]
+    svis_t = F.grid_sample(dense_vis.unsqueeze(1).float(), grid_q, align_corners=False)[:, 0, 0, :]
+    sconf_t = F.grid_sample(dense_conf.unsqueeze(1).float(), grid_q, align_corners=False)[:, 0, 0, :]
+
+    _, _, lp_h, lp_w, _ = local_points.shape
+    l_dev = local_points.device
+    s2d_l = s2d_t.to(device=l_dev, dtype=local_points.dtype)
+    l_gx = (s2d_l[..., 0] + 0.5) * (2.0 / lp_w) - 1.0
+    l_gy = (s2d_l[..., 1] + 0.5) * (2.0 / lp_h) - 1.0
+    l_grid = torch.stack((l_gx, l_gy), dim=-1).unsqueeze(1)  # [T, 1, N_q, 2]
+
+    sampled_lp = F.grid_sample(
+        local_points[0].permute(0, 3, 1, 2),
+        l_grid,
+        align_corners=False,
+    )[:, :, 0, :].permute(0, 2, 1)  # [T, N_q, 3]
+    c2w = camera_poses[0].to(device=l_dev, dtype=local_points.dtype)
+    mscale = metric_scale.to(device=l_dev, dtype=local_points.dtype).view(1, 1, 1)
+    world_t = (torch.einsum("tij,tnj->tni", c2w[:, :3, :3], sampled_lp) + c2w[:, None, :3, 3]) * mscale
+    inside = (
+        (s2d_l[..., 0] >= 0)
+        & (s2d_l[..., 0] <= lp_w - 1)
+        & (s2d_l[..., 1] >= 0)
+        & (s2d_l[..., 1] <= lp_h - 1)
+    )
+    world_t = world_t.masked_fill(~inside[..., None], float("nan"))
+
+    s2d_np = s2d_t.permute(1, 0, 2).cpu().numpy().astype(np.float32)
+    s3d_np = world_t.permute(1, 0, 2).cpu().numpy().astype(np.float32)
+    svis_np = svis_t.permute(1, 0).cpu().numpy().astype(np.float32)
+    sconf_np = sconf_t.permute(1, 0).cpu().numpy().astype(np.float32)
+    if sim3 is not None:
+        s3d_np = sim3.apply_points(s3d_np).astype(np.float32)
+    return s2d_np, s3d_np, svis_np, sconf_np
 
 
 def _world_points_from_local(local_points: np.ndarray, c2w: np.ndarray, metric_scale: float) -> np.ndarray:
@@ -426,24 +491,33 @@ class NaiveChunkPi4Pipeline:
                 unique_qf = sorted(set(int(q) for q in current_q_frame[active_mask]))
                 for qf in unique_qf:
                     pts_mask = active_mask & (current_q_frame == qf)
-                    tr2d, vis, tconf = self.adapter.track_from_query_frame(qf, t_feats, g_idx)
-                    local_3d = self.adapter.model.lift_tracks(
-                        tr2d.unsqueeze(0),
-                        chunk_geo["local_points"],
-                        chunk_geo["camera_poses"],
+                    if qf in g_idx and qf > g_idx[0]:
+                        orig_g_idx = [t for t in g_idx if t >= qf]
+                        orig_pos = [g_idx.index(t) for t in orig_g_idx]
+                    else:
+                        orig_g_idx = g_idx
+                        orig_pos = list(range(len(g_idx)))
+
+                    tr2d, vis, tconf = self.adapter.track_from_query_frame(
+                        qf, t_feats[orig_pos], orig_g_idx
+                    )
+                    s2d, s3d, svis, sconf = _sample_and_lift_sparse_tracks_gpu(
+                        tr2d,
+                        vis,
+                        tconf,
+                        chunk_geo["local_points"][:, orig_pos],
+                        chunk_geo["camera_poses"][:, orig_pos],
                         chunk_geo["metric_scale"],
-                    )[0].cpu().numpy()
-                    if step.chunk_idx > 0 and step.overlap_indices:
-                        local_3d = sim3.apply_points(local_3d).astype(np.float32)  # type: ignore[name-defined]
-                    s2d, s3d, svis, sconf = _sample_dense_tracks(
-                        tr2d.cpu().numpy(),
-                        local_3d,
-                        vis.cpu().numpy(),
-                        tconf.cpu().numpy(),
                         current_q_px[pts_mask],
+                        sim3=(sim3 if (step.chunk_idx > 0 and step.overlap_indices) else None),
                     )
                     assert out_2d is not None and out_3d is not None and out_vis is not None and out_tconf is not None
-                    for l_i, t_global in enumerate(g_idx):
+                    if step.chunk_idx == 0 and orig_g_idx[0] > g_idx[0]:
+                        for t_pre in g_idx:
+                            if t_pre < orig_g_idx[0]:
+                                out_2d[pts_mask, t_pre] = current_q_px[pts_mask]
+                                out_3d[pts_mask, t_pre] = s3d[:, 0]
+                    for l_i, t_global in enumerate(orig_g_idx):
                         if t_global in step.new_indices or step.chunk_idx == 0:
                             out_2d[pts_mask, t_global] = s2d[:, l_i]
                             out_3d[pts_mask, t_global] = s3d[:, l_i]

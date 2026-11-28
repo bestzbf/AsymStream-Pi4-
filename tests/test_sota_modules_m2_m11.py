@@ -453,3 +453,64 @@ def test_legacy_configs_keep_new_switches_off_and_mock_full_pipeline_e2e():
     assert out.extra is not None
     assert int(out.extra["gcr_triggers"]) >= 1
     assert int(out.extra["twopass_triggers"]) >= 1
+
+
+def test_sparse_first_gpu_track_lifting_matches_dense_pi4():
+    from asymstream_pi4.geometry.sim3_stitcher import Sim3Transform
+    from asymstream_pi4.pipelines.baselines import _sample_and_lift_sparse_tracks_gpu, _sample_dense_tracks
+
+    torch.manual_seed(21)
+    t_len, h, w = 6, 32, 48
+    dense_2d = torch.stack(
+        (
+            torch.linspace(2.0, w - 3.0, w).view(1, 1, w).expand(t_len, h, w),
+            torch.linspace(2.0, h - 3.0, h).view(1, h, 1).expand(t_len, h, w),
+        ),
+        dim=-1,
+    ) + 0.15 * torch.randn(t_len, h, w, 2)
+    dense_2d[:, 10, 10, 0] = w + 5.0  # force track at (10, 10) out-of-bounds -> NaN after lift
+    dense_2d[:, 10, 10, 1] = h + 5.0
+    dense_vis = torch.rand(t_len, h, w)
+    dense_conf = torch.rand(t_len, h, w)
+    local_pts = torch.randn(1, t_len, h, w, 3)
+    local_pts[..., 2] = local_pts[..., 2].abs() + 1.0
+    c2w = torch.eye(4).view(1, 1, 4, 4).repeat(1, t_len, 1, 1)
+    c2w[0, :, :3, 3] = torch.linspace(0.0, 0.5, t_len).unsqueeze(-1)
+    mscale = torch.tensor([1.75], dtype=torch.float32)
+
+    q_pts = np.array([[5.4, 8.2], [22.1, 17.6], [40.3, 25.0], [10.0, 10.0]], dtype=np.float32)
+    sim3 = Sim3Transform(scale=1.2, rotation=np.eye(3), translation=np.array([0.3, -0.2, 0.1]))
+
+    # Dense reference (mirroring Pi4.lift_tracks + _sample_dense_tracks)
+    c2w_d = c2w[0]
+    world_dense = (
+        torch.einsum("tij,thwj->thwi", c2w_d[:, :3, :3], local_pts[0])
+        + c2w_d[:, None, None, :3, 3]
+    ) * mscale.view(1, 1, 1, 1)
+    # Use sampled coords for exact grid_sample comparability inside reference
+    s2d_d, _, _, _ = _sample_dense_tracks(
+        dense_2d.numpy(), world_dense.numpy(), dense_vis.numpy(), dense_conf.numpy(), q_pts
+    )
+    ref_world = []
+    for n in range(len(q_pts)):
+        # Sample world_dense indirectly via local_pts at s2d_d (same bilinear steps)
+        u, v = torch.from_numpy(s2d_d[n, :, 0]), torch.from_numpy(s2d_d[n, :, 1])
+        gx = (u + 0.5) * (2.0 / w) - 1.0
+        gy = (v + 0.5) * (2.0 / h) - 1.0
+        g = torch.stack((gx, gy), dim=-1).view(t_len, 1, 1, 2)
+        lp = torch.nn.functional.grid_sample(local_pts[0].permute(0, 3, 1, 2), g, align_corners=False)[
+            :, :, 0, 0
+        ]
+        w_n = (torch.einsum("tij,tj->ti", c2w_d[:, :3, :3], lp) + c2w_d[:, :3, 3]) * mscale
+        inside = (u >= 0) & (u <= w - 1) & (v >= 0) & (v <= h - 1)
+        w_n[~inside] = float("nan")
+        ref_world.append(sim3.apply_points(w_n.numpy()))
+    ref_s3d = np.stack(ref_world, axis=0)
+
+    s2d_fast, s3d_fast, svis_fast, sconf_fast = _sample_and_lift_sparse_tracks_gpu(
+        dense_2d, dense_vis, dense_conf, local_pts, c2w, mscale, q_pts, sim3=sim3
+    )
+    assert np.allclose(s2d_fast, s2d_d, atol=1e-4)
+    assert np.isnan(s3d_fast[3]).all()
+    assert np.allclose(s3d_fast[:3], ref_s3d[:3], atol=1e-4)
+    assert np.isfinite(svis_fast).all() and np.isfinite(sconf_fast).all()

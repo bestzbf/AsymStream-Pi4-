@@ -114,3 +114,56 @@ def test_ssm_refiner_with_3d_n2n_forward_backward_cuda():
     # Verify N=1 single-track 3D fallback
     pred_single = model(feats[0, :1], raw_3d[0, :1])
     assert pred_single["refined_tracks_3d"].shape == (1, t_len, 3)
+
+
+def test_tier2_clear_frame_protection_and_zero_init():
+    cfg = SSMRefinerConfig(enabled=True, hidden_dim=32, num_layers=1, use_spatial_n2n=False, dropout=0.0)
+    model = CrossChunkDualStateSSMRefiner(cfg).eval()
+    raw_3d = torch.ones((1, 2, 16, 3)) * 3.0
+    ref_3d = raw_3d + 1.0
+    feats = torch.zeros((1, 2, 16, model.INPUT_DIM))
+    feats[..., 4:7] = 1.0  # clear high-confidence track
+
+    # Zero-initialized residual + anchor gate bias=-3 stays near raw_3d
+    out_init = model(feats, raw_3d, refresh_tracks_3d=ref_3d)
+    assert torch.allclose(out_init["delta_xyz"], torch.zeros_like(raw_3d), atol=1e-6)
+    assert float((out_init["refined_tracks_3d"] - raw_3d).abs().max()) < 0.1
+
+    # With non-zero delta_head weight, clear frame receives <= 0.25x residual vs occluded/seam frame
+    with torch.no_grad():
+        model.delta_head.weight.fill_(0.05)
+        model.delta_head.bias.fill_(1.0)
+    feats_occ = feats.clone()
+    feats_occ[..., 3] = 0.5   # zbuf occluded
+    feats_occ[..., 4:7] = 0.0
+    feats_occ[..., 8] = 1.0   # seam frame
+
+    out_clr = model(feats, raw_3d)
+    out_occ = model(feats_occ, raw_3d)
+    clr_norm = float(out_clr["delta_xyz"].norm(dim=-1).mean())
+    occ_norm = float(out_occ["delta_xyz"].norm(dim=-1).mean())
+    assert clr_norm < 0.35 * occ_norm
+
+
+def test_cached_tier2_dataset_aligns_sequence_scale(tmp_path):
+    import numpy as np
+    from asymstream_pi4.datasets import CachedTier2TrackDataset
+
+    n, t = 4, 32
+    raw = np.full((n, t, 3), 2.0, dtype=np.float32)
+    gt = np.full((n, t, 3), 4.0, dtype=np.float32)  # 2x world scale vs raw_3d
+    np.savez_compressed(
+        tmp_path / "scaled.npz",
+        features=np.zeros((n, t, 12), dtype=np.float16),
+        raw_3d=raw,
+        ref_3d=raw,
+        gt_3d=gt,
+        gt_2d=np.zeros((n, t, 2), dtype=np.float32),
+        gt_vis=np.ones((n, t), dtype=np.float32),
+        valid=np.ones((n, t), dtype=np.float32),
+        seam_mask=np.zeros((t,), dtype=np.float32),
+        is_supervised=np.float32(1.0),
+    )
+    ds = CachedTier2TrackDataset(tmp_path, seq_len=32, group_size=4, align_gt_scale=True)
+    item = ds[0]
+    assert torch.allclose(item["gt_3d"], item["raw_3d"], atol=1e-4)

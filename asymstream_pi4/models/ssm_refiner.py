@@ -605,6 +605,7 @@ class CrossChunkDualStateSSMRefiner(nn.Module):
             nn.GELU(),
         )
         self.delta_head = nn.Linear(d, 3)
+        self.res_gate_head = nn.Linear(d, 1)
         self.anchor_gate_head = nn.Linear(d, 1)
         self.vis_head = nn.Linear(d, 1)
         self.ego_logz_head = (
@@ -616,12 +617,19 @@ class CrossChunkDualStateSSMRefiner(nn.Module):
 
         nn.init.zeros_(self.delta_head.weight)
         nn.init.zeros_(self.delta_head.bias)
+        nn.init.zeros_(self.res_gate_head.weight)
+        nn.init.constant_(self.res_gate_head.bias, -2.0)
+        nn.init.zeros_(self.anchor_gate_head.weight)
+        nn.init.constant_(self.anchor_gate_head.bias, -3.0)
+        nn.init.zeros_(self.vis_head.weight)
+        nn.init.zeros_(self.vis_head.bias)
 
     def forward(
         self,
         features: torch.Tensor,
         raw_tracks_3d: torch.Tensor,
         refresh_tracks_3d: Optional[torch.Tensor] = None,
+        vis_prior: Optional[torch.Tensor] = None,
     ) -> Dict[str, torch.Tensor]:
         """Refine cross-chunk 3D point tracks and visibility logits.
 
@@ -656,9 +664,24 @@ class CrossChunkDualStateSSMRefiner(nn.Module):
                 h_traj = h_traj_4d.reshape(bsz * n_pts, t_len, d)
 
         fused = self.cross_fuse(torch.cat((h_traj, h_vis), dim=-1))
-        delta_xyz = self.delta_head(fused).view(bsz, n_pts, t_len, 3)
+        mot_c = feats_4d[..., 4:5].clamp(0.0, 1.0)
+        geo_c = feats_4d[..., 5:6].clamp(0.0, 1.0)
+        dino_c = feats_4d[..., 6:7].clamp(0.0, 1.0)
+        z_surf = torch.exp(-feats_4d[..., 3:4].abs() / max(float(self.cfg.zbuffer_tau) * 2.0, 0.05))
+        seam_f = feats_4d[..., 8:9].clamp(0.0, 1.0)
+        clear_conf = (mot_c * geo_c * dino_c * z_surf * (1.0 - 0.85 * seam_f)).clamp(0.0, 1.0)
+
+        res_gate = torch.sigmoid(self.res_gate_head(fused)).view(bsz, n_pts, t_len, 1)
+        eff_gate = res_gate * (1.0 - 0.75 * clear_conf)
+        raw_scale = raw_4d.norm(dim=-1, keepdim=True).clamp(min=0.5, max=20.0).detach()
+        delta_xyz = eff_gate * raw_scale * 0.35 * torch.tanh(
+            self.delta_head(fused).view(bsz, n_pts, t_len, 3)
+        )
         alpha = torch.sigmoid(self.anchor_gate_head(fused)).view(bsz, n_pts, t_len, 1)
         vis_logit = self.vis_head(h_vis).view(bsz, n_pts, t_len)
+        if vis_prior is not None:
+            vp_4d = vis_prior.unsqueeze(0) if vis_prior.ndim == 2 else vis_prior
+            vis_logit = vis_logit + torch.logit(vp_4d.float().clamp(1e-3, 1.0 - 1e-3))
 
         if ref_4d is not None:
             blended = (1.0 - alpha) * raw_4d + alpha * ref_4d
@@ -734,14 +757,27 @@ class Tier2RefinerLoss(nn.Module):
                 w_flat = sw.reshape(-1, t_len)
 
         if vis_valid.any():
+            depth_norm = g3d.norm(dim=-1, keepdim=True).clamp(min=0.5).detach()
+            p3d_norm = p3d[vis_valid] / depth_norm[vis_valid]
+            g3d_norm = g3d[vis_valid] / depth_norm[vis_valid]
             if w_flat is None:
-                loss_3d = F.smooth_l1_loss(p3d[vis_valid], g3d[vis_valid], beta=0.1)
+                loss_3d = F.smooth_l1_loss(p3d_norm, g3d_norm, beta=0.05)
             else:
-                el_3d = F.smooth_l1_loss(p3d[vis_valid], g3d[vis_valid], beta=0.1, reduction="none")
+                el_3d = F.smooth_l1_loss(p3d_norm, g3d_norm, beta=0.05, reduction="none")
                 wt_3d = w_flat[vis_valid].unsqueeze(-1)
                 loss_3d = (el_3d * wt_3d).sum() / (wt_3d.sum().clamp_min(1e-6) * 3.0)
         else:
             loss_3d = p3d.sum() * 0.0
+
+        loss_reg = p3d.sum() * 0.0
+        if "delta_xyz" in pred and valid.any():
+            d_flat = pred["delta_xyz"].reshape(-1, t_len, 3)
+            d_norm = d_flat[valid] / g3d.norm(dim=-1, keepdim=True).clamp(min=0.5).detach()[valid]
+            if w_flat is None:
+                loss_reg = 0.02 * d_norm.pow(2).mean()
+            else:
+                wt_reg = w_flat[valid].unsqueeze(-1)
+                loss_reg = 0.02 * (d_norm.pow(2) * wt_reg).sum() / (wt_reg.sum().clamp_min(1e-6) * 3.0)
 
         if valid.any():
             if w_flat is None:
@@ -809,6 +845,7 @@ class Tier2RefinerLoss(nn.Module):
             + self.cfg.loss_w_vis * loss_vis
             + self.cfg.loss_w_seam * loss_seam
             + float(getattr(self.cfg, "loss_w_zbuf", 0.15)) * loss_zbuf_phys
+            + loss_reg
         )
         metrics = {
             "loss_total": float(total.detach().item()),

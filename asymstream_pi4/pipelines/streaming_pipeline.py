@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 import torch
@@ -31,7 +31,13 @@ from ..models.ssm_refiner import (
 )
 from ..pi4_adapter import FrozenPi4Adapter
 from .base import Streaming4DOutput, canonicalize_world_to_frame0
-from .baselines import _peak_vram_gib, _reset_vram, _sample_dense_tracks, _world_points_from_local
+from .baselines import (
+    _peak_vram_gib,
+    _reset_vram,
+    _sample_and_lift_sparse_tracks_gpu,
+    _sample_dense_tracks,
+    _world_points_from_local,
+)
 
 
 class AsymStreamPi4Pipeline:
@@ -614,27 +620,32 @@ class AsymStreamPi4Pipeline:
                 active_q_frames = sorted(
                     qf for qf in self.anchor_mgr.query_states if qf <= max_t_in_chunk
                 )
+                refresh_track_cache: Dict[
+                    Tuple[int, Tuple[int, ...]], Tuple[torch.Tensor, torch.Tensor, torch.Tensor]
+                ] = {}
                 for qf in active_q_frames:
                     state = self.anchor_mgr.query_states[qf]
                     pts_idx = np.asarray(state.active_point_indices, dtype=np.int64)
                     if qf not in g_idx and self.adapter.tracker_feat_cache.get(qf) is None:
                         continue
-                    tr2d, vis, tconf = self.adapter.track_from_query_frame(qf, t_feats, g_idx)
-                    world_3d = self.adapter.model.lift_tracks(
-                        tr2d.unsqueeze(0),
-                        chunk_geo["local_points"],
-                        chunk_geo["camera_poses"],
+                    if qf in g_idx and qf > g_idx[0]:
+                        orig_g_idx = [t for t in g_idx if t >= qf]
+                        orig_pos = [g_idx.index(t) for t in orig_g_idx]
+                    else:
+                        orig_g_idx = g_idx
+                        orig_pos = list(range(len(g_idx)))
+                    tr2d, vis, tconf = self.adapter.track_from_query_frame(
+                        qf, t_feats[orig_pos], orig_g_idx
+                    )
+                    s2d, s3d, svis, sconf = _sample_and_lift_sparse_tracks_gpu(
+                        tr2d,
+                        vis,
+                        tconf,
+                        chunk_geo["local_points"][:, orig_pos],
+                        chunk_geo["camera_poses"][:, orig_pos],
                         chunk_geo["metric_scale"],
-                    )[0].cpu().numpy()
-                    if chunk_idx > 0:
-                        world_3d = sim3.apply_points(world_3d).astype(np.float32)
-
-                    s2d, s3d, svis, sconf = _sample_dense_tracks(
-                        tr2d.cpu().numpy(),
-                        world_3d,
-                        vis.cpu().numpy(),
-                        tconf.cpu().numpy(),
                         query_points_2d[pts_idx],
+                        sim3=(sim3 if chunk_idx > 0 else None),
                     )
                     assert (
                         out_2d is not None
@@ -642,7 +653,13 @@ class AsymStreamPi4Pipeline:
                         and out_vis is not None
                         and out_tconf is not None
                     )
-                    for l_i, t_global in enumerate(g_idx):
+                    if chunk_idx == 0 and orig_g_idx[0] > g_idx[0]:
+                        for t_pre in g_idx:
+                            if t_pre < orig_g_idx[0]:
+                                out_2d[pts_idx, t_pre] = query_points_2d[pts_idx]
+                                out_3d[pts_idx, t_pre] = s3d[:, 0]
+                    orig_l_map = {t_global: l_i for l_i, t_global in enumerate(orig_g_idx)}
+                    for l_i, t_global in enumerate(orig_g_idx):
                         if t_global in new_set or chunk_idx == 0:
                             out_2d[pts_idx, t_global] = s2d[:, l_i]
                             out_3d[pts_idx, t_global] = s3d[:, l_i]
@@ -677,27 +694,6 @@ class AsymStreamPi4Pipeline:
                         )
                     ):
                         rf = state.refresh_frame
-                        ov_start = (
-                            max(0, step.new_indices[0] - self.cfg.window.overlap)
-                            if step.new_indices
-                            else g_idx[0]
-                        )
-                        start_t = max(ov_start, rf) if rf in g_idx else ov_start
-                        local_g_idx = [t for t in g_idx if t >= start_t]
-                        if rf in g_idx and rf not in local_g_idx:
-                            local_g_idx = [rf] + local_g_idx
-                        local_pos = [g_idx.index(t) for t in local_g_idx]
-                        r_tr2d, r_vis, r_conf = self.adapter.track_from_query_frame(
-                            rf, t_feats[local_pos], local_g_idx
-                        )
-                        r_world_3d = self.adapter.model.lift_tracks(
-                            r_tr2d.unsqueeze(0),
-                            chunk_geo["local_points"][:, local_pos],
-                            chunk_geo["camera_poses"][:, local_pos],
-                            chunk_geo["metric_scale"],
-                        )[0].cpu().numpy()
-                        if chunk_idx > 0:
-                            r_world_3d = sim3.apply_points(r_world_3d).astype(np.float32)
                         ref_xy = np.clip(out_2d[pts_idx, rf], [0, 0], [w - 1, h - 1])
                         valid_ref = (
                             np.isfinite(ref_xy).all(axis=1)
@@ -705,12 +701,33 @@ class AsymStreamPi4Pipeline:
                             & (out_tconf[pts_idx, rf] >= self.cfg.tracker.tau_conf)
                         )
                         if valid_ref.any():
-                            rs2d, rs3d, rsvis, rsconf = _sample_dense_tracks(
-                                r_tr2d.cpu().numpy(),
-                                r_world_3d,
-                                r_vis.cpu().numpy(),
-                                r_conf.cpu().numpy(),
+                            ov_start = (
+                                max(0, step.new_indices[0] - self.cfg.window.overlap)
+                                if step.new_indices
+                                else g_idx[0]
+                            )
+                            start_t = max(ov_start, rf) if rf in g_idx else ov_start
+                            local_g_idx = [t for t in g_idx if t >= start_t]
+                            if rf in g_idx and rf not in local_g_idx:
+                                local_g_idx = [rf] + local_g_idx
+                            local_pos = [g_idx.index(t) for t in local_g_idx]
+                            cache_key = (int(rf), tuple(local_g_idx))
+                            cached_ref = refresh_track_cache.get(cache_key)
+                            if cached_ref is None:
+                                cached_ref = self.adapter.track_from_query_frame(
+                                    rf, t_feats[local_pos], local_g_idx
+                                )
+                                refresh_track_cache[cache_key] = cached_ref
+                            r_tr2d, r_vis, r_conf = cached_ref
+                            rs2d, rs3d, rsvis, rsconf = _sample_and_lift_sparse_tracks_gpu(
+                                r_tr2d,
+                                r_vis,
+                                r_conf,
+                                chunk_geo["local_points"][:, local_pos],
+                                chunk_geo["camera_poses"][:, local_pos],
+                                chunk_geo["metric_scale"],
                                 ref_xy[valid_ref],
+                                sim3=(sim3 if chunk_idx > 0 else None),
                             )
                             assert ref_3d is not None
                             valid_pts_idx = pts_idx[valid_ref]
@@ -720,6 +737,7 @@ class AsymStreamPi4Pipeline:
                             for rl_i, t_global in enumerate(local_g_idx):
                                 if t_global in new_set or chunk_idx == 0:
                                     gl_i = local_pos[rl_i]
+                                    orig_l_i = orig_l_map.get(t_global)
                                     ref_3d[valid_pts_idx, t_global] = rs3d[:, rl_i]
 
                                     # Origin-verified Progressive Dual-Anchor Fusion for Tier-1 outputs
@@ -762,29 +780,32 @@ class AsymStreamPi4Pipeline:
                                     )
                                     co_v = np.where(np.isfinite(co_v), co_v, 1.0)
                                     sc_r = rsconf[:, rl_i] * np.clip(cos_r_best, 0.25, 1.0)
-                                    sc_o = sconf[valid_ref, gl_i] * np.clip(co_v, 0.10, 1.0)
-                                    if self.cfg.tracker.enable_zbuf_candidate_rerank:
-                                        z_sc_r = self._zbuf_surface_score(
-                                            cur_rxy,
-                                            rs3d[:, rl_i],
-                                            local_pts_scaled[gl_i, ..., 2],
-                                            poses_scaled[gl_i],
-                                            tau=self.cfg.tracker.zbuf_rerank_tau,
+                                    if orig_l_i is not None:
+                                        sc_o = sconf[valid_ref, orig_l_i] * np.clip(co_v, 0.10, 1.0)
+                                        if self.cfg.tracker.enable_zbuf_candidate_rerank:
+                                            z_sc_r = self._zbuf_surface_score(
+                                                cur_rxy,
+                                                rs3d[:, rl_i],
+                                                local_pts_scaled[gl_i, ..., 2],
+                                                poses_scaled[gl_i],
+                                                tau=self.cfg.tracker.zbuf_rerank_tau,
+                                            )
+                                            z_sc_o = self._zbuf_surface_score(
+                                                s2d[valid_ref, orig_l_i],
+                                                s3d[valid_ref, orig_l_i],
+                                                local_pts_scaled[gl_i, ..., 2],
+                                                poses_scaled[gl_i],
+                                                tau=self.cfg.tracker.zbuf_rerank_tau,
+                                            )
+                                            sc_r = sc_r * z_sc_r
+                                            sc_o = sc_o * z_sc_o
+                                        origin_override = (
+                                            (svis[valid_ref, orig_l_i] >= 0.60)
+                                            & (co_v >= 0.60)
+                                            & (sc_o > 1.25 * sc_r)
                                         )
-                                        z_sc_o = self._zbuf_surface_score(
-                                            s2d[valid_ref, gl_i],
-                                            s3d[valid_ref, gl_i],
-                                            local_pts_scaled[gl_i, ..., 2],
-                                            poses_scaled[gl_i],
-                                            tau=self.cfg.tracker.zbuf_rerank_tau,
-                                        )
-                                        sc_r = sc_r * z_sc_r
-                                        sc_o = sc_o * z_sc_o
-                                    origin_override = (
-                                        (svis[valid_ref, gl_i] >= 0.60)
-                                        & (co_v >= 0.60)
-                                        & (sc_o > 1.25 * sc_r)
-                                    )
+                                    else:
+                                        origin_override = np.zeros(len(valid_pts_idx), dtype=bool)
                                     use_ref = np.isfinite(cur_rxy).all(axis=-1) & (~origin_override)
                                     if np.any(use_ref):
                                         sub_idx = valid_pts_idx[use_ref]
@@ -851,6 +872,7 @@ class AsymStreamPi4Pipeline:
                             )
                             ttt_betas.append(beta)
 
+                refresh_track_cache.clear()
             prev_end = step.new_indices[-1] + 1
             if self.cfg.gcr.enabled or self.cfg.gcr.use_surprise_trigger:
                 mid_new_s = step.new_indices[len(step.new_indices) // 2] if step.new_indices else g_idx[-1]
