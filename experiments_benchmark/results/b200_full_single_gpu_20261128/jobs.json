@@ -1,0 +1,81 @@
+{
+  "max_gpus": 1,
+  "jobs": [
+    {
+      "group": "sintel",
+      "method": "asymstream-tier1"
+    },
+    {
+      "group": "tum_dynamics",
+      "method": "asymstream-tier1"
+    },
+    {
+      "group": "bonn",
+      "method": "asymstream-tier1"
+    },
+    {
+      "group": "tum_long",
+      "method": "asymstream-tier1"
+    },
+    {
+      "group": "pointodyssey_sample",
+      "method": "asymstream-tier1"
+    },
+    {
+      "group": "sintel",
+      "method": "pi4-joint"
+    },
+    {
+      "group": "sintel",
+      "method": "lingbot-map-v2-causal"
+    },
+    {
+      "group": "sintel",
+      "method": "infinitevggt"
+    },
+    {
+      "group": "sintel",
+      "method": "streamvggt"
+    },
+    {
+      "group": "sintel",
+      "method": "cut3r"
+    },
+    {
+      "group": "sintel",
+      "method": "page4d"
+    },
+    {
+      "group": "sintel",
+      "method": "monst3r"
+    },
+    {
+      "group": "pointodyssey_test",
+      "method": "asymstream-tier1"
+    },
+    {
+      "group": "tapvid3d_pstudio",
+      "method": "omega-tapip3d"
+    },
+    {
+      "group": "tapvid3d_adt",
+      "method": "omega-tapip3d"
+    },
+    {
+      "group": "tapvid3d_drivetrack",
+      "method": "omega-tapip3d"
+    },
+    {
+      "group": "tapvid3d_pstudio",
+      "method": "asymstream-tier1"
+    },
+    {
+      "group": "tapvid3d_adt",
+      "method": "asymstream-tier1"
+    },
+    {
+      "group": "tapvid3d_drivetrack",
+      "method": "asymstream-tier1"
+    }
+  ]
+}

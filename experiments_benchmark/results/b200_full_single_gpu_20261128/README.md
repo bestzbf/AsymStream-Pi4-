@@ -1,0 +1,34 @@
+# B200 单卡全量评估
+
+全量按项目的八项评估协议执行。每次只租用一张空闲 B200，同一时间运行一个评估进程。输入使用长边 512 与完整时间序列。逐场景原子写入结果，后续运行从已完成的场景继续。 [项目评估协议](../../DATASETS_AND_PROTOCOLS.md)
+
+| 数据集 | 本次范围 | 主要指标 |
+| --- | --- | --- |
+| TUM Dynamics | 4 个 walking 序列全长 | ATE、RPE、视频深度 |
+| Bonn | 项目指定 8 段全长 | ATE、RPE、视频深度 |
+| Sintel | 项目清单的 21 个动态场景，RGB、深度和位姿逐帧配对 | ATE、RPE、视频深度 |
+| TUM Long | freiburg3 long office household 和 freiburg2 desk 全长 | ATE、RPE、视频深度 |
+| PointOdyssey | test 13 段和 sample 2 段分别汇总，全长 | 位姿、深度、3D/2D 跟踪与长遮挡恢复 |
+| TAPVid‑3D PStudio | `pstudio.tar.gz` 的 156 段 | AJ‑3D、APD‑3D、OA |
+| TAPVid‑3D ADT | `adt_batch_9.tar.gz` 的全部场景 | AJ‑3D、APD‑3D、OA |
+| TAPVid‑3D DriveTrack | `drivetrack_batch_12.tar.gz` 的全部场景 | AJ‑3D、APD‑3D、OA |
+
+评估队列包含 Tier‑1 的全部八项、Sintel 的七种外部位姿与深度方法，以及 VGGT‑Ω＋TAPIP3D 的三项 TAPVid‑3D 对照。每个任务使用冻结的场景清单。ADT 和 DriveTrack 的范围按上表两份指定压缩包确定。 [TAPVid‑3D 发布目录](https://huggingface.co/datasets/ZhengGuangze/TAPVid-3D/tree/main) · [PointOdyssey 发布目录](https://huggingface.co/datasets/aharley/pointodyssey/tree/main)
+
+之前的 RTX 3090 归档已覆盖 TUM Dynamics 4 段、Bonn 8 段、PointOdyssey test 13 段与 sample 2 段。B200 的早期匹配试跑覆盖 Sintel 14 段和少量 TAPVid‑3D 场景。新的全量报告使用逐场景输入和 GT 指纹校验复用项。 [RTX 3090 归档](../../RESULTS_SUMMARY.md) · [B200 匹配试跑](../b200_matched_20261127/README.md)
+
+## 运行
+
+冻结清单记录 `dataset`、`split`、`sequences`、`num_sequences` 和来源。单卡运行命令如下。对评估目录重复执行相同命令可续跑。
+
+```bash
+CUDA_VISIBLE_DEVICES="$GPU" python experiments_benchmark/run_full_benchmark.py \
+  --manifest "$SCOPE_JSON" --data-root "$DATA" --asset-root "$ASSETS" \
+  --method asymstream-tier1 --output "$OUTPUT"
+```
+
+用 `--verify-scope` 可在 CPU 上检查冻结清单和项目加载器是否一致。外部 TAPVid‑3D 对照还需要 `--mvmc-root`。结果记录完整覆盖、实际计分数与单卡 OOM 次数。
+
+## 执行状态
+
+已登记单卡队列。完成完整清单的任务将在这里更新。
