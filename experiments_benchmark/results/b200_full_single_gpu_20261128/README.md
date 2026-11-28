@@ -47,9 +47,11 @@ Tier‑1 的单卡跟踪任务可用显存常驻缓冲区。B200 实测和复现
 | tapvid3d_adt | 156 |
 | tapvid3d_drivetrack | 56 |
 
-当前单卡运行项为 `tum_dynamics`，方法 `asymstream-tier1`，使用 B200 GPU 2，已处理 3/4 个场景。
+当前单卡运行项为 `pointodyssey_sample`，方法 `asymstream-tier1`，使用 B200 GPU 2，已处理 0/2 个场景。
 
-最新单场景结果为 `rgbd_dataset_freiburg3_walking_static`（741 帧，ATE RMSE 0.0195，AbsRel 0.0481，FPS 4.42）。
+| 数据 | 方法 | 已计分 / 场景数 | OOM | ATE RMSE ↓ | AbsRel ↓ | AJ‑3D ↑ | APD‑3D ↑ |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| tum_dynamics | asymstream-tier1 | 4/4 | 0 | 0.0599 | 0.0666 | — | — |
 
 | 运行采样 | 秒数 | 平均功耗 | 峰值功耗 | 平均 SM 利用率 |
 | --- | ---: | ---: | ---: | ---: |
