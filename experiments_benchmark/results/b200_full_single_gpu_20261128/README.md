@@ -43,7 +43,7 @@ CUDA_VISIBLE_DEVICES="$GPU" python experiments_benchmark/run_full_benchmark.py \
 | pointodyssey_test | 13 |
 | tapvid3d_pstudio | 156 |
 | tapvid3d_adt | 准备中 |
-| tapvid3d_drivetrack | 准备中 |
+| tapvid3d_drivetrack | 56 |
 
 [冻结清单与完整逐场景结果](coverage.json)
 
