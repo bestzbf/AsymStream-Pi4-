@@ -1,0 +1,50 @@
+{
+  "max_gpus": 1,
+  "scopes": {
+    "tum_dynamics": {
+      "sha256": "f89984c548bd7a0699fe104a2a38f6641845e3002365b2c607c5db4a83eaf3c0",
+      "manifest": {
+        "dataset": "tum_dynamics",
+        "split": "test",
+        "sequences": [
+          "rgbd_dataset_freiburg3_walking_halfsphere",
+          "rgbd_dataset_freiburg3_walking_rpy",
+          "rgbd_dataset_freiburg3_walking_static",
+          "rgbd_dataset_freiburg3_walking_xyz"
+        ],
+        "num_sequences": 4,
+        "sources": [
+          "Previously staged official TUM RGB-D dynamics"
+        ]
+      }
+    },
+    "pointodyssey_test": {
+      "sha256": "a46ed72ac9170379ab9a02b8bf9e79cdc842ef7393dca521fcb0faf82f49d15a",
+      "manifest": {
+        "dataset": "pointodyssey",
+        "split": "test",
+        "sequences": [
+          "ani12_new_f",
+          "ani14_new_",
+          "ani2",
+          "anima5_s",
+          "cab_e_3rd",
+          "dancingroom1_3rd",
+          "dancingroom1_3rd1",
+          "dancingroom1_3rd2",
+          "dancingroom3_3rd",
+          "egobody_egocentric",
+          "seminar_g110_0315_3rd",
+          "seminar_g110_0315_ego1",
+          "seminar_g110_0315_ego2"
+        ],
+        "num_sequences": 13,
+        "sources": [
+          "Existing official test split (https://huggingface.co/datasets/aharley/pointodyssey/resolve/4a2ec9492ca732dc3611adbb2a94248cc2bbe3eb/test.tar.gz)"
+        ]
+      }
+    }
+  },
+  "results": [],
+  "failed_jobs": []
+}

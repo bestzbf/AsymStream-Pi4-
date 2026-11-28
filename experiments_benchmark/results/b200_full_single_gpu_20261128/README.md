@@ -31,4 +31,20 @@ CUDA_VISIBLE_DEVICES="$GPU" python experiments_benchmark/run_full_benchmark.py \
 
 ## 执行状态
 
-已登记单卡队列。完成完整清单的任务将在这里更新。
+<!-- single-gpu-status-start -->
+
+| 全量清单 | 已核验场景数 |
+| --- | ---: |
+| sintel | 准备中 |
+| tum_dynamics | 4 |
+| bonn | 准备中 |
+| tum_long | 准备中 |
+| pointodyssey_sample | 准备中 |
+| pointodyssey_test | 13 |
+| tapvid3d_pstudio | 准备中 |
+| tapvid3d_adt | 准备中 |
+| tapvid3d_drivetrack | 准备中 |
+
+[冻结清单与完整逐场景结果](coverage.json)
+
+<!-- single-gpu-status-end -->
