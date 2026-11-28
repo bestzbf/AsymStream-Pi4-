@@ -493,7 +493,18 @@
     "group": "tum_dynamics",
     "method": "asymstream-tier1",
     "gpu": 2,
-    "started_utc": "2026-11-28T14:55:01+00:00"
+    "started_utc": "2026-11-28T14:55:01+00:00",
+    "attempted_scenes": 1,
+    "total_scenes": 4,
+    "latest_scene": {
+      "seq": "rgbd_dataset_freiburg3_walking_halfsphere",
+      "T": 1065,
+      "oom": false,
+      "fps": 3.9369629003717583,
+      "seconds": 270.5130901536904,
+      "ate_rmse": 0.07160317939945128,
+      "abs_rel": 0.07526978981300238
+    }
   },
   "runtime_telemetry": {
     "geometry": {
