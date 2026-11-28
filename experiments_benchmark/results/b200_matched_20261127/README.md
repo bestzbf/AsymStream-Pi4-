@@ -41,6 +41,6 @@ Tier‑1 在这段 DriveTrack 的 10,929 个查询帧及之后的轨迹位置均
 
 DriveTrack 归档拆解显示，Tier‑1 在该段的主要差距与等效焦距偏低、起点射线偏差有关。 [详细诊断与复算](drivetrack_decomposition.md)
 
-Tier‑1 的 PStudio 两段和 ADT 一段已提交 B200 空卡队列。
+Tier‑1 已完成 PStudio 两段试跑。旧版 ADT 单段已停止，单卡队列接续指定数据包的全量评估。 [B200 全量结果](../b200_full_single_gpu_20261128/README.md)
 
 [逐场景结果与输入指纹](results.json) · [权重与复现命令](../../BASELINE_ASSETS.md)
