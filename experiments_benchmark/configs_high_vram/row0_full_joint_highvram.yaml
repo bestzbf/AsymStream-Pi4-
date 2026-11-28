@@ -1,0 +1,8 @@
+base: ../../configs/base.yaml
+name: row0_full_joint_highvram
+method: full_joint
+output_dir: outputs_high_vram
+asym_kv:
+  enabled: false
+ssm_refiner:
+  enabled: false

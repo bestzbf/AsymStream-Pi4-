@@ -1,0 +1,32 @@
+# Weights, datasets, training caches, and runtime outputs (archived summaries live in experiments_benchmark/results/)
+checkpoints/
+data/
+logs/
+outputs/
+outputs_high_vram/
+outputs_external/
+
+# Third-party upstream Pi4 clone (re-cloned cleanly by experiments_benchmark/setup_eval_server.sh)
+third_party/Pi4/
+
+# Python / IDE / build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+.DS_Store
+*.swp
+*.swo
+
+# Model weights & huge binary blobs
+*.safetensors
+*.pt
+*.pth
+*.ckpt
+*.tar.gz
+*.tgz
+*.zip
+*.part*

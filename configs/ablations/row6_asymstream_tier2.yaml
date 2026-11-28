@@ -1,0 +1,29 @@
+base: ../base.yaml
+name: row6_asymstream_tier2
+method: asymstream
+window:
+  w_max: 64
+  k_static: 4
+  k_dynamic: 6
+  overlap: 8
+  chunk_new: 44
+asym_kv:
+  enabled: true
+  geo_keep_ratio: 1.0
+  geo_soft_bias_enabled: true
+  geo_soft_bias_zero_mean: true
+  geo_dyn_bias_lambda: 1.5
+  enable_zeroshot_qk_prior: false
+  use_static_camera_pooling: false
+  inject_query_bank: true
+sim3:
+  mode: masked_dual_anchor
+  use_global_static_anchors: true
+  enable_pose_graph_opt: false
+tracker:
+  use_refresh_anchor: true
+ssm_refiner:
+  enabled: true
+  use_spatial_n2n: true
+  causal: true
+  checkpoint: /home/zbf/Desktop/codecode/checkpoints/tier2_ssm/best.pt

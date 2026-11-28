@@ -1,0 +1,7 @@
+base: ../base.yaml
+name: row1_stride
+method: stride_subsample
+asym_kv:
+  enabled: false
+ssm_refiner:
+  enabled: false

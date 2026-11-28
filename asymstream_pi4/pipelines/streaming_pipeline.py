@@ -1,0 +1,1120 @@
+"""AsymStream-Pi4 unified streaming pipeline supporting Row 3, Row 4, Row 5 (Tier 1), and Row 6 (Tier 2)."""
+
+from __future__ import annotations
+
+import time
+from typing import Dict, List, Optional
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+
+from ..config import ExperimentConfig
+from ..geometry.sim3_stitcher import (
+    DynamicMaskedSim3Stitcher,
+    Sim3Edge,
+    Sim3PoseGraphOptimizer,
+    Sim3Transform,
+    compute_salad_root_scale,
+    interpolate_sim3_keyframes,
+)
+from ..memory.anchor_manager import (
+    AnchorManager,
+    _sample_static_world_points,
+    compute_geometric_surprise,
+)
+from ..memory.asym_kv_routing import QueryTokenBank, StaticTrajectoryBank
+from ..memory.window_scheduler import HybridWindowScheduler
+from ..models.ssm_refiner import (
+    CrossChunkDualStateSSMRefiner,
+    build_tier2_refiner_features,
+)
+from ..pi4_adapter import FrozenPi4Adapter
+from .base import Streaming4DOutput, canonicalize_world_to_frame0
+from .baselines import _peak_vram_gib, _reset_vram, _sample_dense_tracks, _world_points_from_local
+
+
+class AsymStreamPi4Pipeline:
+    """O(1)-memory streaming 4D reconstruction & long-horizon tracking over frozen Pi4."""
+
+    def __init__(
+        self,
+        adapter: FrozenPi4Adapter,
+        cfg: ExperimentConfig,
+        ssm_refiner: Optional[CrossChunkDualStateSSMRefiner] = None,
+    ):
+        self.adapter = adapter
+        self.cfg = cfg
+        self.scheduler = HybridWindowScheduler(cfg.window)
+        self.anchor_mgr = AnchorManager(cfg.window, cfg.tracker)
+        self.stitcher = DynamicMaskedSim3Stitcher(cfg.sim3)
+        self.query_bank = QueryTokenBank(
+            patch_radius=cfg.asym_kv.query_patch_radius,
+            max_tokens=cfg.asym_kv.max_query_bank_tokens,
+        )
+        self.static_bank = StaticTrajectoryBank(
+            tokens_per_frame=cfg.asym_kv.static_bank_tokens_per_frame,
+            max_tokens=cfg.asym_kv.static_bank_max_tokens,
+            include_registers=cfg.asym_kv.static_bank_include_registers,
+        )
+        self.ssm_refiner = ssm_refiner
+
+    @staticmethod
+    def _zbuf_surface_score(
+        pts_2d: np.ndarray,
+        pts_3d_world: np.ndarray,
+        depth_map_hw: np.ndarray,
+        pose_c2w: np.ndarray,
+        tau: float = 0.15,
+    ) -> np.ndarray:
+        """Track-On2/Z-buffer surface consistency weight in (0, 1] for candidate re-ranking."""
+        n_pts = pts_2d.shape[0]
+        scores = np.ones((n_pts,), dtype=np.float32)
+        h, w = depth_map_hw.shape[:2]
+        fin = np.isfinite(pts_2d).all(axis=-1) & np.isfinite(pts_3d_world).all(axis=-1)
+        if not np.any(fin):
+            return scores
+        w2c = np.linalg.inv(np.asarray(pose_c2w, dtype=np.float64))
+        p_cam = (pts_3d_world[fin].astype(np.float64) @ w2c[:3, :3].T) + w2c[:3, 3]
+        z_cam = p_cam[:, 2]
+        ux = np.clip(np.round(pts_2d[fin, 0]).astype(np.int64), 0, w - 1)
+        uy = np.clip(np.round(pts_2d[fin, 1]).astype(np.int64), 0, h - 1)
+        z_surf = depth_map_hw[uy, ux].astype(np.float64)
+        valid_z = np.isfinite(z_cam) & np.isfinite(z_surf) & (z_surf > 1e-4)
+        sub_scores = np.ones((int(fin.sum()),), dtype=np.float32)
+        if np.any(valid_z):
+            dz = np.abs(z_cam[valid_z] - z_surf[valid_z])
+            sub_scores[valid_z] = np.exp(-dz / max(float(tau), 1e-3)).astype(np.float32)
+        scores[fin] = sub_scores
+        return scores
+
+    def _select_gcr_keyframes(self, chunk_keyframes: Dict[int, int], max_k: int) -> List[int]:
+        """Select a bounded diverse subset R (|R| <= max_k) of keyframes for GCR."""
+        max_k = max(2, int(max_k))
+        must: set[int] = {0}
+        for sa in self.anchor_mgr.static_anchors:
+            must.add(int(sa))
+        if chunk_keyframes:
+            must.add(int(chunk_keyframes[max(chunk_keyframes.keys())]))
+
+        selected = sorted(must)
+        if len(selected) > max_k:
+            # Always keep frame 0 and the latest chunk keyframe; uniformly sample remaining anchors.
+            first_f = selected[0]
+            last_f = selected[-1]
+            middle = selected[1:-1]
+            take = np.linspace(0, len(middle) - 1, max_k - 2, dtype=np.int64)
+            return sorted({first_f, last_f, *(middle[int(i)] for i in take)})
+
+        pool = [f for f in sorted(set(chunk_keyframes.values())) if f not in must]
+        if pool and len(selected) < max_k:
+            need = max_k - len(selected)
+            if len(pool) <= need:
+                selected.extend(pool)
+            else:
+                pick = np.linspace(0, len(pool) - 1, need, dtype=np.int64)
+                selected.extend(pool[int(i)] for i in pick)
+        return sorted(set(selected))
+
+    @torch.inference_mode()
+    def _run_bidirectional_gcr(
+        self,
+        images_cpu: torch.Tensor,
+        recon_frames: List[int],
+        committed_end: int,
+        global_poses: np.ndarray,
+        global_local_pts: np.ndarray,
+        global_world_pts: np.ndarray,
+        global_conf: np.ndarray,
+        global_dyn: np.ndarray,
+        chunk_keyframes: Dict[int, int],
+        out_3d: Optional[np.ndarray],
+        ref_3d: Optional[np.ndarray],
+        height: int,
+        width: int,
+        use_static_bank: bool,
+    ) -> Dict[str, float]:
+        """LingBot-Map 2.0-inspired training-free Periodic Bidirectional Context Reconsolidation."""
+        if committed_end <= 0 or len(recon_frames) < 2:
+            return {"applied": 0.0, "accepted_kfs": float(len(recon_frames))}
+
+        imgs_r = images_cpu[recon_frames].unsqueeze(0).cuda()
+        norm_r = self.adapter.normalize_images(imgs_r)
+        recon_geo = self.adapter.run_geometry(
+            norm_r,
+            frame_indices=recon_frames,
+            historical_local_mask=None,
+            static_bank=None,
+            return_bank_hidden=use_static_bank,
+        )
+        recon_local = recon_geo["local_points"][0].cpu().numpy()
+        recon_poses = recon_geo["camera_poses"][0].cpu().numpy()
+        recon_mscale = float(recon_geo["metric_scale"][0].item())
+        recon_conf = recon_geo["confidence"][0].cpu().numpy()
+        recon_world = _world_points_from_local(recon_local, recon_poses, recon_mscale)
+        recon_poses_scaled = recon_poses.copy()
+        recon_poses_scaled[:, :3, 3] *= recon_mscale
+
+        # Gauge-anchor bidirectional reconstruction to Frame 0 / earliest reconsolidated frame
+        f0 = recon_frames[0]
+        sim3_gauge, _ = self.stitcher.align_chunk(
+            chunk_world_pts=recon_world[0:1],
+            global_world_pts=global_world_pts[f0 : f0 + 1],
+            chunk_geo_conf=recon_conf[0:1],
+            global_geo_conf=global_conf[f0 : f0 + 1],
+            chunk_dyn_mask=global_dyn[f0 : f0 + 1],
+            global_dyn_mask=global_dyn[f0 : f0 + 1],
+        )
+        recon_world = sim3_gauge.apply_points(recon_world).astype(np.float32)
+
+        accepted_frames: List[int] = []
+        accepted_deltas: List[Sim3Transform] = []
+        accepted_r_pos: Dict[int, int] = {}
+
+        for r_i, f in enumerate(recon_frames):
+            if f >= committed_end:
+                continue
+            if r_i == 0:
+                accepted_frames.append(f)
+                accepted_deltas.append(Sim3Transform.identity())
+                accepted_r_pos[f] = r_i
+                continue
+
+            delta_f, f_stats = self.stitcher.align_chunk(
+                chunk_world_pts=global_world_pts[f : f + 1],
+                global_world_pts=recon_world[r_i : r_i + 1],
+                chunk_geo_conf=global_conf[f : f + 1],
+                global_geo_conf=recon_conf[r_i : r_i + 1],
+                chunk_dyn_mask=global_dyn[f : f + 1],
+                global_dyn_mask=global_dyn[f : f + 1],
+            )
+            scale_log_diff = abs(float(np.log(max(float(delta_f.scale), 1e-6))))
+            if (
+                f_stats.get("static_ratio", 0.0) >= 0.10
+                and f_stats.get("median_residual", 1.0) <= float(self.cfg.gcr.max_residual)
+                and scale_log_diff <= float(self.cfg.gcr.max_scale_log_diff)
+            ):
+                accepted_frames.append(f)
+                accepted_deltas.append(delta_f)
+                accepted_r_pos[f] = r_i
+
+        if len(accepted_frames) < 2:
+            return {"applied": 0.0, "accepted_kfs": float(len(accepted_frames))}
+
+        deltas_per_frame = interpolate_sim3_keyframes(committed_end, accepted_frames, accepted_deltas)
+        for t in range(committed_end):
+            dt = deltas_per_frame[t]
+            global_poses[t] = dt.apply_camera_poses(global_poses[t]).astype(np.float32)
+            global_local_pts[t] = (global_local_pts[t] * float(dt.scale)).astype(np.float32)
+            if self.cfg.gcr.update_tracks_3d:
+                if out_3d is not None:
+                    pts_t = out_3d[:, t]
+                    fin = np.isfinite(pts_t).all(axis=-1)
+                    if np.any(fin):
+                        out_3d[fin, t] = dt.apply_points(pts_t[fin]).astype(np.float32)
+                if ref_3d is not None:
+                    rpts_t = ref_3d[:, t]
+                    rfin = np.isfinite(rpts_t).all(axis=-1)
+                    if np.any(rfin):
+                        ref_3d[rfin, t] = dt.apply_points(rpts_t[rfin]).astype(np.float32)
+
+        # Rewrite internal working geometry memory (true GCR state reconsolidation)
+        ov_start = max(0, committed_end - self.cfg.window.overlap)
+        active_world = (
+            set(chunk_keyframes.values())
+            | set(self.anchor_mgr.static_anchors)
+            | set(range(ov_start, committed_end))
+        )
+        hp, wp = height // 16, width // 16
+        bank_hidden = recon_geo.get("bank_hidden")
+
+        for f, r_i in accepted_r_pos.items():
+            global_world_pts[f] = recon_world[r_i].astype(np.float32)
+            global_conf[f] = recon_conf[r_i].astype(np.float32)
+            if use_static_bank and bank_hidden is not None:
+                dyn_p = F.avg_pool2d(
+                    torch.as_tensor(global_dyn[f])[None, None].float(), 16, stride=16
+                )[0, 0]
+                conf_p = F.avg_pool2d(
+                    torch.as_tensor(global_conf[f])[None, None].float(), 16, stride=16
+                )[0, 0]
+                self.static_bank.store_frame(f, bank_hidden[r_i], dyn_p, conf_p, (hp, wp))
+
+        for t in active_world:
+            if t < committed_end and t not in accepted_r_pos:
+                global_world_pts[t] = deltas_per_frame[t].apply_points(global_world_pts[t]).astype(np.float32)
+
+        for sa in list(self.anchor_mgr.static_anchors):
+            if sa < committed_end:
+                self.anchor_mgr.static_poses[sa] = global_poses[sa].astype(np.float64)
+                samp = _sample_static_world_points(global_world_pts[sa], global_dyn[sa], global_conf[sa])
+                if samp is not None:
+                    self.anchor_mgr.static_world_samples[sa] = samp
+
+        return {"applied": 1.0, "accepted_kfs": float(len(accepted_frames))}
+
+    @torch.inference_mode()
+    def run(
+        self,
+        images_cpu: torch.Tensor,  # [T, 3, H, W] in [0, 1]
+        query_points_2d: Optional[np.ndarray] = None,
+        query_frames: Optional[np.ndarray] = None,
+    ) -> Streaming4DOutput:
+        t_len, _, h, w = images_cpu.shape
+        _reset_vram()
+        t0 = time.perf_counter()
+
+        self.adapter.reset_caches()
+        self.anchor_mgr.reset()
+        self.query_bank.clear()
+        self.static_bank.clear()
+
+        has_tracks = query_frames is not None and len(query_frames) > 0
+        n_q = len(query_frames) if has_tracks else 0
+        if has_tracks:
+            assert query_points_2d is not None and query_frames is not None
+            self.anchor_mgr.register_queries(query_frames.tolist())
+
+        global_poses = np.repeat(np.eye(4, dtype=np.float32)[None], t_len, axis=0)
+        global_local_pts = np.zeros((t_len, h, w, 3), dtype=np.float32)
+        global_world_pts = np.zeros((t_len, h, w, 3), dtype=np.float32)
+        global_conf = np.zeros((t_len, h, w), dtype=np.float32)
+        global_dyn = np.zeros((t_len, h, w), dtype=np.float32)
+        global_mscale = 1.0
+
+        out_2d = np.full((n_q, t_len, 2), np.nan, dtype=np.float32) if has_tracks else None
+        out_3d = np.full((n_q, t_len, 3), np.nan, dtype=np.float32) if has_tracks else None
+        out_vis = np.zeros((n_q, t_len), dtype=np.float32) if has_tracks else None
+        out_tconf = np.zeros((n_q, t_len), dtype=np.float32) if has_tracks else None
+        ref_3d = np.full((n_q, t_len, 3), np.nan, dtype=np.float32) if has_tracks else None
+        dino_cos_origin = np.full((n_q, t_len), np.nan, dtype=np.float32) if has_tracks else None
+        dino_cos_refresh = np.full((n_q, t_len), np.nan, dtype=np.float32) if has_tracks else None
+        refresh_dino_tokens: Dict[int, torch.Tensor] = {}
+
+        seam_flags = np.zeros((t_len,), dtype=np.float32)
+        chunk_frame_owner = np.zeros((t_len,), dtype=np.int64)
+        chunk_sim3_init: List[Sim3Transform] = []
+        pose_graph_edges: List[Sim3Edge] = []
+        num_loop_edges = 0
+        ttt_betas: List[float] = []
+
+        cursor = 0
+        chunk_idx = 0
+        prev_end = 0
+        use_hybrid_anchors = self.cfg.window.k_static > 0 or self.cfg.window.k_dynamic > 0
+        use_static_bank = self.cfg.asym_kv.enabled and self.cfg.asym_kv.inject_static_trajectory_bank
+        chunk_keyframes: Dict[int, int] = {0: 0}
+        last_gcr_chunk = -1
+        gcr_count = 0
+        twopass_count = 0
+        surprise_ema = 0.0
+
+        while cursor < t_len:
+            m_stat = (
+                self.anchor_mgr.static_anchors
+                if (chunk_idx > 0 and use_hybrid_anchors)
+                else []
+            )
+            m_dyn = (
+                self.anchor_mgr.get_dynamic_anchor_frames(cursor + self.cfg.window.chunk_new)
+                if (chunk_idx > 0 and has_tracks and self.cfg.window.k_dynamic > 0)
+                else []
+            )
+            step = self.scheduler.build_step(
+                chunk_idx=chunk_idx,
+                new_start=cursor,
+                total_frames=t_len,
+                static_anchors=m_stat,
+                dynamic_anchors=m_dyn,
+                prev_end=prev_end,
+            )
+            g_idx = step.global_indices
+            new_set = set(step.new_indices)
+            hist_mask = torch.tensor(
+                [i not in new_set and i not in step.overlap_indices for i in g_idx],
+                dtype=torch.bool,
+                device="cuda",
+            )
+
+            imgs_chunk = images_cpu[g_idx].unsqueeze(0).cuda()
+            norm_imgs = self.adapter.normalize_images(imgs_chunk)
+
+            # 1. Geometry Branch (DINOv3 cache + Asymmetric Per-Head KV Routing + PAGE4D Soft Bias + StaticBank)
+            chunk_geo = self.adapter.run_geometry(
+                norm_imgs,
+                frame_indices=g_idx,
+                historical_local_mask=hist_mask,
+                static_bank=(self.static_bank if use_static_bank else None),
+                return_bank_hidden=use_static_bank,
+            )
+            local_pts = chunk_geo["local_points"][0].cpu().numpy()
+            poses = chunk_geo["camera_poses"][0].cpu().numpy()
+            mscale = float(chunk_geo["metric_scale"][0].item())
+            conf = chunk_geo["confidence"][0].cpu().numpy()
+            raw_world_pts = _world_points_from_local(local_pts, poses, mscale)
+            raw_poses_scaled = poses.copy()
+            raw_poses_scaled[:, :3, 3] *= mscale
+
+            # 2. Motion Branch + MotionMask (run Hiera MotionMask only on new frames)
+            motion_full = self.adapter.run_motion_decoder(
+                chunk_geo["initial"],
+                chunk_geo["geometry"],
+                chunk_geo["positions"],
+                frames=len(g_idx),
+                frame_indices=g_idx,
+                historical_local_mask=hist_mask,
+                query_bank=self.query_bank if self.cfg.asym_kv.enabled else None,
+                height=h,
+                width=w,
+            )
+            motion_sp = motion_full[:, 5:]
+            dyn_chunk = (
+                self.adapter.run_motion_mask_cached(
+                    motion_sp, norm_imgs, g_idx, new_only_indices=new_set
+                )
+                .cpu()
+                .numpy()
+            )
+            if self.cfg.asym_kv.enabled and self.cfg.asym_kv.enable_high_dyn_twopass:
+                new_loc_tp = [g_idx.index(i) for i in step.new_indices]
+                if (
+                    new_loc_tp
+                    and float((dyn_chunk[new_loc_tp] > 0.5).mean())
+                    >= float(self.cfg.asym_kv.high_dyn_twopass_thresh)
+                ):
+                    chunk_geo = self.adapter.run_geometry(
+                        norm_imgs,
+                        frame_indices=g_idx,
+                        historical_local_mask=hist_mask,
+                        static_bank=(self.static_bank if use_static_bank else None),
+                        return_bank_hidden=use_static_bank,
+                    )
+                    local_pts = chunk_geo["local_points"][0].cpu().numpy()
+                    poses = chunk_geo["camera_poses"][0].cpu().numpy()
+                    mscale = float(chunk_geo["metric_scale"][0].item())
+                    conf = chunk_geo["confidence"][0].cpu().numpy()
+                    raw_world_pts = _world_points_from_local(local_pts, poses, mscale)
+                    raw_poses_scaled = poses.copy()
+                    raw_poses_scaled[:, :3, 3] *= mscale
+                    twopass_count += 1
+
+            if self.cfg.asym_kv.enabled and self.cfg.asym_kv.use_static_camera_pooling:
+                poses_ref = self.adapter.refine_camera_poses_static_weighted(
+                    chunk_geo["geometry"],
+                    chunk_geo["positions"],
+                    dynamic_mask=dyn_chunk,
+                    geo_conf=conf,
+                    gamma=self.cfg.asym_kv.cam_pool_gamma,
+                )
+                chunk_geo["camera_poses"] = poses_ref.unsqueeze(0)
+                poses = poses_ref.cpu().numpy()
+                raw_world_pts = _world_points_from_local(local_pts, poses, mscale)
+                raw_poses_scaled = poses.copy()
+                raw_poses_scaled[:, :3, 3] *= mscale
+
+            # 3. Dynamic-Masked Dual-Anchor Sim(3) Alignment + Optional Pose-Graph Edges
+            sim3 = Sim3Transform.identity()
+            align_stats: Dict[str, float] = {"static_ratio": 1.0, "median_residual": 0.0}
+            if chunk_idx > 0:
+                shared_global = list(step.overlap_indices)
+                if self.cfg.sim3.use_global_static_anchors:
+                    for sa in step.static_anchors:
+                        if sa not in shared_global:
+                            shared_global.append(sa)
+                shared_local = [g_idx.index(i) for i in shared_global]
+                if shared_local:
+                    root_scale_target: Optional[float] = None
+                    if self.cfg.sim3.enable_salad_scale_anchor and 0 in g_idx:
+                        idx0 = g_idx.index(0)
+                        root_scale_target, _ = compute_salad_root_scale(
+                            raw_world_pts[idx0],
+                            global_world_pts[0],
+                            conf[idx0],
+                            global_conf[0],
+                            chunk_dyn=dyn_chunk[idx0],
+                            global_dyn=global_dyn[0],
+                            tau_motion=self.cfg.sim3.tau_motion,
+                        )
+                    sim3, align_stats = self.stitcher.align_chunk(
+                        chunk_world_pts=raw_world_pts[shared_local],
+                        global_world_pts=global_world_pts[shared_global],
+                        chunk_geo_conf=conf[shared_local],
+                        global_geo_conf=global_conf[shared_global],
+                        chunk_dyn_mask=dyn_chunk[shared_local],
+                        global_dyn_mask=global_dyn[shared_global],
+                        scale_anchor_target=root_scale_target,
+                        scale_anchor_weight=(
+                            self.cfg.sim3.salad_scale_weight
+                            if self.cfg.sim3.enable_salad_scale_anchor
+                            else 0.0
+                        ),
+                    )
+                    world_pts = sim3.apply_points(raw_world_pts).astype(np.float32)
+                    poses_scaled = sim3.apply_camera_poses(raw_poses_scaled).astype(np.float32)
+                    local_pts_scaled = (local_pts * (mscale * float(sim3.scale))).astype(np.float32)
+                else:
+                    world_pts = raw_world_pts.astype(np.float32)
+                    poses_scaled = raw_poses_scaled.astype(np.float32)
+                    local_pts_scaled = (local_pts * mscale).astype(np.float32)
+
+                rel_seq = chunk_sim3_init[chunk_idx - 1].inverse().compose(sim3)
+                pose_graph_edges.append(Sim3Edge(src=chunk_idx - 1, dst=chunk_idx, rel_sim3=rel_seq, weight=1.0))
+
+                # Optional scale-consistent loop-closure constraints via distant static anchors
+                if self.cfg.sim3.enable_pose_graph_opt and step.static_anchors:
+                    mid_new = step.new_indices[len(step.new_indices) // 2] if step.new_indices else g_idx[-1]
+                    cur_proto = self.adapter.get_frame_dino_prototype(mid_new)
+                    proto_hits = {
+                        anc_f: cos_s
+                        for anc_f, _sc, cos_s in self.anchor_mgr.detect_loop_anchors(
+                            cur_proto,
+                            current_chunk_idx=chunk_idx,
+                            min_chunk_gap=self.cfg.sim3.loop_min_chunk_gap,
+                            cos_thresh=self.cfg.sim3.loop_proto_cos_thresh,
+                        )
+                    }
+                    chunk_loop_candidates: List[tuple[int, Sim3Transform]] = []
+                    for sa in step.static_anchors:
+                        src_chunk = self.anchor_mgr.static_chunk_idx.get(sa, 0)
+                        if chunk_idx - src_chunk < self.cfg.sim3.loop_min_chunk_gap:
+                            continue
+                        if cur_proto is not None and sa not in proto_hits and sa in self.anchor_mgr.static_prototypes:
+                            continue
+                        sa_loc = g_idx.index(sa)
+                        sim3_loop, lstats = self.stitcher.align_chunk(
+                            chunk_world_pts=raw_world_pts[sa_loc : sa_loc + 1],
+                            global_world_pts=global_world_pts[sa : sa + 1],
+                            chunk_geo_conf=conf[sa_loc : sa_loc + 1],
+                            global_geo_conf=global_conf[sa : sa + 1],
+                            chunk_dyn_mask=dyn_chunk[sa_loc : sa_loc + 1],
+                            global_dyn_mask=global_dyn[sa : sa + 1],
+                        )
+                        scale_log_diff = abs(
+                            float(np.log(max(float(sim3_loop.scale), 1e-6) / max(float(sim3.scale), 1e-6)))
+                        )
+                        if (
+                            lstats.get("static_ratio", 0.0) >= 0.40
+                            and lstats.get("median_residual", 1.0) <= self.cfg.sim3.loop_max_median_residual
+                            and scale_log_diff <= self.cfg.sim3.loop_max_scale_log_diff
+                        ):
+                            rel_loop = chunk_sim3_init[src_chunk].inverse().compose(sim3_loop)
+                            chunk_loop_candidates.append((src_chunk, rel_loop))
+                    if chunk_loop_candidates:
+                        w_loop = float(self.cfg.sim3.loop_edge_weight) / len(chunk_loop_candidates)
+                        for src_chunk, rel_loop in chunk_loop_candidates:
+                            pose_graph_edges.append(
+                                Sim3Edge(src=src_chunk, dst=chunk_idx, rel_sim3=rel_loop, weight=w_loop)
+                            )
+                            num_loop_edges += 1
+            else:
+                world_pts = raw_world_pts.astype(np.float32)
+                poses_scaled = raw_poses_scaled.astype(np.float32)
+                local_pts_scaled = (local_pts * mscale).astype(np.float32)
+                global_mscale = mscale
+
+            chunk_sim3_init.append(sim3)
+
+            # Commit newly arrived frames (+ smoothly blend overlap if configured)
+            for l_i, t_global in enumerate(g_idx):
+                if t_global in new_set or chunk_idx == 0:
+                    global_poses[t_global] = poses_scaled[l_i]
+                    global_local_pts[t_global] = local_pts_scaled[l_i]
+                    global_world_pts[t_global] = world_pts[l_i]
+                    global_conf[t_global] = conf[l_i]
+                    global_dyn[t_global] = dyn_chunk[l_i]
+                    chunk_frame_owner[t_global] = chunk_idx
+                elif t_global in step.overlap_indices and self.cfg.sim3.blend_overlap:
+                    ov_pos = step.overlap_indices.index(t_global)
+                    w_new = (ov_pos + 1) / (len(step.overlap_indices) + 1)
+                    global_world_pts[t_global] = (
+                        (1.0 - w_new) * global_world_pts[t_global] + w_new * world_pts[l_i]
+                    )
+
+            if chunk_idx > 0 and step.new_indices:
+                seam_flags[step.new_indices[0]] = 1.0
+
+            # Update static coordinate anchors M_stat & TrajectoryBank only on healthy chunks
+            if chunk_idx == 0 or float(align_stats.get("median_residual", 0.0)) <= float(
+                self.cfg.sim3.anchor_max_inlier_residual
+            ):
+                new_local = [g_idx.index(i) for i in step.new_indices]
+                new_protos = [self.adapter.get_frame_dino_prototype(i) for i in step.new_indices]
+                self.anchor_mgr.update_static_anchors(
+                    step.new_indices,
+                    poses_scaled[new_local],
+                    dynamic_masks=dyn_chunk[new_local],
+                    geo_conf=conf[new_local],
+                    world_points=world_pts[new_local],
+                    local_points=local_pts_scaled[new_local],
+                    frame_prototypes=new_protos,
+                    chunk_idx=chunk_idx,
+                )
+                if new_local:
+                    scores_new = [
+                        float((1.0 - np.mean(dyn_chunk[li] > 0.5)) * np.mean(conf[li]))
+                        for li in new_local
+                    ]
+                    best_pos = int(np.argmax(scores_new))
+                    best_kf = int(step.new_indices[best_pos])
+                    best_li = int(new_local[best_pos])
+                    chunk_keyframes[chunk_idx] = best_kf
+                    if use_static_bank and "bank_hidden" in chunk_geo:
+                        dyn_p = F.avg_pool2d(
+                            torch.as_tensor(dyn_chunk[best_li])[None, None].float(), 16, stride=16
+                        )[0, 0]
+                        conf_p = F.avg_pool2d(
+                            torch.as_tensor(conf[best_li])[None, None].float(), 16, stride=16
+                        )[0, 0]
+                        self.static_bank.store_frame(
+                            best_kf,
+                            chunk_geo["bank_hidden"][best_li],
+                            dyn_p,
+                            conf_p,
+                            (h // 16, w // 16),
+                        )
+
+            # 4. Persistent Multi-Anchor 3D Tracking + Real DINOv3 Appearance Wiring
+            if has_tracks:
+                assert query_points_2d is not None and query_frames is not None
+                t_feats = self.adapter.extract_tracker_features_cached(
+                    motion_sp, norm_imgs, g_idx, refresh_indices=set(g_idx)
+                )
+
+                for qf, state in self.anchor_mgr.query_states.items():
+                    if qf in g_idx:
+                        if state.origin_tokens is None:
+                            pts_idx_o = np.asarray(state.active_point_indices, dtype=np.int64)
+                            state.origin_tokens = self.adapter.sample_dino_at_pixels(
+                                qf, query_points_2d[pts_idx_o], (h, w)
+                            )
+                            if self.cfg.tracker.enable_multi_template_memory and state.origin_tokens is not None:
+                                state.push_template(
+                                    state.origin_tokens,
+                                    max_size=self.cfg.tracker.template_bank_size,
+                                    max_sim_thresh=self.cfg.tracker.template_min_novelty_cos,
+                                )
+                        if (qf, "origin") not in self.query_bank.entries:
+                            l_pos = g_idx.index(qf)
+                            pts_q = torch.from_numpy(query_points_2d[state.active_point_indices])
+                            p_idx = self.query_bank.build_neighborhood_indices(
+                                pts_q,
+                                (h, w),
+                                patch_size=16,
+                                radius=self.cfg.asym_kv.query_patch_radius,
+                            )
+                            self.query_bank.store_entry(
+                                qf,
+                                "origin",
+                                p_idx,
+                                motion_full[l_pos],
+                                chunk_geo["geometry"][l_pos],
+                            )
+
+                max_t_in_chunk = g_idx[-1]
+                active_q_frames = sorted(
+                    qf for qf in self.anchor_mgr.query_states if qf <= max_t_in_chunk
+                )
+                for qf in active_q_frames:
+                    state = self.anchor_mgr.query_states[qf]
+                    pts_idx = np.asarray(state.active_point_indices, dtype=np.int64)
+                    if qf not in g_idx and self.adapter.tracker_feat_cache.get(qf) is None:
+                        continue
+                    tr2d, vis, tconf = self.adapter.track_from_query_frame(qf, t_feats, g_idx)
+                    world_3d = self.adapter.model.lift_tracks(
+                        tr2d.unsqueeze(0),
+                        chunk_geo["local_points"],
+                        chunk_geo["camera_poses"],
+                        chunk_geo["metric_scale"],
+                    )[0].cpu().numpy()
+                    if chunk_idx > 0:
+                        world_3d = sim3.apply_points(world_3d).astype(np.float32)
+
+                    s2d, s3d, svis, sconf = _sample_dense_tracks(
+                        tr2d.cpu().numpy(),
+                        world_3d,
+                        vis.cpu().numpy(),
+                        tconf.cpu().numpy(),
+                        query_points_2d[pts_idx],
+                    )
+                    assert (
+                        out_2d is not None
+                        and out_3d is not None
+                        and out_vis is not None
+                        and out_tconf is not None
+                    )
+                    for l_i, t_global in enumerate(g_idx):
+                        if t_global in new_set or chunk_idx == 0:
+                            out_2d[pts_idx, t_global] = s2d[:, l_i]
+                            out_3d[pts_idx, t_global] = s3d[:, l_i]
+                            out_vis[pts_idx, t_global] = svis[:, l_i]
+                            out_tconf[pts_idx, t_global] = sconf[:, l_i]
+
+                            # Sample cached DINOv3 appearance cosine similarity vs origin & refresh anchors
+                            cur_xy = s2d[:, l_i]
+                            if np.isfinite(cur_xy).all() and (
+                                state.origin_tokens is not None or qf in refresh_dino_tokens
+                            ):
+                                cur_dino = self.adapter.sample_dino_at_pixels(t_global, cur_xy, (h, w))
+                                if cur_dino is not None:
+                                    if state.origin_tokens is not None and dino_cos_origin is not None:
+                                        if self.cfg.tracker.enable_multi_template_memory and state.template_bank:
+                                            co = state.max_template_cosine(cur_dino)
+                                        else:
+                                            co = (state.origin_tokens * cur_dino).sum(dim=-1).numpy()
+                                        if co is not None:
+                                            dino_cos_origin[pts_idx, t_global] = co.astype(np.float32)
+                                    ref_tok = refresh_dino_tokens.get(qf, state.origin_tokens)
+                                    if ref_tok is not None and dino_cos_refresh is not None:
+                                        cr = (ref_tok * cur_dino).sum(dim=-1).numpy()
+                                        dino_cos_refresh[pts_idx, t_global] = cr.astype(np.float32)
+
+                    if (
+                        self.cfg.tracker.use_refresh_anchor
+                        and state.refresh_frame != qf
+                        and (
+                            state.refresh_frame in g_idx
+                            or self.adapter.tracker_feat_cache.get(state.refresh_frame) is not None
+                        )
+                    ):
+                        rf = state.refresh_frame
+                        ov_start = (
+                            max(0, step.new_indices[0] - self.cfg.window.overlap)
+                            if step.new_indices
+                            else g_idx[0]
+                        )
+                        start_t = max(ov_start, rf) if rf in g_idx else ov_start
+                        local_g_idx = [t for t in g_idx if t >= start_t]
+                        if rf in g_idx and rf not in local_g_idx:
+                            local_g_idx = [rf] + local_g_idx
+                        local_pos = [g_idx.index(t) for t in local_g_idx]
+                        r_tr2d, r_vis, r_conf = self.adapter.track_from_query_frame(
+                            rf, t_feats[local_pos], local_g_idx
+                        )
+                        r_world_3d = self.adapter.model.lift_tracks(
+                            r_tr2d.unsqueeze(0),
+                            chunk_geo["local_points"][:, local_pos],
+                            chunk_geo["camera_poses"][:, local_pos],
+                            chunk_geo["metric_scale"],
+                        )[0].cpu().numpy()
+                        if chunk_idx > 0:
+                            r_world_3d = sim3.apply_points(r_world_3d).astype(np.float32)
+                        ref_xy = np.clip(out_2d[pts_idx, rf], [0, 0], [w - 1, h - 1])
+                        valid_ref = (
+                            np.isfinite(ref_xy).all(axis=1)
+                            & (out_vis[pts_idx, rf] >= self.cfg.tracker.tau_vis)
+                            & (out_tconf[pts_idx, rf] >= self.cfg.tracker.tau_conf)
+                        )
+                        if valid_ref.any():
+                            rs2d, rs3d, rsvis, rsconf = _sample_dense_tracks(
+                                r_tr2d.cpu().numpy(),
+                                r_world_3d,
+                                r_vis.cpu().numpy(),
+                                r_conf.cpu().numpy(),
+                                ref_xy[valid_ref],
+                            )
+                            assert ref_3d is not None
+                            valid_pts_idx = pts_idx[valid_ref]
+                            orig_tok_v = state.origin_tokens[valid_ref] if state.origin_tokens is not None else None
+                            prev_ref_full = refresh_dino_tokens.get(qf, state.origin_tokens)
+                            ref_tok_v = prev_ref_full[valid_ref] if prev_ref_full is not None else None
+                            for rl_i, t_global in enumerate(local_g_idx):
+                                if t_global in new_set or chunk_idx == 0:
+                                    gl_i = local_pos[rl_i]
+                                    ref_3d[valid_pts_idx, t_global] = rs3d[:, rl_i]
+
+                                    # Origin-verified Progressive Dual-Anchor Fusion for Tier-1 outputs
+                                    cur_rxy = rs2d[:, rl_i]
+                                    cur_rxy_safe = np.where(
+                                        np.isfinite(cur_rxy),
+                                        np.clip(cur_rxy, [0, 0], [w - 1, h - 1]),
+                                        0.0,
+                                    ).astype(np.float32)
+                                    cur_dino_r = (
+                                        self.adapter.sample_dino_at_pixels(t_global, cur_rxy_safe, (h, w))
+                                        if (orig_tok_v is not None or ref_tok_v is not None)
+                                        else None
+                                    )
+                                    if cur_dino_r is not None:
+                                        cos_r_orig = (
+                                            (orig_tok_v * cur_dino_r).sum(dim=-1).numpy().astype(np.float32)
+                                            if orig_tok_v is not None
+                                            else np.ones(len(valid_pts_idx), dtype=np.float32)
+                                        )
+                                        cos_r_ref = (
+                                            (ref_tok_v * cur_dino_r).sum(dim=-1).numpy().astype(np.float32)
+                                            if ref_tok_v is not None
+                                            else cos_r_orig
+                                        )
+                                        cos_r_best = np.maximum(cos_r_orig, cos_r_ref)
+                                        if self.cfg.tracker.enable_multi_template_memory and state.template_bank:
+                                            cos_r_bank = state.max_template_cosine(
+                                                cur_dino_r, subset_mask=valid_ref
+                                            )
+                                            if cos_r_bank is not None and len(cos_r_bank) == len(valid_pts_idx):
+                                                cos_r_best = np.maximum(cos_r_best, cos_r_bank)
+                                    else:
+                                        cos_r_best = np.ones(len(valid_pts_idx), dtype=np.float32)
+
+                                    co_v = (
+                                        dino_cos_origin[valid_pts_idx, t_global]
+                                        if dino_cos_origin is not None
+                                        else np.ones(len(valid_pts_idx), dtype=np.float32)
+                                    )
+                                    co_v = np.where(np.isfinite(co_v), co_v, 1.0)
+                                    sc_r = rsconf[:, rl_i] * np.clip(cos_r_best, 0.25, 1.0)
+                                    sc_o = sconf[valid_ref, gl_i] * np.clip(co_v, 0.10, 1.0)
+                                    if self.cfg.tracker.enable_zbuf_candidate_rerank:
+                                        z_sc_r = self._zbuf_surface_score(
+                                            cur_rxy,
+                                            rs3d[:, rl_i],
+                                            local_pts_scaled[gl_i, ..., 2],
+                                            poses_scaled[gl_i],
+                                            tau=self.cfg.tracker.zbuf_rerank_tau,
+                                        )
+                                        z_sc_o = self._zbuf_surface_score(
+                                            s2d[valid_ref, gl_i],
+                                            s3d[valid_ref, gl_i],
+                                            local_pts_scaled[gl_i, ..., 2],
+                                            poses_scaled[gl_i],
+                                            tau=self.cfg.tracker.zbuf_rerank_tau,
+                                        )
+                                        sc_r = sc_r * z_sc_r
+                                        sc_o = sc_o * z_sc_o
+                                    origin_override = (
+                                        (svis[valid_ref, gl_i] >= 0.60)
+                                        & (co_v >= 0.60)
+                                        & (sc_o > 1.25 * sc_r)
+                                    )
+                                    use_ref = np.isfinite(cur_rxy).all(axis=-1) & (~origin_override)
+                                    if np.any(use_ref):
+                                        sub_idx = valid_pts_idx[use_ref]
+                                        out_2d[sub_idx, t_global] = cur_rxy[use_ref]
+                                        out_vis[sub_idx, t_global] = rsvis[use_ref, rl_i]
+                                        out_tconf[sub_idx, t_global] = rsconf[use_ref, rl_i]
+                                        fin_r3d = np.isfinite(rs3d[use_ref, rl_i]).all(axis=-1)
+                                        if np.any(fin_r3d):
+                                            out_3d[sub_idx[fin_r3d], t_global] = rs3d[use_ref, rl_i][fin_r3d]
+
+                    # Evaluate candidate refresh anchor at next chunk overlap start using FUSED outputs
+                    next_ov_offset = max(0, len(step.new_indices) - self.cfg.window.overlap)
+                    cand_t = step.new_indices[next_ov_offset]
+                    cand_l = g_idx.index(cand_t)
+                    cand_xy = np.clip(out_2d[pts_idx, cand_t], [0, 0], [w - 1, h - 1])
+                    cand_vis = out_vis[pts_idx, cand_t]
+                    cand_conf = out_tconf[pts_idx, cand_t]
+                    vis_ok = (
+                        (cand_vis >= self.cfg.tracker.tau_vis)
+                        & (cand_conf >= self.cfg.tracker.tau_conf)
+                        & np.isfinite(cand_xy).all(axis=-1)
+                    )
+                    if float(vis_ok.mean()) >= 0.25:
+                        vis_mean = float(np.nanmean(cand_vis[vis_ok]))
+                        conf_mean = float(np.nanmean(cand_conf[vis_ok]))
+                        cand_xy_safe = np.where(np.isfinite(cand_xy), cand_xy, 0.0).astype(np.float32)
+                        cand_dino = self.adapter.sample_dino_at_pixels(cand_t, cand_xy_safe, (h, w))
+                        prev_ref_tok = refresh_dino_tokens.get(qf, state.origin_tokens)
+                        if (
+                            self.anchor_mgr.update_refresh_anchor(
+                                qf,
+                                cand_t,
+                                vis_mean,
+                                conf_mean,
+                                origin_patch_feat=(
+                                    prev_ref_tok[vis_ok] if prev_ref_tok is not None else None
+                                ),
+                                candidate_patch_feat=(
+                                    cand_dino[vis_ok] if cand_dino is not None else None
+                                ),
+                            )
+                            and cand_t in g_idx
+                        ):
+                            if cand_dino is not None:
+                                refresh_dino_tokens[qf] = cand_dino
+                                if self.cfg.tracker.enable_multi_template_memory:
+                                    state.push_template(
+                                        cand_dino,
+                                        max_size=self.cfg.tracker.template_bank_size,
+                                        max_sim_thresh=self.cfg.tracker.template_min_novelty_cos,
+                                    )
+                            p_idx_r = self.query_bank.build_neighborhood_indices(
+                                torch.from_numpy(cand_xy[vis_ok]),
+                                (h, w),
+                                patch_size=16,
+                                radius=self.cfg.asym_kv.query_patch_radius,
+                            )
+                            beta = self.query_bank.update_ttt_gated_refresh(
+                                qf,
+                                p_idx_r,
+                                motion_full[cand_l],
+                                chunk_geo["geometry"][cand_l],
+                                temperature=self.cfg.asym_kv.ttt_gate_temperature,
+                            )
+                            ttt_betas.append(beta)
+
+            prev_end = step.new_indices[-1] + 1
+            if self.cfg.gcr.enabled or self.cfg.gcr.use_surprise_trigger:
+                mid_new_s = step.new_indices[len(step.new_indices) // 2] if step.new_indices else g_idx[-1]
+                mid_proto_s = self.adapter.get_frame_dino_prototype(mid_new_s)
+                max_anc_cos = (
+                    max(
+                        (float(np.clip(np.dot(mid_proto_s, v), -1.0, 1.0)) for v in self.anchor_mgr.static_prototypes.values()),
+                        default=1.0,
+                    )
+                    if (mid_proto_s is not None and self.anchor_mgr.static_prototypes)
+                    else 1.0
+                )
+                surprise_ema = compute_geometric_surprise(
+                    align_stats.get("median_residual", 0.0),
+                    sim3.scale,
+                    max_anc_cos,
+                    prev_surprise=surprise_ema,
+                    momentum=self.cfg.gcr.surprise_momentum,
+                )
+
+            if (
+                self.cfg.gcr.enabled
+                and chunk_idx >= self.cfg.gcr.min_chunks_to_trigger
+                and (chunk_idx - last_gcr_chunk) >= self.cfg.gcr.min_gap_chunks
+            ):
+                periodic_hit = (
+                    last_gcr_chunk < 0
+                    or (chunk_idx - last_gcr_chunk) >= self.cfg.gcr.interval_chunks
+                )
+                surprise_hit = self.cfg.gcr.use_surprise_trigger and (
+                    surprise_ema >= float(self.cfg.gcr.surprise_thresh)
+                )
+                loop_hit = False
+                if not periodic_hit and not surprise_hit and step.new_indices:
+                    if self.cfg.sim3.enable_triplet_loop_check and len(step.new_indices) >= 3:
+                        triplet_protos = [
+                            self.adapter.get_frame_dino_prototype(step.new_indices[p])
+                            for p in (0, len(step.new_indices) // 2, len(step.new_indices) - 1)
+                        ]
+                        loop_hit = bool(
+                            self.anchor_mgr.detect_loop_anchors_triplet(
+                                triplet_protos,
+                                current_chunk_idx=chunk_idx,
+                                min_chunk_gap=2,
+                                cos_thresh=self.cfg.gcr.loop_cos_thresh,
+                            )
+                        )
+                    else:
+                        mid_new = step.new_indices[len(step.new_indices) // 2]
+                        cur_proto = self.adapter.get_frame_dino_prototype(mid_new)
+                        loop_hit = bool(
+                            self.anchor_mgr.detect_loop_anchors(
+                                cur_proto,
+                                current_chunk_idx=chunk_idx,
+                                min_chunk_gap=2,
+                                cos_thresh=self.cfg.gcr.loop_cos_thresh,
+                            )
+                        )
+                if periodic_hit or loop_hit or surprise_hit:
+                    r_frames = self._select_gcr_keyframes(chunk_keyframes, self.cfg.gcr.max_keyframes)
+                    gcr_res = self._run_bidirectional_gcr(
+                        images_cpu=images_cpu,
+                        recon_frames=r_frames,
+                        committed_end=prev_end,
+                        global_poses=global_poses,
+                        global_local_pts=global_local_pts,
+                        global_world_pts=global_world_pts,
+                        global_conf=global_conf,
+                        global_dyn=global_dyn,
+                        chunk_keyframes=chunk_keyframes,
+                        out_3d=out_3d,
+                        ref_3d=ref_3d,
+                        height=h,
+                        width=w,
+                        use_static_bank=use_static_bank,
+                    )
+                    if gcr_res.get("applied", 0.0) > 0.5:
+                        last_gcr_chunk = chunk_idx
+                        gcr_count += 1
+
+            cursor = prev_end
+            chunk_idx += 1
+
+        if (
+            self.cfg.gcr.enabled
+            and self.cfg.gcr.final_pass
+            and chunk_idx >= self.cfg.gcr.min_chunks_to_trigger
+            and (chunk_idx - 1) > last_gcr_chunk
+        ):
+            r_frames = self._select_gcr_keyframes(chunk_keyframes, self.cfg.gcr.max_keyframes)
+            gcr_res = self._run_bidirectional_gcr(
+                images_cpu=images_cpu,
+                recon_frames=r_frames,
+                committed_end=t_len,
+                global_poses=global_poses,
+                global_local_pts=global_local_pts,
+                global_world_pts=global_world_pts,
+                global_conf=global_conf,
+                global_dyn=global_dyn,
+                chunk_keyframes=chunk_keyframes,
+                out_3d=out_3d,
+                ref_3d=ref_3d,
+                height=h,
+                width=w,
+                use_static_bank=use_static_bank,
+            )
+            if gcr_res.get("applied", 0.0) > 0.5:
+                gcr_count += 1
+
+        # 5. Global Sim(3) Pose-Graph Optimization over loop-closed chunks
+        pg_stats: Dict[str, float] = {"init_cost": 0.0, "final_cost": 0.0, "iters": 0.0}
+        if self.cfg.sim3.enable_pose_graph_opt and num_loop_edges > 0 and chunk_idx >= 3:
+            pg_opt = Sim3PoseGraphOptimizer(
+                max_iters=self.cfg.sim3.pose_graph_max_iters,
+                huber_delta=self.cfg.sim3.huber_delta,
+            )
+            opt_nodes, pg_stats = pg_opt.optimize(chunk_sim3_init, pose_graph_edges)
+            for k in range(chunk_idx):
+                f_mask = chunk_frame_owner == k
+                if not np.any(f_mask):
+                    continue
+                delta_k = opt_nodes[k].compose(chunk_sim3_init[k].inverse())
+                global_poses[f_mask] = delta_k.apply_camera_poses(global_poses[f_mask]).astype(np.float32)
+                global_world_pts[f_mask] = delta_k.apply_points(global_world_pts[f_mask]).astype(np.float32)
+                global_local_pts[f_mask] = (global_local_pts[f_mask] * float(delta_k.scale)).astype(np.float32)
+                if out_3d is not None:
+                    out_3d[:, f_mask] = delta_k.apply_points(out_3d[:, f_mask]).astype(np.float32)
+                if ref_3d is not None:
+                    ref_3d[:, f_mask] = delta_k.apply_points(ref_3d[:, f_mask]).astype(np.float32)
+
+        # Anchor world coordinates to Camera Frame 0 (Identity) for consistent 3D tracking & Tier-2 SSM
+        global_poses, out_3d, ref_3d, _ = canonicalize_world_to_frame0(
+            global_poses,
+            tracks_3d=out_3d,
+            ref_tracks_3d=ref_3d,
+            world_pts=None,
+        )
+
+        # 6. Tier 2 Cross-Chunk Parallel-Scan 3D N2N SSM + Z-Buffer Refiner
+        if (
+            self.cfg.ssm_refiner.enabled
+            and self.ssm_refiner is not None
+            and has_tracks
+            and out_2d is not None
+            and out_3d is not None
+            and out_vis is not None
+            and out_tconf is not None
+        ):
+            out_3d, out_vis = self._apply_tier2_refiner(
+                out_2d=out_2d,
+                out_3d=out_3d,
+                ref_3d=ref_3d,
+                out_vis=out_vis,
+                out_tconf=out_tconf,
+                global_poses=global_poses,
+                global_local_pts=global_local_pts,
+                global_conf=global_conf,
+                seam_flags=seam_flags,
+                query_frames=query_frames,
+                dino_cos_origin=dino_cos_origin,
+                dino_cos_refresh=dino_cos_refresh,
+            )
+
+        elapsed = time.perf_counter() - t0
+        extra: Dict[str, object] = {
+            "num_loop_edges": num_loop_edges,
+            "pg_init_cost": pg_stats["init_cost"],
+            "pg_final_cost": pg_stats["final_cost"],
+            "ttt_beta_mean": float(np.mean(ttt_betas)) if ttt_betas else 1.0,
+            "gcr_triggers": gcr_count,
+            "twopass_triggers": twopass_count,
+            "final_surprise": surprise_ema,
+        }
+        if has_tracks:
+            if dino_cos_origin is not None:
+                extra["dino_cos_origin"] = dino_cos_origin
+            if dino_cos_refresh is not None:
+                extra["dino_cos_refresh"] = dino_cos_refresh
+            if ref_3d is not None:
+                extra["ref_tracks_3d"] = ref_3d
+
+        return Streaming4DOutput(
+            camera_poses=global_poses,
+            depths=global_local_pts[..., 2],
+            local_points=global_local_pts,
+            confidence=global_conf,
+            dynamic_mask=global_dyn,
+            metric_scale=global_mscale,
+            tracks_2d=out_2d,
+            tracks_3d=out_3d,
+            visibility=out_vis,
+            tracking_confidence=out_tconf,
+            peak_vram_gib=_peak_vram_gib(),
+            elapsed_sec=elapsed,
+            fps=t_len / max(elapsed, 1e-6),
+            num_chunks=chunk_idx,
+            extra=extra,
+        )
+
+    @torch.inference_mode()
+    def _apply_tier2_refiner(
+        self,
+        out_2d: np.ndarray,
+        out_3d: np.ndarray,
+        ref_3d: Optional[np.ndarray],
+        out_vis: np.ndarray,
+        out_tconf: np.ndarray,
+        global_poses: np.ndarray,
+        global_local_pts: np.ndarray,
+        global_conf: np.ndarray,
+        seam_flags: np.ndarray,
+        query_frames: Optional[np.ndarray] = None,
+        dino_cos_origin: Optional[np.ndarray] = None,
+        dino_cos_refresh: Optional[np.ndarray] = None,
+    ) -> tuple[np.ndarray, np.ndarray]:
+        assert self.ssm_refiner is not None
+        device = next(self.ssm_refiner.parameters()).device
+        # Build features on CPU so huge T x H x W dense point/conf maps never blow up GPU VRAM
+        t2d_cpu = torch.from_numpy(np.nan_to_num(out_2d, nan=0.0))
+        raw3d_clean = np.nan_to_num(out_3d, nan=0.0)
+        t3d_cpu = torch.from_numpy(raw3d_clean)
+        poses_cpu = torch.from_numpy(global_poses)
+        lpts_cpu = torch.from_numpy(global_local_pts)
+        gconf_cpu = torch.from_numpy(global_conf)
+        mconf_cpu = torch.from_numpy(out_tconf)
+        vis_cpu = torch.from_numpy(out_vis)
+        seam_cpu = torch.from_numpy(seam_flags)
+        qf_cpu = torch.from_numpy(query_frames) if query_frames is not None else None
+        r3d_cpu = (
+            torch.from_numpy(np.where(np.isfinite(ref_3d), ref_3d, raw3d_clean))
+            if ref_3d is not None
+            else None
+        )
+        do_cpu = (
+            torch.from_numpy(np.where(np.isfinite(dino_cos_origin), dino_cos_origin, out_vis))
+            if dino_cos_origin is not None
+            else None
+        )
+        dr_cpu = (
+            torch.from_numpy(np.where(np.isfinite(dino_cos_refresh), dino_cos_refresh, out_tconf))
+            if dino_cos_refresh is not None
+            else None
+        )
+
+        feats_cpu = build_tier2_refiner_features(
+            tracks_2d=t2d_cpu,
+            tracks_3d=t3d_cpu,
+            camera_poses=poses_cpu,
+            local_points=lpts_cpu,
+            mot_conf=mconf_cpu,
+            geo_conf_map=gconf_cpu,
+            vis_prior=vis_cpu,
+            seam_flags=seam_cpu,
+            query_frames=qf_cpu,
+            refresh_tracks_3d=r3d_cpu,
+            dino_cos_origin=do_cpu,
+            dino_cos_refresh=dr_cpu,
+            metric_scale=1.0,
+        )
+        feats_dev = feats_cpu.to(device)
+        t3d_dev = t3d_cpu.to(device)
+        r3d_dev = r3d_cpu.to(device) if r3d_cpu is not None else None
+        pred = self.ssm_refiner(feats_dev, t3d_dev, refresh_tracks_3d=r3d_dev)
+        return (
+            pred["refined_tracks_3d"].cpu().numpy(),
+            pred["visibility"].cpu().numpy(),
+        )

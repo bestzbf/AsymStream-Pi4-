@@ -1,0 +1,7 @@
+base: row6_asymstream_tier2.yaml
+name: row6b_asymstream_tier2_deltanet
+ssm_refiner:
+  use_gated_deltanet: true
+  deltanet_num_heads: 4
+  deltanet_head_dim: 16
+  enable_ego_allo_decoupling: true

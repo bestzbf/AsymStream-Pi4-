@@ -1,0 +1,129 @@
+"""Unit tests for LingBot-Map-inspired GCR reconsolidation and StaticTrajectoryBank."""
+
+from __future__ import annotations
+
+import numpy as np
+import torch
+import torch.nn as nn
+
+from asymstream_pi4.config import ExperimentConfig, load_config
+from asymstream_pi4.geometry.sim3_stitcher import Sim3Transform, interpolate_sim3_keyframes
+from asymstream_pi4.memory.asym_kv_routing import StaticTrajectoryBank
+from asymstream_pi4.pi4_adapter import FrozenPi4Adapter, _routed_global_block_forward
+from asymstream_pi4.pipelines import AsymStreamPi4Pipeline
+
+
+class _TinyAttn(nn.Module):
+    def __init__(self, dim: int = 32, heads: int = 2):
+        super().__init__()
+        self.heads = heads
+        self.qkv = nn.Linear(dim, dim * 3)
+        self.q_norm = nn.LayerNorm(dim // heads)
+        self.k_norm = nn.LayerNorm(dim // heads)
+        self.proj = nn.Linear(dim, dim)
+
+
+class _TinyGlobalBlock(nn.Module):
+    def __init__(self, dim: int = 32, heads: int = 2):
+        super().__init__()
+        self.norm1 = nn.LayerNorm(dim)
+        self.attn = _TinyAttn(dim=dim, heads=heads)
+        self.norm2 = nn.LayerNorm(dim)
+        self.mlp = nn.Sequential(nn.Linear(dim, dim * 2), nn.GELU(), nn.Linear(dim * 2, dim))
+        self.residual_scales = None
+
+
+def test_interpolate_sim3_keyframes_geodesic():
+    rot0 = np.eye(3, dtype=np.float64)
+    theta = np.deg2rad(90.0)
+    rot1 = np.array(
+        [[np.cos(theta), -np.sin(theta), 0.0], [np.sin(theta), np.cos(theta), 0.0], [0.0, 0.0, 1.0]],
+        dtype=np.float64,
+    )
+    tf0 = Sim3Transform(scale=1.0, rotation=rot0, translation=np.zeros(3))
+    tf1 = Sim3Transform(scale=4.0, rotation=rot1, translation=np.array([1.0, 2.0, 0.0]))
+
+    seq = interpolate_sim3_keyframes(total_frames=12, keyframe_indices=[2, 10], keyframe_deltas=[tf0, tf1])
+    assert len(seq) == 12
+    assert np.isclose(seq[0].scale, 1.0, atol=1e-6)
+    assert np.isclose(seq[2].scale, 1.0, atol=1e-6)
+    assert np.isclose(seq[10].scale, 4.0, atol=1e-5)
+    assert np.isclose(seq[11].scale, 4.0, atol=1e-5)
+    # Geodesic midpoint of log-scale between 1.0 and 4.0 at t=6 is sqrt(1 * 4) = 2.0
+    assert np.isclose(seq[6].scale, 2.0, atol=1e-5)
+    # Endpoint point mapping matches tf1 exactly
+    p = np.array([[1.0, -0.5, 2.0]])
+    assert np.allclose(seq[10].apply_points(p), tf1.apply_points(p), atol=1e-5)
+
+
+def test_static_trajectory_bank_selection_overwrite_and_gather():
+    bank = StaticTrajectoryBank(tokens_per_frame=4, max_tokens=8)
+    grid_hw = (4, 4)
+    n_patch = 16
+    dim = 32
+    dyn = torch.zeros(4, 4)
+    dyn[:2, :] = 0.95  # top half highly dynamic
+    conf = torch.ones(4, 4)
+
+    hidden0 = torch.randn(5 + n_patch, dim)
+    bank.store_frame(0, hidden0, dyn, conf, grid_hw)
+    bank.store_frame(10, torch.randn(5 + n_patch, dim), dyn, conf, grid_hw)
+    bank.store_frame(20, torch.randn(5 + n_patch, dim), dyn, conf, grid_hw)
+
+    # max_tokens=8 -> frame 0 preserved + latest frame 20 preserved, frame 10 evicted
+    assert 0 in bank.entries
+    assert 20 in bank.entries
+    assert 10 not in bank.entries
+
+    # Overwrite frame 20 cleanly during GCR reconsolidation
+    new_hidden20 = torch.full((5 + n_patch, dim), 3.0)
+    bank.store_frame(20, new_hidden20, dyn, conf, grid_hw)
+    assert len(bank.entries) == 2
+
+    gathered = bank.gather_tokens(active_frames_in_window={0}, device=torch.device("cpu"), dtype=torch.float32)
+    assert gathered is not None
+    assert gathered.shape == (1, 4, dim)
+    assert torch.allclose(gathered, torch.full((1, 4, dim), 3.0), atol=1e-2)
+
+
+def test_routed_global_block_with_bank_kv_and_bias():
+    torch.manual_seed(0)
+    blk = _TinyGlobalBlock(dim=32, heads=2)
+    feats = torch.randn(1, 10, 32)
+    k_bank = torch.randn(1, 2, 4, 16)
+    v_bank = torch.randn(1, 2, 4, 16)
+
+    out, _, _, _ = _routed_global_block_forward(
+        blk,
+        feats,
+        bank_kv=(k_bank, v_bank),
+        bank_logit_bias=-0.5,
+    )
+    assert out.shape == (1, 10, 32)
+    assert torch.isfinite(out).all()
+
+
+def test_select_gcr_keyframes_and_ablation_configs():
+    cfg_t1 = load_config("/home/zbf/Desktop/codecode/configs/ablations/row5_asymstream_tier1.yaml")
+    assert cfg_t1.gcr.enabled is False
+    assert cfg_t1.asym_kv.inject_static_trajectory_bank is False
+
+    cfg_gcr = load_config("/home/zbf/Desktop/codecode/configs/ablations/row5b_asymstream_gcr.yaml")
+    assert cfg_gcr.gcr.enabled is True
+    assert cfg_gcr.asym_kv.inject_static_trajectory_bank is False
+
+    cfg_bank = load_config("/home/zbf/Desktop/codecode/configs/ablations/row5c_asymstream_gcr_trajbank.yaml")
+    assert cfg_bank.gcr.enabled is True
+    assert cfg_bank.asym_kv.inject_static_trajectory_bank is True
+
+    # Verify _select_gcr_keyframes keeps 0, static_anchors, latest chunk kf, and caps at max_k
+    pipe = AsymStreamPi4Pipeline(FrozenPi4Adapter(nn.Identity(), cfg_gcr.asym_kv), cfg_gcr)
+    pipe.anchor_mgr.static_anchors = [0, 88, 176, 308]
+    chunk_kfs = {k: k * 44 for k in range(15)}  # 0, 44, ..., 616
+    sel = pipe._select_gcr_keyframes(chunk_kfs, max_k=8)
+    assert len(sel) <= 8
+    assert 0 in sel
+    assert 616 in sel
+    for sa in pipe.anchor_mgr.static_anchors:
+        assert sa in sel
+    assert sel == sorted(set(sel))

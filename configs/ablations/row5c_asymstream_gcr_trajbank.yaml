@@ -1,0 +1,9 @@
+base: row5b_asymstream_gcr.yaml
+name: row5c_asymstream_gcr_trajbank
+asym_kv:
+  inject_static_trajectory_bank: true
+  static_bank_tokens_per_frame: 16
+  static_bank_max_tokens: 512
+  static_bank_start_loop: 8
+  static_bank_end_loop: 13
+  static_bank_logit_bias: -0.5

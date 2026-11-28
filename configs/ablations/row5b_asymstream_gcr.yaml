@@ -1,0 +1,13 @@
+base: row5_asymstream_tier1.yaml
+name: row5b_asymstream_gcr
+gcr:
+  enabled: true
+  interval_chunks: 6
+  min_chunks_to_trigger: 3
+  min_gap_chunks: 2
+  max_keyframes: 24
+  loop_cos_thresh: 0.82
+  final_pass: true
+  max_residual: 0.25
+  max_scale_log_diff: 0.35
+  update_tracks_3d: true

@@ -1,0 +1,11 @@
+base: row5d_asymstream_wave1_gcr_2pass.yaml
+name: row6c_asymstream_best_tier1_deltanet
+ssm_refiner:
+  enabled: true
+  use_spatial_n2n: true
+  causal: true
+  use_gated_deltanet: true
+  deltanet_num_heads: 4
+  deltanet_head_dim: 16
+  enable_ego_allo_decoupling: true
+  checkpoint: /home/zbf/Desktop/codecode/checkpoints/tier2_deltanet/best.pt

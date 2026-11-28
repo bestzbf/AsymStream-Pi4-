@@ -1,0 +1,7 @@
+base: ../base.yaml
+name: row0_full_joint
+method: full_joint
+asym_kv:
+  enabled: false
+ssm_refiner:
+  enabled: false

@@ -1,0 +1,9 @@
+base: ../../configs/ablations/row5_asymstream_tier1.yaml
+name: row5_asymstream_w128_highvram
+output_dir: outputs_high_vram
+window:
+  w_max: 128
+  k_static: 8
+  k_dynamic: 8
+  overlap: 16
+  chunk_new: 96

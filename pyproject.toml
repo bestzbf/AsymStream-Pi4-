@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "asymstream-pi4"
+version = "0.1.0"
+description = "AsymStream-Pi4: O(1)-Memory Streaming 4D Reconstruction and Long-Horizon 3D Tracking over Frozen Pi4"
+requires-python = ">=3.10"
+dependencies = [
+    "pyyaml",
+    "tqdm",
+    "h5py",
+    "tabulate",
+    "safetensors",
+]
+
+[tool.setuptools.packages.find]
+include = ["asymstream_pi4", "asymstream_pi4.*"]
+namespaces = false

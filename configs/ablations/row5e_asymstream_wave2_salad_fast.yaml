@@ -1,0 +1,16 @@
+base: row5d_asymstream_wave1_gcr_2pass.yaml
+name: row5e_asymstream_wave2_salad_fast
+asym_kv:
+  enable_fastvggt_token_merge: true
+  fastvggt_merge_ratio: 0.40
+  fastvggt_start_loop: 3
+  fastvggt_end_loop: 12
+  fastvggt_salient_keep_ratio: 0.35
+sim3:
+  enable_salad_scale_anchor: true
+  salad_scale_weight: 0.50
+  enable_triplet_loop_check: true
+gcr:
+  use_surprise_trigger: true
+  surprise_momentum: 0.60
+  surprise_thresh: 0.22

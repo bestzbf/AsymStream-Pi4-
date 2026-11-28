@@ -1,0 +1,19 @@
+base: ../base.yaml
+name: row4_hybrid_window
+method: asymstream
+window:
+  w_max: 64
+  k_static: 4
+  k_dynamic: 6
+  overlap: 8
+  chunk_new: 44
+asym_kv:
+  enabled: false
+sim3:
+  mode: masked_dual_anchor
+  use_global_static_anchors: true
+  enable_pose_graph_opt: false
+tracker:
+  use_refresh_anchor: true
+ssm_refiner:
+  enabled: false

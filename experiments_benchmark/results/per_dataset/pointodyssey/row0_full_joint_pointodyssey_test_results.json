@@ -1,0 +1,121 @@
+{
+  "run_name": "row0_full_joint_pointodyssey_test",
+  "summary": [
+    {
+      "method": "row0_full_joint",
+      "dataset": "pointodyssey",
+      "split": "test",
+      "mean_peak_vram_gib": 0.0,
+      "max_peak_vram_gib": 0.0,
+      "mean_fps": 0.0,
+      "oom_rate": 1.0,
+      "max_frames_succeeded": 0
+    }
+  ],
+  "per_sequence": {
+    "test/ani12_new_f": {
+      "seq": "test/ani12_new_f",
+      "T": 1321,
+      "oom": true,
+      "peak_vram_gib": 19.384021282196045,
+      "fps": 0.0,
+      "num_chunks": 1
+    },
+    "test/ani14_new_": {
+      "seq": "test/ani14_new_",
+      "T": 1753,
+      "oom": true,
+      "peak_vram_gib": 15.426013469696045,
+      "fps": 0.0,
+      "num_chunks": 1
+    },
+    "test/ani2": {
+      "seq": "test/ani2",
+      "T": 1451,
+      "oom": true,
+      "peak_vram_gib": 21.10621213912964,
+      "fps": 0.0,
+      "num_chunks": 1
+    },
+    "test/anima5_s": {
+      "seq": "test/anima5_s",
+      "T": 1171,
+      "oom": true,
+      "peak_vram_gib": 17.39471960067749,
+      "fps": 0.0,
+      "num_chunks": 1
+    },
+    "test/cab_e_3rd": {
+      "seq": "test/cab_e_3rd",
+      "T": 2999,
+      "oom": true,
+      "peak_vram_gib": 18.409018993377686,
+      "fps": 0.0,
+      "num_chunks": 1
+    },
+    "test/dancingroom1_3rd": {
+      "seq": "test/dancingroom1_3rd",
+      "T": 4325,
+      "oom": true,
+      "peak_vram_gib": 9.004773616790771,
+      "fps": 0.0,
+      "num_chunks": 1
+    },
+    "test/dancingroom1_3rd1": {
+      "seq": "test/dancingroom1_3rd1",
+      "T": 3610,
+      "oom": true,
+      "peak_vram_gib": 13.775839805603027,
+      "fps": 0.0,
+      "num_chunks": 1
+    },
+    "test/dancingroom1_3rd2": {
+      "seq": "test/dancingroom1_3rd2",
+      "T": 3200,
+      "oom": true,
+      "peak_vram_gib": 19.51697874069214,
+      "fps": 0.0,
+      "num_chunks": 1
+    },
+    "test/dancingroom3_3rd": {
+      "seq": "test/dancingroom3_3rd",
+      "T": 1200,
+      "oom": true,
+      "peak_vram_gib": 17.78211545944214,
+      "fps": 0.0,
+      "num_chunks": 1
+    },
+    "test/egobody_egocentric": {
+      "seq": "test/egobody_egocentric",
+      "T": 1149,
+      "oom": true,
+      "peak_vram_gib": 17.10425901412964,
+      "fps": 0.0,
+      "num_chunks": 1
+    },
+    "test/seminar_g110_0315_3rd": {
+      "seq": "test/seminar_g110_0315_3rd",
+      "T": 2540,
+      "oom": true,
+      "peak_vram_gib": 21.508403301239014,
+      "fps": 0.0,
+      "num_chunks": 1
+    },
+    "test/seminar_g110_0315_ego1": {
+      "seq": "test/seminar_g110_0315_ego1",
+      "T": 2540,
+      "oom": true,
+      "peak_vram_gib": 21.508403301239014,
+      "fps": 0.0,
+      "num_chunks": 1
+    },
+    "test/seminar_g110_0315_ego2": {
+      "seq": "test/seminar_g110_0315_ego2",
+      "T": 2540,
+      "oom": true,
+      "peak_vram_gib": 21.508403301239014,
+      "fps": 0.0,
+      "num_chunks": 1
+    }
+  }
+}

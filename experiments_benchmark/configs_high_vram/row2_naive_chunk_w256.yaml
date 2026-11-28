@@ -1,0 +1,25 @@
+base: ../../configs/base.yaml
+name: row2_naive_chunk_w256
+method: naive_chunk
+output_dir: outputs_high_vram
+window:
+  w_max: 256
+  k_static: 0
+  k_dynamic: 0
+  overlap: 24
+  chunk_new: 232
+asym_kv:
+  enabled: false
+  cache_dino_tokens: false
+  cache_tracker_features: false
+  cache_motion_mask: false
+sim3:
+  mode: naive_full_pixel
+  use_global_static_anchors: false
+  lambda_scale_prior: 0.0
+  blend_overlap: false
+tracker:
+  use_refresh_anchor: false
+  naive_requery_mode: true
+ssm_refiner:
+  enabled: false

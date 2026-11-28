@@ -1,0 +1,109 @@
+name: base_asymstream_pi4
+method: asymstream
+weights_path: /home/zbf/Desktop/codecode/checkpoints/pi4/model.safetensors
+device: cuda
+stride: 1
+max_frames: null
+seed: 42
+output_dir: /home/zbf/Desktop/codecode/outputs
+
+window:
+  w_max: 64
+  k_static: 4
+  k_dynamic: 6
+  overlap: 8
+  chunk_new: 44
+  max_size: 512
+  tau_static_frame: 0.35
+  min_anchor_pose_gap: 0.15
+  anchor_coverage_threshold: 0.40
+  max_anchor_gap_frames: 80
+  anchor_min_planarity: 0.015
+  anchor_min_depth_span: 0.08
+  anchor_novelty_threshold: 0.12
+
+asym_kv:
+  enabled: true
+  geo_keep_ratio: 1.0
+  geo_gamma: 2.0
+  geo_sigma: 1.0
+  geo_conf_floor: 0.05
+  geo_spatial_alpha: 0.30
+  geo_saliency_weight: 0.55
+  geo_per_head_selection: true
+  geo_soft_bias_enabled: true
+  geo_dyn_bias_lambda: 1.5
+  geo_soft_bias_zero_mean: true
+  geo_soft_bias_start_loop: 2
+  geo_soft_bias_end_loop: 9
+  enable_zeroshot_qk_prior: false
+  use_static_camera_pooling: false
+  cam_pool_gamma: 2.0
+  ttt_gate_temperature: 4.0
+  mot_keep_ratio: 0.45
+  mot_dyn_threshold: 0.25
+  query_patch_radius: 1
+  max_query_bank_tokens: 1024
+  inject_query_bank: true
+  cache_dino_tokens: true
+  cache_tracker_features: true
+  cache_motion_mask: true
+
+sim3:
+  mode: masked_dual_anchor
+  tau_motion: 0.35
+  huber_delta: 0.05
+  irls_iters: 5
+  min_static_ratio: 0.12
+  lambda_scale_prior: 0.25
+  use_global_static_anchors: true
+  blend_overlap: true
+  anchor_max_inlier_residual: 0.15
+  enable_pose_graph_opt: false
+  loop_min_chunk_gap: 2
+  loop_proto_cos_thresh: 0.80
+  loop_max_median_residual: 0.06
+  loop_max_scale_log_diff: 0.08
+  loop_edge_weight: 0.25
+  pose_graph_max_iters: 15
+
+tracker:
+  use_refresh_anchor: true
+  tau_vis: 0.55
+  tau_conf: 0.45
+  tau_cos_low: 0.50
+  tau_cos_high: 1.01
+  max_queries_per_chunk: 8
+  naive_requery_mode: false
+
+ssm_refiner:
+  enabled: false
+  checkpoint: null
+  hidden_dim: 128
+  num_layers: 3
+  state_dim: 32
+  dropout: 0.1
+  use_mamba_if_available: true
+  use_spatial_n2n: true
+  n2n_k_neighbors: 8
+  num_virtual_tracks: 16
+  causal: true
+  zbuffer_tau: 0.05
+  lr: 0.0003
+  weight_decay: 0.0001
+  epochs: 20
+  batch_size: 16
+  seam_window: 3
+  loss_w_3d: 1.0
+  loss_w_2d: 0.2
+  loss_w_vis: 0.5
+  loss_w_seam: 0.25
+
+eval:
+  pose_alignment: sim3_full_seq
+  depth_alignment: scale_only_seq
+  tapvid_alignment: median
+  tapvid_coord_frame: world
+  tapvid_query_mode: query_first
+  min_long_occlusion_frames: 64
+  survival_px_threshold: 50.0

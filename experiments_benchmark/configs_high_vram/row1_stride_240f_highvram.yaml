@@ -1,0 +1,10 @@
+base: ../../configs/base.yaml
+name: row1_stride_240f_highvram
+method: stride_subsample
+output_dir: outputs_high_vram
+window:
+  stride_max_frames: 240
+asym_kv:
+  enabled: false
+ssm_refiner:
+  enabled: false

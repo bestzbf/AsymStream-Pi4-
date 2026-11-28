@@ -1,0 +1,49 @@
+{
+  "run_name": "row0_full_joint_tum_dynamics_test",
+  "summary": [
+    {
+      "method": "row0_full_joint",
+      "dataset": "tum_dynamics",
+      "split": "test",
+      "mean_peak_vram_gib": 0.0,
+      "max_peak_vram_gib": 0.0,
+      "mean_fps": 0.0,
+      "oom_rate": 1.0,
+      "max_frames_succeeded": 0
+    }
+  ],
+  "per_sequence": {
+    "rgbd_dataset_freiburg3_walking_halfsphere": {
+      "seq": "rgbd_dataset_freiburg3_walking_halfsphere",
+      "T": 1065,
+      "oom": true,
+      "peak_vram_gib": 20.671416759490967,
+      "fps": 0.0,
+      "num_chunks": 1
+    },
+    "rgbd_dataset_freiburg3_walking_rpy": {
+      "seq": "rgbd_dataset_freiburg3_walking_rpy",
+      "T": 907,
+      "oom": true,
+      "peak_vram_gib": 17.8828444480896,
+      "fps": 0.0,
+      "num_chunks": 1
+    },
+    "rgbd_dataset_freiburg3_walking_static": {
+      "seq": "rgbd_dataset_freiburg3_walking_static",
+      "T": 741,
+      "oom": true,
+      "peak_vram_gib": 14.956288814544678,
+      "fps": 0.0,
+      "num_chunks": 1
+    },
+    "rgbd_dataset_freiburg3_walking_xyz": {
+      "seq": "rgbd_dataset_freiburg3_walking_xyz",
+      "T": 858,
+      "oom": true,
+      "peak_vram_gib": 17.017268657684326,
+      "fps": 0.0,
+      "num_chunks": 1
+    }
+  }
+}

@@ -1,0 +1,303 @@
+"""Typed configuration dataclasses and YAML loader for AsymStream-Pi4."""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field, fields, is_dataclass
+from pathlib import Path
+from typing import Any, Dict, List, Optional, get_type_hints
+
+import yaml
+
+
+@dataclass
+class WindowConfig:
+    """Configuration for the temporal hybrid window scheduler."""
+
+    w_max: int = 64
+    k_static: int = 4
+    k_dynamic: int = 6
+    overlap: int = 8
+    chunk_new: int = 40
+    max_size: int = 512
+    stride_max_frames: int = 120
+    tau_static_frame: float = 0.35
+    min_anchor_pose_gap: float = 0.15
+    anchor_coverage_threshold: float = 0.40
+    max_anchor_gap_frames: int = 80
+    anchor_min_planarity: float = 0.015
+    anchor_min_depth_span: float = 0.08
+    anchor_novelty_threshold: float = 0.12
+
+
+@dataclass
+class AsymKVConfig:
+    """Configuration for Dual-Branch Asymmetric KV/Token Routing."""
+
+    enabled: bool = False
+    geo_keep_ratio: float = 1.0
+    geo_gamma: float = 2.0
+    geo_sigma: float = 1.0
+    geo_conf_floor: float = 0.05
+    geo_spatial_alpha: float = 0.30
+    geo_saliency_weight: float = 0.55
+    geo_per_head_selection: bool = True
+    geo_soft_bias_enabled: bool = True
+    geo_dyn_bias_lambda: float = 1.5
+    geo_soft_bias_zero_mean: bool = True
+    geo_soft_bias_start_loop: int = 2
+    geo_soft_bias_end_loop: int = 9
+    enable_zeroshot_qk_prior: bool = False
+    use_static_camera_pooling: bool = False
+    cam_pool_gamma: float = 2.0
+    ttt_gate_temperature: float = 4.0
+    mot_keep_ratio: float = 0.45
+    mot_dyn_threshold: float = 0.25
+    query_patch_radius: int = 1
+    max_query_bank_tokens: int = 1024
+    inject_query_bank: bool = True
+    cache_dino_tokens: bool = True
+    cache_tracker_features: bool = True
+    cache_motion_mask: bool = True
+    inject_static_trajectory_bank: bool = False
+    static_bank_tokens_per_frame: int = 16
+    static_bank_max_tokens: int = 512
+    static_bank_start_loop: int = 8
+    static_bank_end_loop: int = 13
+    static_bank_logit_bias: float = -0.5
+    static_bank_include_registers: bool = False
+    enable_fastvggt_token_merge: bool = False
+    fastvggt_merge_ratio: float = 0.40
+    fastvggt_start_loop: int = 3
+    fastvggt_end_loop: int = 12
+    fastvggt_salient_keep_ratio: float = 0.35
+    enable_high_dyn_twopass: bool = False
+    high_dyn_twopass_thresh: float = 0.20
+
+
+@dataclass
+class Sim3Config:
+    """Configuration for Dynamic-Masked Dual-Anchor Sim(3) stitching."""
+
+    mode: str = "masked_dual_anchor"  # "naive_full_pixel" | "masked_dual_anchor"
+    tau_motion: float = 0.35
+    huber_delta: float = 0.05
+    irls_iters: int = 5
+    min_static_ratio: float = 0.12
+    lambda_scale_prior: float = 0.25
+    use_global_static_anchors: bool = True
+    blend_overlap: bool = True
+    anchor_max_inlier_residual: float = 0.15
+    enable_pose_graph_opt: bool = False
+    loop_min_chunk_gap: int = 2
+    loop_proto_cos_thresh: float = 0.80
+    loop_max_median_residual: float = 0.06
+    loop_max_scale_log_diff: float = 0.08
+    loop_edge_weight: float = 0.25
+    pose_graph_max_iters: int = 15
+    enable_salad_scale_anchor: bool = False
+    salad_scale_weight: float = 0.50
+    salad_min_static_ratio: float = 0.20
+    enable_triplet_loop_check: bool = False
+
+
+@dataclass
+class TrackerConfig:
+    """Configuration for multi-anchor tracking & refresh anchors."""
+
+    use_refresh_anchor: bool = True
+    tau_vis: float = 0.55
+    tau_conf: float = 0.45
+    tau_cos_low: float = 0.50
+    tau_cos_high: float = 1.01
+    max_queries_per_chunk: int = 8
+    naive_requery_mode: bool = False
+    enable_multi_template_memory: bool = False
+    template_bank_size: int = 6
+    template_min_novelty_cos: float = 0.92
+    enable_zbuf_candidate_rerank: bool = False
+    zbuf_rerank_tau: float = 0.15
+
+
+@dataclass
+class SSMRefinerConfig:
+    """Configuration for Tier 2 Cross-Chunk Dual-State SSM + Z-Buffer Refiner."""
+
+    enabled: bool = False
+    checkpoint: Optional[str] = None
+    hidden_dim: int = 128
+    num_layers: int = 3
+    state_dim: int = 32
+    dropout: float = 0.1
+    use_mamba_if_available: bool = True
+    use_spatial_n2n: bool = True
+    n2n_k_neighbors: int = 8
+    num_virtual_tracks: int = 16
+    causal: bool = True
+    zbuffer_tau: float = 0.05
+    lr: float = 3e-4
+    weight_decay: float = 1e-4
+    epochs: int = 20
+    batch_size: int = 16
+    seam_window: int = 3
+    loss_w_3d: float = 1.0
+    loss_w_2d: float = 0.2
+    loss_w_vis: float = 0.5
+    loss_w_seam: float = 0.25
+    loss_w_zbuf: float = 0.15
+    lambda_selfsup: float = 0.25
+    use_gated_deltanet: bool = False
+    deltanet_num_heads: int = 4
+    deltanet_head_dim: int = 16
+    enable_ego_allo_decoupling: bool = False
+
+
+@dataclass
+class EvalConfig:
+    """Evaluation settings and alignment protocols."""
+
+    pose_alignment: str = "sim3_full_seq"
+    depth_alignment: str = "scale_only_seq"
+    tapvid_alignment: str = "median"  # median | mean | per_trajectory | local_neighborhood | unaligned
+    tapvid_coord_frame: str = "world"  # world | camera
+    tapvid_query_mode: str = "query_first"  # query_first | strided
+    min_long_occlusion_frames: int = 64
+    survival_px_threshold: float = 50.0
+
+
+@dataclass
+class GCRConfig:
+    """LingBot-Map 2.0-inspired training-free Periodic Bidirectional Geometric Context Reconsolidation."""
+
+    enabled: bool = False
+    interval_chunks: int = 6
+    min_chunks_to_trigger: int = 3
+    min_gap_chunks: int = 2
+    max_keyframes: int = 24
+    loop_cos_thresh: float = 0.82
+    final_pass: bool = True
+    max_residual: float = 0.25
+    max_scale_log_diff: float = 0.35
+    update_tracks_3d: bool = True
+    use_surprise_trigger: bool = False
+    surprise_momentum: float = 0.60
+    surprise_thresh: float = 0.22
+
+
+@dataclass
+class ExperimentConfig:
+    """Top-level experiment configuration."""
+
+    name: str = "row5_asymstream_tier1"
+    method: str = "asymstream"  # full_joint | stride_subsample | naive_chunk | asymstream
+    weights_path: str = "/home/zbf/Desktop/codecode/checkpoints/pi4/model.safetensors"
+    device: str = "cuda"
+    stride: int = 1
+    max_frames: Optional[int] = None
+    seed: int = 42
+    output_dir: str = "/home/zbf/Desktop/codecode/outputs"
+    window: WindowConfig = field(default_factory=WindowConfig)
+    asym_kv: AsymKVConfig = field(default_factory=AsymKVConfig)
+    sim3: Sim3Config = field(default_factory=Sim3Config)
+    tracker: TrackerConfig = field(default_factory=TrackerConfig)
+    ssm_refiner: SSMRefinerConfig = field(default_factory=SSMRefinerConfig)
+    eval: EvalConfig = field(default_factory=EvalConfig)
+    gcr: GCRConfig = field(default_factory=GCRConfig)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+
+def _merge_dicts(base: Dict[str, Any], override: Dict[str, Any]) -> Dict[str, Any]:
+    merged = dict(base)
+    for k, v in override.items():
+        if isinstance(v, dict) and isinstance(merged.get(k), dict):
+            merged[k] = _merge_dicts(merged[k], v)
+        else:
+            merged[k] = v
+    return merged
+
+
+def _dict_to_dataclass(cls: Any, data: Dict[str, Any]) -> Any:
+    if not is_dataclass(cls):
+        return data
+    type_hints = get_type_hints(cls)
+    valid_fields = {f.name: type_hints.get(f.name, f.type) for f in fields(cls)}
+    kwargs: Dict[str, Any] = {}
+    for name, f_type in valid_fields.items():
+        if name not in data:
+            continue
+        val = data[name]
+        if isinstance(val, dict) and is_dataclass(f_type):
+            kwargs[name] = _dict_to_dataclass(f_type, val)
+        else:
+            kwargs[name] = val
+    return cls(**kwargs)
+
+
+def _load_yaml_recursive(path: Path) -> Dict[str, Any]:
+    with path.open("r", encoding="utf-8") as fh:
+        raw = yaml.safe_load(fh) or {}
+    base_rel = raw.pop("base", None)
+    if base_rel is None:
+        return raw
+    base_path = Path(base_rel)
+    if not base_path.is_absolute():
+        base_path = (path.parent / base_path).resolve()
+    base_dict = _load_yaml_recursive(base_path)
+    return _merge_dicts(base_dict, raw)
+
+
+def _apply_dotted_overrides(cfg_dict: Dict[str, Any], overrides: List[str]) -> Dict[str, Any]:
+    out = dict(cfg_dict)
+    for item in overrides:
+        if "=" not in item:
+            raise ValueError(f"Override must be key=value, got: {item}")
+        key_path, raw_val = item.split("=", 1)
+        parsed_val = yaml.safe_load(raw_val)
+        cur = out
+        parts = key_path.split(".")
+        for part in parts[:-1]:
+            if part not in cur or not isinstance(cur[part], dict):
+                cur[part] = {}
+            cur = cur[part]
+        cur[parts[-1]] = parsed_val
+    return out
+
+
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+_DEV_REPO_PREFIX = "/home/zbf/Desktop/codecode"
+
+
+def _resolve_portable_path(
+    raw_path: Optional[str],
+    repo_root: Optional[Path] = None,
+    dev_prefix: str = _DEV_REPO_PREFIX,
+) -> Optional[str]:
+    """Resolve relative or hardcoded dev-machine paths cleanly across servers."""
+    if raw_path is None or not str(raw_path).strip():
+        return raw_path
+    root = (repo_root or _REPO_ROOT).resolve()
+    s = str(raw_path)
+    prefix = dev_prefix.rstrip("/")
+    if s == prefix:
+        return s if Path(prefix).exists() else str(root)
+    if s.startswith(prefix + "/"):
+        if not Path(prefix).exists():
+            return str((root / s[len(prefix) + 1 :]).resolve())
+        return s
+    p = Path(s)
+    if not p.is_absolute():
+        return str((root / p).resolve())
+    return s
+
+
+def load_config(path: str | Path, overrides: Optional[List[str]] = None) -> ExperimentConfig:
+    """Load ExperimentConfig from YAML with optional `base` inheritance and CLI overrides."""
+    raw = _load_yaml_recursive(Path(path).resolve())
+    if overrides:
+        raw = _apply_dotted_overrides(raw, overrides)
+    cfg = _dict_to_dataclass(ExperimentConfig, raw)
+    cfg.weights_path = _resolve_portable_path(cfg.weights_path) or cfg.weights_path
+    cfg.output_dir = _resolve_portable_path(cfg.output_dir) or cfg.output_dir
+    cfg.ssm_refiner.checkpoint = _resolve_portable_path(cfg.ssm_refiner.checkpoint)
+    return cfg

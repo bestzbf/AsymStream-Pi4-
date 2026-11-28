@@ -1,0 +1,765 @@
+"""Tier 2 Cross-Chunk Parallel-Scan Dual-State SSM + 3D N2N Spatial Coupler + Z-Buffer Refiner."""
+
+from __future__ import annotations
+
+from typing import Dict, Optional, Tuple
+
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+from ..config import SSMRefinerConfig
+
+try:
+    from mamba_ssm import Mamba as _OfficialMamba  # type: ignore
+except Exception:
+    _OfficialMamba = None
+
+
+def parallel_associative_scan(
+    decay: torch.Tensor,
+    drive: torch.Tensor,
+    init_state: Optional[torch.Tensor] = None,
+) -> torch.Tensor:
+    """Division-free Kogge-Stone O(log T) parallel associative scan for h_t = decay_t * h_{t-1} + drive_t.
+
+    Out-of-place across log2(T) levels so PyTorch autograd computes exact gradients without
+    in-place version conflicts or TapNext-style division-by-small-weight instability.
+
+    Args:
+        decay: [B, T, D] multiplicative transition coefficients a_t.
+        drive: [B, T, D] additive input drive b_t.
+        init_state: Optional [B, D] initial h_{-1}. Defaults to zeros.
+    Returns:
+        states: [B, T, D] exact recurrent hidden states h_0 .. h_{T-1}.
+    """
+    _, t_len, _ = decay.shape
+    if t_len == 0:
+        return drive
+    if t_len == 1:
+        if init_state is None:
+            return drive
+        return decay * init_state.unsqueeze(1) + drive
+
+    a = decay
+    b = drive
+    step = 1
+    while step < t_len:
+        a_prev = a[:, :-step]
+        b_prev = b[:, :-step]
+        a_cur = a[:, step:]
+        b_cur = b[:, step:]
+        a = torch.cat((a[:, :step], a_cur * a_prev), dim=1)
+        b = torch.cat((b[:, :step], a_cur * b_prev + b_cur), dim=1)
+        step *= 2
+
+    if init_state is not None:
+        return a * init_state.unsqueeze(1) + b
+    return b
+
+
+def compute_zbuffer_depth_diff(
+    tracks_2d: torch.Tensor,
+    tracks_3d: torch.Tensor,
+    camera_poses: torch.Tensor,
+    local_points: torch.Tensor,
+    metric_scale: float = 1.0,
+) -> torch.Tensor:
+    """Compute physical 3D Z-buffer residual delta_z = z_cam(p_track) - D_recon(u, v).
+
+    Positive delta_z indicates the predicted 3D point lies behind the reconstructed surface
+    along the camera ray (physically occluded by foreground geometry).
+    """
+    t_len, height, width, _ = local_points.shape
+    n_q = tracks_2d.shape[0]
+    device = tracks_2d.device
+
+    w2c = torch.linalg.inv(camera_poses.float())
+    rot = w2c[:, :3, :3]  # [T, 3, 3]
+    trans = w2c[:, :3, 3] * float(metric_scale)  # [T, 3]
+    p_cam = torch.einsum("tij,ntj->nti", rot, tracks_3d.float()) + trans[:, None, :].transpose(0, 1)
+    z_track = p_cam[..., 2]  # [N_q, T]
+
+    depth_map = (local_points[..., 2] * float(metric_scale)).unsqueeze(1)  # [T, 1, H, W]
+    norm_x = (tracks_2d[..., 0].float() + 0.5) * (2.0 / width) - 1.0
+    norm_y = (tracks_2d[..., 1].float() + 0.5) * (2.0 / height) - 1.0
+    grid = torch.stack((norm_x, norm_y), dim=-1).transpose(0, 1).unsqueeze(2)  # [T, N_q, 1, 2]
+    sampled_z = F.grid_sample(
+        depth_map,
+        grid.clamp(-1.5, 1.5),
+        mode="bilinear",
+        padding_mode="border",
+        align_corners=False,
+    )
+    z_recon = sampled_z[:, 0, :, 0].transpose(0, 1)  # [N_q, T]
+
+    z_diff = torch.where(
+        torch.isfinite(z_track) & torch.isfinite(z_recon),
+        z_track - z_recon,
+        torch.zeros(n_q, t_len, device=device, dtype=torch.float32),
+    )
+    return z_diff
+
+
+def build_tier2_refiner_features(
+    tracks_2d: torch.Tensor,
+    tracks_3d: torch.Tensor,
+    camera_poses: torch.Tensor,
+    local_points: torch.Tensor,
+    mot_conf: torch.Tensor,
+    geo_conf_map: torch.Tensor,
+    vis_prior: torch.Tensor,
+    seam_flags: torch.Tensor,
+    query_frames: Optional[torch.Tensor] = None,
+    refresh_tracks_3d: Optional[torch.Tensor] = None,
+    dino_cos_origin: Optional[torch.Tensor] = None,
+    dino_cos_refresh: Optional[torch.Tensor] = None,
+    metric_scale: float = 1.0,
+) -> torch.Tensor:
+    """Assemble the canonical 12-dim feature sequence [N_q, T, 12] for Tier-2 SSM refinement.
+
+    Layout:
+        [rel_xyz (3), zbuf_diff (1), mot_conf (1), geo_conf (1),
+         dino_cos_origin (1), dino_cos_refresh (1), seam_flag (1), anchor_delta_xyz (3)]
+    """
+    n_q, t_len, _ = tracks_3d.shape
+    device = tracks_3d.device
+    t2d = torch.nan_to_num(tracks_2d.float(), nan=0.0)
+    t3d = torch.nan_to_num(tracks_3d.float(), nan=0.0)
+
+    zdiff = compute_zbuffer_depth_diff(
+        t2d, t3d, camera_poses.float(), local_points.float(), metric_scale=metric_scale
+    )
+
+    h, w = geo_conf_map.shape[1:]
+    gconf_t = geo_conf_map.unsqueeze(1).float()
+    gx = (t2d[..., 0] + 0.5) * (2.0 / w) - 1.0
+    gy = (t2d[..., 1] + 0.5) * (2.0 / h) - 1.0
+    grid = torch.stack((gx, gy), dim=-1).transpose(0, 1).unsqueeze(2).clamp(-1.5, 1.5)
+    gconf_pts = F.grid_sample(gconf_t, grid, align_corners=False)[:, 0, :, 0].transpose(0, 1)
+
+    if query_frames is not None and len(query_frames) == n_q:
+        qf = query_frames.long().clamp(0, t_len - 1)
+        origin_xyz = t3d[torch.arange(n_q, device=device), qf].unsqueeze(1)
+    else:
+        origin_xyz = t3d[:, :1, :]
+    rel_xyz = t3d - origin_xyz
+
+    mc = torch.nan_to_num(mot_conf.float(), nan=0.0)
+    vp = torch.nan_to_num(vis_prior.float(), nan=0.0)
+    dino_o = torch.nan_to_num(dino_cos_origin.float(), nan=0.0) if dino_cos_origin is not None else vp
+    dino_r = torch.nan_to_num(dino_cos_refresh.float(), nan=0.0) if dino_cos_refresh is not None else mc
+    seam_exp = seam_flags.float().view(1, t_len, 1).expand(n_q, -1, 1)
+
+    if refresh_tracks_3d is not None:
+        r3d = torch.where(torch.isfinite(refresh_tracks_3d), refresh_tracks_3d.float(), t3d)
+        anchor_delta = r3d - t3d
+    else:
+        anchor_delta = torch.zeros_like(t3d)
+
+    return torch.cat(
+        (
+            rel_xyz,
+            zdiff.unsqueeze(-1),
+            mc.unsqueeze(-1),
+            gconf_pts.unsqueeze(-1),
+            dino_o.unsqueeze(-1),
+            dino_r.unsqueeze(-1),
+            seam_exp,
+            anchor_delta,
+        ),
+        dim=-1,
+    )
+
+
+class SelectiveDiagonalSSMBlock(nn.Module):
+    """Causal parallel-scan O(1)-state gated selective SSM block."""
+
+    def __init__(
+        self,
+        hidden_dim: int,
+        state_dim: int = 32,
+        dropout: float = 0.1,
+        causal: bool = True,
+    ):
+        super().__init__()
+        self.hidden_dim = hidden_dim
+        self.state_dim = state_dim
+        self.causal = causal
+        self.norm = nn.LayerNorm(hidden_dim)
+        self.in_proj = nn.Linear(hidden_dim, hidden_dim * 2)
+        self.kernel_size = 3
+        self.conv1d = nn.Conv1d(
+            hidden_dim,
+            hidden_dim,
+            kernel_size=self.kernel_size,
+            padding=0 if causal else 1,
+            groups=hidden_dim,
+        )
+        self.delta_proj = nn.Linear(hidden_dim, hidden_dim)
+        self.b_proj = nn.Linear(hidden_dim, hidden_dim)
+        self.A_log = nn.Parameter(torch.linspace(-4.0, -0.5, hidden_dim))
+        self.D = nn.Parameter(torch.ones(hidden_dim))
+        self.out_proj = nn.Linear(hidden_dim, hidden_dim)
+        self.drop = nn.Dropout(dropout)
+
+    def _apply_conv1d(self, u: torch.Tensor) -> torch.Tensor:
+        u_t = u.transpose(1, 2)  # [B, C, T]
+        if self.causal:
+            u_t = F.pad(u_t, (self.kernel_size - 1, 0))
+        return F.silu(self.conv1d(u_t).transpose(1, 2))
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Parallel-scan forward x: [B, T, C] -> [B, T, C] mathematically identical to sequential recurrence."""
+        residual = x
+        h_in = self.norm(x)
+        u, gate = self.in_proj(h_in).chunk(2, dim=-1)
+        u = self._apply_conv1d(u)
+
+        dt = F.softplus(self.delta_proj(u)).clamp(1e-4, 2.0)
+        a_neg = -torch.exp(self.A_log).view(1, 1, self.hidden_dim)
+        decay = torch.exp(dt * a_neg)
+        b_drive = dt * torch.tanh(self.b_proj(u)) * u
+
+        y = parallel_associative_scan(decay, b_drive) + self.D.view(1, 1, self.hidden_dim) * u
+        y = y * F.silu(gate)
+        return residual + self.drop(self.out_proj(y))
+
+    def forward_step(
+        self,
+        x_t: torch.Tensor,
+        state: Optional[Tuple[torch.Tensor, torch.Tensor]] = None,
+    ) -> Tuple[torch.Tensor, Tuple[torch.Tensor, torch.Tensor]]:
+        """O(1)-state streaming single-step update (requires causal=True for exact parity with forward)."""
+        bsz, dim = x_t.shape
+        h_in = self.norm(x_t)
+        u_raw, gate = self.in_proj(h_in).chunk(2, dim=-1)
+
+        if state is None:
+            conv_buf = x_t.new_zeros(bsz, dim, self.kernel_size - 1)
+            ssm_state = x_t.new_zeros(bsz, dim)
+        else:
+            conv_buf, ssm_state = state
+
+        conv_win = torch.cat((conv_buf, u_raw.unsqueeze(-1)), dim=-1)  # [B, C, K]
+        new_conv_buf = conv_win[:, :, 1:].detach()
+        w = self.conv1d.weight.view(dim, self.kernel_size)
+        u = (conv_win * w.unsqueeze(0)).sum(dim=-1)
+        if self.conv1d.bias is not None:
+            u = u + self.conv1d.bias.unsqueeze(0)
+        u = F.silu(u)
+
+        dt = F.softplus(self.delta_proj(u)).clamp(1e-4, 2.0)
+        a_neg = -torch.exp(self.A_log).view(1, dim)
+        decay = torch.exp(dt * a_neg)
+        b_drive = dt * torch.tanh(self.b_proj(u)) * u
+
+        new_ssm_state = decay * ssm_state + b_drive
+        y = new_ssm_state + self.D.view(1, dim) * u
+        y = y * F.silu(gate)
+        out_t = x_t + self.drop(self.out_proj(y))
+        return out_t, (new_conv_buf, new_ssm_state)
+
+
+class GatedDeltaNetBlock(nn.Module):
+    """Gated DeltaNet associative-memory block with surgical key erasure & decay (ICLR 2025/2026)."""
+
+    def __init__(
+        self,
+        hidden_dim: int,
+        num_heads: int = 4,
+        head_dim: int = 16,
+        dropout: float = 0.1,
+        causal: bool = True,
+    ):
+        super().__init__()
+        self.hidden_dim = hidden_dim
+        self.num_heads = num_heads
+        self.head_dim = head_dim
+        self.inner_dim = num_heads * head_dim
+        self.causal = causal
+        self.kernel_size = 3
+
+        self.norm = nn.LayerNorm(hidden_dim)
+        self.conv1d = nn.Conv1d(
+            hidden_dim,
+            hidden_dim,
+            kernel_size=self.kernel_size,
+            padding=0 if causal else 1,
+            groups=hidden_dim,
+        )
+        self.q_proj = nn.Linear(hidden_dim, self.inner_dim)
+        self.k_proj = nn.Linear(hidden_dim, self.inner_dim)
+        self.v_proj = nn.Linear(hidden_dim, self.inner_dim)
+        self.alpha_proj = nn.Linear(hidden_dim, num_heads)
+        self.beta_proj = nn.Linear(hidden_dim, num_heads)
+        nn.init.constant_(self.alpha_proj.bias, 2.0)
+        nn.init.constant_(self.beta_proj.bias, -1.0)
+        self.out_gate = nn.Linear(hidden_dim, self.inner_dim)
+        self.o_proj = nn.Linear(self.inner_dim, hidden_dim)
+        self.drop = nn.Dropout(dropout)
+
+    def _delta_step(
+        self,
+        u_t: torch.Tensor,
+        s_mat: torch.Tensor,
+    ) -> Tuple[torch.Tensor, torch.Tensor]:
+        bsz = u_t.shape[0]
+        h, d = self.num_heads, self.head_dim
+        q_t = F.normalize(self.q_proj(u_t).view(bsz, h, d), dim=-1, eps=1e-6)
+        k_t = F.normalize(self.k_proj(u_t).view(bsz, h, d), dim=-1, eps=1e-6)
+        v_t = self.v_proj(u_t).view(bsz, h, d)
+        alpha_t = torch.sigmoid(self.alpha_proj(u_t)).view(bsz, h, 1, 1)
+        beta_t = torch.sigmoid(self.beta_proj(u_t)).view(bsz, h, 1, 1)
+
+        # S_t = alpha_t * S_{t-1} * (I - beta_t k_t k_t^T) + beta_t v_t k_t^T
+        sk = torch.einsum("bhij,bhj->bhi", s_mat, k_t)
+        s_erased = s_mat - beta_t * torch.einsum("bhi,bhj->bhij", sk, k_t)
+        s_new = alpha_t * s_erased + beta_t * torch.einsum("bhi,bhj->bhij", v_t, k_t)
+        y_t = torch.einsum("bhij,bhj->bhi", s_new, q_t).reshape(bsz, self.inner_dim)
+        y_t = y_t * F.silu(self.out_gate(u_t))
+        return y_t, s_new
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        bsz, t_len, _ = x.shape
+        h_in = self.norm(x)
+        u_t = h_in.transpose(1, 2)
+        if self.causal:
+            u_t = F.pad(u_t, (self.kernel_size - 1, 0))
+        u = F.silu(self.conv1d(u_t).transpose(1, 2))
+
+        s_mat = x.new_zeros(bsz, self.num_heads, self.head_dim, self.head_dim)
+        ys = []
+        for t in range(t_len):
+            yt, s_mat = self._delta_step(u[:, t], s_mat)
+            ys.append(yt)
+        y = torch.stack(ys, dim=1)
+        return x + self.drop(self.o_proj(y))
+
+    def forward_step(
+        self,
+        x_t: torch.Tensor,
+        state: Optional[Tuple[torch.Tensor, torch.Tensor]] = None,
+    ) -> Tuple[torch.Tensor, Tuple[torch.Tensor, torch.Tensor]]:
+        bsz, dim = x_t.shape
+        h_in = self.norm(x_t)
+        if state is None:
+            conv_buf = x_t.new_zeros(bsz, dim, self.kernel_size - 1)
+            s_mat = x_t.new_zeros(bsz, self.num_heads, self.head_dim, self.head_dim)
+        else:
+            conv_buf, s_mat = state
+
+        conv_win = torch.cat((conv_buf, h_in.unsqueeze(-1)), dim=-1)
+        new_conv_buf = conv_win[:, :, 1:].detach()
+        w = self.conv1d.weight.view(dim, self.kernel_size)
+        u = (conv_win * w.unsqueeze(0)).sum(dim=-1)
+        if self.conv1d.bias is not None:
+            u = u + self.conv1d.bias.unsqueeze(0)
+        u = F.silu(u)
+        y_t, s_new = self._delta_step(u, s_mat)
+        out_t = x_t + self.drop(self.o_proj(y_t))
+        return out_t, (new_conv_buf, s_new.detach())
+
+
+class Spatial3DNeighborhoodCoupler(nn.Module):
+    """TAPIP3D + EfficientUpdateFormer-inspired 3D k-NN cross-track attention + virtual-track bottleneck.
+
+    Lets occluded points borrow smooth 3D velocity & rigid/articulated displacement from visible
+    3D neighboring points in the same scene without changing O(1)-state temporal streaming.
+    """
+
+    def __init__(
+        self,
+        hidden_dim: int,
+        k_neighbors: int = 8,
+        num_virtual: int = 16,
+        num_heads: int = 4,
+        dropout: float = 0.1,
+    ):
+        super().__init__()
+        self.hidden_dim = hidden_dim
+        self.k_neighbors = k_neighbors
+        self.num_virtual = num_virtual
+        self.num_heads = num_heads
+        self.head_dim = hidden_dim // num_heads
+        if hidden_dim % num_heads != 0:
+            raise ValueError(f"hidden_dim={hidden_dim} must be divisible by num_heads={num_heads}")
+
+        self.norm = nn.LayerNorm(hidden_dim)
+        self.edge_mlp = nn.Sequential(
+            nn.Linear(5, hidden_dim),
+            nn.GELU(),
+            nn.Linear(hidden_dim, hidden_dim),
+        )
+        self.q_proj = nn.Linear(hidden_dim, hidden_dim)
+        self.k_proj = nn.Linear(hidden_dim, hidden_dim)
+        self.v_proj = nn.Linear(hidden_dim, hidden_dim)
+        self.knn_out = nn.Linear(hidden_dim, hidden_dim)
+        self.gamma_knn = nn.Parameter(torch.zeros(hidden_dim))
+
+        self.virtual_tokens = nn.Parameter(torch.randn(1, num_virtual, hidden_dim) * 0.02)
+        self.v2p_attn = nn.MultiheadAttention(hidden_dim, num_heads, dropout=dropout, batch_first=True)
+        self.v_self_norm = nn.LayerNorm(hidden_dim)
+        self.v_self = nn.MultiheadAttention(hidden_dim, num_heads, dropout=dropout, batch_first=True)
+        self.p2v_attn = nn.MultiheadAttention(hidden_dim, num_heads, dropout=dropout, batch_first=True)
+        self.gamma_virt = nn.Parameter(torch.zeros(hidden_dim))
+        self.drop = nn.Dropout(dropout)
+
+    def _forward_bt_chunk(
+        self,
+        h_bt: torch.Tensor,  # [BT_c, N, D]
+        xyz_bt: torch.Tensor,  # [BT_c, N, 3]
+        vis_bt: torch.Tensor,  # [BT_c, N, 1]
+    ) -> torch.Tensor:
+        bt, n_pts, dim = h_bt.shape
+        h_norm = self.norm(h_bt)
+        k_eff = min(self.k_neighbors, n_pts)
+
+        # Sub-block A: 3D Local Pairwise k-NN Cross-Track Attention (TAPIP3D-inspired)
+        dist_mat = torch.cdist(xyz_bt, xyz_bt)  # [BT_c, N, N]
+        nbr_idx = dist_mat.topk(k=k_eff, dim=-1, largest=False).indices  # [BT_c, N, k]
+
+        q_h = self.q_proj(h_norm).view(bt, n_pts, self.num_heads, self.head_dim)
+        k_all = self.k_proj(h_norm)
+        v_all = self.v_proj(h_norm)
+
+        flat_idx = nbr_idx.reshape(bt, n_pts * k_eff)
+        k_nbr = torch.gather(k_all, 1, flat_idx.unsqueeze(-1).expand(-1, -1, dim)).view(bt, n_pts, k_eff, dim)
+        v_nbr = torch.gather(v_all, 1, flat_idx.unsqueeze(-1).expand(-1, -1, dim)).view(bt, n_pts, k_eff, dim)
+        xyz_nbr = torch.gather(xyz_bt, 1, flat_idx.unsqueeze(-1).expand(-1, -1, 3)).view(bt, n_pts, k_eff, 3)
+        vis_nbr = torch.gather(vis_bt, 1, flat_idx.unsqueeze(-1)).view(bt, n_pts, k_eff, 1)
+
+        rel_xyz = xyz_nbr - xyz_bt.unsqueeze(2)
+        rel_norm = torch.linalg.norm(rel_xyz, dim=-1, keepdim=True)
+        edge_feat = self.edge_mlp(torch.cat((rel_xyz, rel_norm, vis_nbr), dim=-1))
+
+        k_h = (k_nbr + edge_feat).view(bt, n_pts, k_eff, self.num_heads, self.head_dim)
+        v_h = (v_nbr + edge_feat).view(bt, n_pts, k_eff, self.num_heads, self.head_dim)
+
+        logits = torch.einsum("bnhd,bnkhd->bnhk", q_h, k_h) / (self.head_dim ** 0.5)
+        # Weight down occluded neighbors softly by log(visibility)
+        logits = logits + torch.log(vis_nbr.squeeze(-1)).unsqueeze(2)
+        attn = torch.softmax(logits, dim=-1)
+        agg = torch.einsum("bnhk,bnkhd->bnhd", attn, v_h).reshape(bt, n_pts, dim)
+        h_mid = h_bt + self.gamma_knn.view(1, 1, dim) * self.drop(self.knn_out(agg))
+
+        # Sub-block B: Global Virtual-Track Bottleneck (EfficientUpdateFormer-inspired)
+        virt = self.virtual_tokens.expand(bt, -1, -1)
+        v_upd, _ = self.v2p_attn(virt, h_norm, h_norm, need_weights=False)
+        virt = virt + v_upd
+        vn = self.v_self_norm(virt)
+        vs, _ = self.v_self(vn, vn, vn, need_weights=False)
+        virt = virt + vs
+        p_upd, _ = self.p2v_attn(h_norm, virt, virt, need_weights=False)
+        return h_mid + self.gamma_virt.view(1, 1, dim) * self.drop(p_upd)
+
+    def forward(
+        self,
+        h: torch.Tensor,  # [B, N, T, D]
+        xyz: torch.Tensor,  # [B, N, T, 3]
+        vis_prior: torch.Tensor,  # [B, N, T]
+    ) -> torch.Tensor:
+        bsz, n_pts, t_len, dim = h.shape
+        if n_pts <= 1:
+            return h
+
+        bt = bsz * t_len
+        h_bt = h.permute(0, 2, 1, 3).reshape(bt, n_pts, dim)
+        xyz_bt = xyz.permute(0, 2, 1, 3).reshape(bt, n_pts, 3).float()
+        vis_bt = vis_prior.permute(0, 2, 1).reshape(bt, n_pts, 1).float().clamp(0.05, 1.0)
+
+        chunk_bt = 256
+        if bt <= chunk_bt:
+            h_out = self._forward_bt_chunk(h_bt, xyz_bt, vis_bt)
+        else:
+            outs = [
+                self._forward_bt_chunk(h_bt[s : s + chunk_bt], xyz_bt[s : s + chunk_bt], vis_bt[s : s + chunk_bt])
+                for s in range(0, bt, chunk_bt)
+            ]
+            h_out = torch.cat(outs, dim=0)
+
+        return h_out.view(bsz, t_len, n_pts, dim).permute(0, 2, 1, 3)
+
+
+class CrossChunkDualStateSSMRefiner(nn.Module):
+    """Lightweight O(1)-state cross-chunk 3D trajectory, N2N spatial, & visibility refiner (~5-8M params)."""
+
+    # Feature layout per frame:
+    #   [rel_xyz (3), zbuf_diff (1), mot_conf (1), geo_conf (1),
+    #    dino_cos_origin (1), dino_cos_refresh (1), seam_flag (1), anchor_delta_xyz (3)] = 12
+    INPUT_DIM = 12
+
+    def __init__(self, cfg: SSMRefinerConfig):
+        super().__init__()
+        self.cfg = cfg
+        d = cfg.hidden_dim
+        self.in_embed = nn.Sequential(
+            nn.Linear(self.INPUT_DIM, d),
+            nn.GELU(),
+            nn.Linear(d, d),
+        )
+        self.traj_blocks = nn.ModuleList()
+        self.vis_blocks = nn.ModuleList()
+        self.spatial_couplers = nn.ModuleList() if cfg.use_spatial_n2n else None
+
+        for _ in range(cfg.num_layers):
+            if getattr(cfg, "use_gated_deltanet", False):
+                self.traj_blocks.append(
+                    GatedDeltaNetBlock(
+                        d,
+                        num_heads=int(getattr(cfg, "deltanet_num_heads", 4)),
+                        head_dim=int(getattr(cfg, "deltanet_head_dim", 16)),
+                        dropout=cfg.dropout,
+                        causal=cfg.causal,
+                    )
+                )
+                self.vis_blocks.append(
+                    GatedDeltaNetBlock(
+                        d,
+                        num_heads=int(getattr(cfg, "deltanet_num_heads", 4)),
+                        head_dim=int(getattr(cfg, "deltanet_head_dim", 16)),
+                        dropout=cfg.dropout,
+                        causal=cfg.causal,
+                    )
+                )
+            elif _OfficialMamba is not None and cfg.use_mamba_if_available:
+                self.traj_blocks.append(_OfficialMamba(d_model=d, d_state=cfg.state_dim))
+                self.vis_blocks.append(_OfficialMamba(d_model=d, d_state=cfg.state_dim))
+            else:
+                self.traj_blocks.append(
+                    SelectiveDiagonalSSMBlock(d, cfg.state_dim, cfg.dropout, causal=cfg.causal)
+                )
+                self.vis_blocks.append(
+                    SelectiveDiagonalSSMBlock(d, cfg.state_dim, cfg.dropout, causal=cfg.causal)
+                )
+            if self.spatial_couplers is not None:
+                self.spatial_couplers.append(
+                    Spatial3DNeighborhoodCoupler(
+                        d,
+                        k_neighbors=cfg.n2n_k_neighbors,
+                        num_virtual=cfg.num_virtual_tracks,
+                        num_heads=4,
+                        dropout=cfg.dropout,
+                    )
+                )
+
+        self.cross_fuse = nn.Sequential(
+            nn.LayerNorm(d * 2),
+            nn.Linear(d * 2, d),
+            nn.GELU(),
+        )
+        self.delta_head = nn.Linear(d, 3)
+        self.anchor_gate_head = nn.Linear(d, 1)
+        self.vis_head = nn.Linear(d, 1)
+        self.ego_logz_head = (
+            nn.Linear(d, 1) if getattr(cfg, "enable_ego_allo_decoupling", False) else None
+        )
+        if self.ego_logz_head is not None:
+            nn.init.zeros_(self.ego_logz_head.weight)
+            nn.init.zeros_(self.ego_logz_head.bias)
+
+        nn.init.zeros_(self.delta_head.weight)
+        nn.init.zeros_(self.delta_head.bias)
+
+    def forward(
+        self,
+        features: torch.Tensor,
+        raw_tracks_3d: torch.Tensor,
+        refresh_tracks_3d: Optional[torch.Tensor] = None,
+    ) -> Dict[str, torch.Tensor]:
+        """Refine cross-chunk 3D point tracks and visibility logits.
+
+        Accepts either `[N, T, 12]` (single scene of N co-existing tracks) or `[B, N, T, 12]`.
+        """
+        squeeze_batch = features.ndim == 3
+        if squeeze_batch:
+            feats_4d = features.unsqueeze(0)
+            raw_4d = raw_tracks_3d.unsqueeze(0)
+            ref_4d = refresh_tracks_3d.unsqueeze(0) if refresh_tracks_3d is not None else None
+        elif features.ndim == 4:
+            feats_4d = features
+            raw_4d = raw_tracks_3d
+            ref_4d = refresh_tracks_3d
+        else:
+            raise ValueError(f"Expected 3D or 4D features tensor, got shape {tuple(features.shape)}")
+
+        bsz, n_pts, t_len, _ = feats_4d.shape
+        d = self.cfg.hidden_dim
+
+        h = self.in_embed(feats_4d.reshape(bsz * n_pts, t_len, self.INPUT_DIM))
+        h_traj = h
+        h_vis = h
+        vis_prior = feats_4d[..., 6]  # [B, N, T]
+
+        for l_idx, (tb, vb) in enumerate(zip(self.traj_blocks, self.vis_blocks)):
+            h_traj = tb(h_traj)
+            h_vis = vb(h_vis)
+            if self.spatial_couplers is not None:
+                h_traj_4d = h_traj.view(bsz, n_pts, t_len, d)
+                h_traj_4d = self.spatial_couplers[l_idx](h_traj_4d, raw_4d, vis_prior)
+                h_traj = h_traj_4d.reshape(bsz * n_pts, t_len, d)
+
+        fused = self.cross_fuse(torch.cat((h_traj, h_vis), dim=-1))
+        delta_xyz = self.delta_head(fused).view(bsz, n_pts, t_len, 3)
+        alpha = torch.sigmoid(self.anchor_gate_head(fused)).view(bsz, n_pts, t_len, 1)
+        vis_logit = self.vis_head(h_vis).view(bsz, n_pts, t_len)
+
+        if ref_4d is not None:
+            blended = (1.0 - alpha) * raw_4d + alpha * ref_4d
+        else:
+            blended = raw_4d
+        if self.ego_logz_head is not None:
+            rad_scale = torch.exp(
+                torch.tanh(self.ego_logz_head(fused).view(bsz, n_pts, t_len, 1)) * 0.35
+            )
+            refined_3d = blended * rad_scale + delta_xyz
+        else:
+            refined_3d = blended + delta_xyz
+
+        if squeeze_batch:
+            refined_3d = refined_3d.squeeze(0)
+            delta_xyz = delta_xyz.squeeze(0)
+            alpha = alpha.squeeze(0)
+            vis_logit = vis_logit.squeeze(0)
+
+        return {
+            "refined_tracks_3d": refined_3d,
+            "delta_xyz": delta_xyz,
+            "anchor_alpha": alpha.squeeze(-1),
+            "vis_logit": vis_logit,
+            "visibility": torch.sigmoid(vis_logit),
+        }
+
+
+class Tier2RefinerLoss(nn.Module):
+    """Huber 3D + 2D reprojection + BCE visibility + chunk-seam smoothness loss (supports 3D & 4D)."""
+
+    def __init__(self, cfg: SSMRefinerConfig):
+        super().__init__()
+        self.cfg = cfg
+
+    def forward(
+        self,
+        pred: Dict[str, torch.Tensor],
+        gt_3d: torch.Tensor,
+        gt_vis: torch.Tensor,
+        valid_mask: torch.Tensor,
+        seam_mask: Optional[torch.Tensor] = None,
+        camera_poses_w2c: Optional[torch.Tensor] = None,
+        intrinsics: Optional[torch.Tensor] = None,
+        gt_2d: Optional[torch.Tensor] = None,
+        zbuf_diff: Optional[torch.Tensor] = None,
+        sample_weight: Optional[torch.Tensor] = None,
+    ) -> Tuple[torch.Tensor, Dict[str, float]]:
+        pred_3d = pred["refined_tracks_3d"]
+        vis_logit = pred["vis_logit"]
+
+        # Flatten leading batch/point dimensions into [M_tracks, T, ...] cleanly
+        t_len = pred_3d.shape[-2]
+        p3d = pred_3d.reshape(-1, t_len, 3)
+        g3d = gt_3d.reshape(-1, t_len, 3)
+        vlog = vis_logit.reshape(-1, t_len)
+        gvis = gt_vis.reshape(-1, t_len)
+        valid = valid_mask.reshape(-1, t_len).bool()
+        vis_valid = valid & (gvis > 0.5)
+
+        w_flat: Optional[torch.Tensor] = None
+        if sample_weight is not None:
+            sw = sample_weight.float()
+            if sw.ndim == 0:
+                w_flat = sw.view(1, 1).expand_as(vlog)
+            elif sw.ndim == 1 and pred_3d.ndim == 4 and sw.shape[0] == pred_3d.shape[0]:
+                w_flat = sw.view(pred_3d.shape[0], 1, 1).expand(pred_3d.shape[0], pred_3d.shape[1], t_len).reshape(-1, t_len)
+            elif sw.ndim == 1 and sw.shape[0] == p3d.shape[0]:
+                w_flat = sw.view(-1, 1).expand(-1, t_len)
+            elif sw.ndim == 2 and pred_3d.ndim == 4 and sw.shape == pred_3d.shape[:2]:
+                w_flat = sw.unsqueeze(-1).expand(-1, -1, t_len).reshape(-1, t_len)
+            else:
+                w_flat = sw.reshape(-1, t_len)
+
+        if vis_valid.any():
+            if w_flat is None:
+                loss_3d = F.smooth_l1_loss(p3d[vis_valid], g3d[vis_valid], beta=0.1)
+            else:
+                el_3d = F.smooth_l1_loss(p3d[vis_valid], g3d[vis_valid], beta=0.1, reduction="none")
+                wt_3d = w_flat[vis_valid].unsqueeze(-1)
+                loss_3d = (el_3d * wt_3d).sum() / (wt_3d.sum().clamp_min(1e-6) * 3.0)
+        else:
+            loss_3d = p3d.sum() * 0.0
+
+        if valid.any():
+            if w_flat is None:
+                loss_vis = F.binary_cross_entropy_with_logits(vlog[valid], gvis[valid].float())
+            else:
+                el_vis = F.binary_cross_entropy_with_logits(
+                    vlog[valid], gvis[valid].float(), reduction="none"
+                )
+                wt_vis = w_flat[valid]
+                loss_vis = (el_vis * wt_vis).sum() / wt_vis.sum().clamp_min(1e-6)
+        else:
+            loss_vis = vlog.sum() * 0.0
+
+        loss_2d = p3d.sum() * 0.0
+        if (
+            camera_poses_w2c is not None
+            and intrinsics is not None
+            and gt_2d is not None
+            and vis_valid.any()
+        ):
+            g2d = gt_2d.reshape(-1, t_len, 2)
+            w2c = camera_poses_w2c.reshape(-1, t_len, 4, 4)
+            intr = intrinsics.reshape(-1, t_len, 3, 3)
+            p_cam = torch.einsum("btij,btj->bti", w2c[..., :3, :3], p3d) + w2c[..., :3, 3]
+            z = p_cam[..., 2:3].clamp(min=0.05)
+            uv_h = torch.einsum("btij,btj->bti", intr, p_cam / z)
+            loss_2d = F.smooth_l1_loss(uv_h[..., :2][vis_valid], g2d[vis_valid], beta=2.0)
+
+        loss_seam = p3d.sum() * 0.0
+        if t_len >= 3:
+            accel = p3d[:, 2:] - 2.0 * p3d[:, 1:-1] + p3d[:, :-2]
+            accel_valid = valid[:, 2:] & valid[:, 1:-1] & valid[:, :-2]
+            if seam_mask is not None:
+                sm = seam_mask.reshape(-1, t_len)
+                accel_valid = accel_valid & sm[:, 1:-1].bool()
+            if accel_valid.any():
+                if w_flat is None:
+                    loss_seam = accel[accel_valid].pow(2).mean()
+                else:
+                    wt_seam = w_flat[:, 1:-1][accel_valid].unsqueeze(-1)
+                    loss_seam = (accel[accel_valid].pow(2) * wt_seam).sum() / (wt_seam.sum().clamp_min(1e-6) * 3.0)
+
+        loss_zbuf_phys = vlog.sum() * 0.0
+        if zbuf_diff is not None and valid.any():
+            zdiff = zbuf_diff.reshape(-1, t_len).float()
+            fin_z = torch.isfinite(zdiff)
+            tau = float(self.cfg.zbuffer_tau)
+            occ_phys = valid & fin_z & (zdiff > 2.0 * tau)
+            surf_phys = valid & fin_z & (zdiff.abs() < 0.5 * tau) & (gvis > 0.75)
+            parts = []
+            if occ_phys.any():
+                parts.append(
+                    F.binary_cross_entropy_with_logits(vlog[occ_phys], torch.zeros_like(vlog[occ_phys]))
+                )
+            if surf_phys.any():
+                parts.append(
+                    F.binary_cross_entropy_with_logits(vlog[surf_phys], torch.ones_like(vlog[surf_phys]))
+                )
+            if parts:
+                loss_zbuf_phys = sum(parts) / len(parts)
+
+        total = (
+            self.cfg.loss_w_3d * loss_3d
+            + self.cfg.loss_w_2d * loss_2d
+            + self.cfg.loss_w_vis * loss_vis
+            + self.cfg.loss_w_seam * loss_seam
+            + float(getattr(self.cfg, "loss_w_zbuf", 0.15)) * loss_zbuf_phys
+        )
+        metrics = {
+            "loss_total": float(total.detach().item()),
+            "loss_3d": float(loss_3d.detach().item()),
+            "loss_2d": float(loss_2d.detach().item()),
+            "loss_vis": float(loss_vis.detach().item()),
+            "loss_seam": float(loss_seam.detach().item()),
+            "loss_zbuf": float(loss_zbuf_phys.detach().item()),
+        }
+        return total, metrics

@@ -1,0 +1,8 @@
+base: row5e_asymstream_wave2_salad_fast.yaml
+name: row5f_asymstream_wave3_trackon2
+tracker:
+  enable_multi_template_memory: true
+  template_bank_size: 6
+  template_min_novelty_cos: 0.92
+  enable_zbuf_candidate_rerank: true
+  zbuf_rerank_tau: 0.15

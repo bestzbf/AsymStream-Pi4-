@@ -1,0 +1,423 @@
+"""Comprehensive unit & mock E2E verification for modular SOTA innovations M2-M11."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Dict, Optional, Sequence, Tuple
+
+import numpy as np
+import torch
+import torch.nn as nn
+
+from asymstream_pi4.config import SSMRefinerConfig, Sim3Config, TrackerConfig, WindowConfig, load_config
+from asymstream_pi4.datasets import CachedTier2TrackDataset
+from asymstream_pi4.evaluation import compute_ajrd_metrics
+from asymstream_pi4.geometry.sim3_stitcher import (
+    DynamicMaskedSim3Stitcher,
+    compute_salad_root_scale,
+)
+from asymstream_pi4.memory.anchor_manager import (
+    AnchorManager,
+    QueryAnchorState,
+    compute_geometric_surprise,
+)
+from asymstream_pi4.memory.asym_kv_routing import (
+    StaticTrajectoryBank,
+    fastvggt_merge_tokens,
+    fastvggt_unmerge_tokens,
+)
+from asymstream_pi4.models import CrossChunkDualStateSSMRefiner, GatedDeltaNetBlock, Tier2RefinerLoss
+from asymstream_pi4.pi4_adapter import _routed_global_block_forward
+from asymstream_pi4.pipelines import AsymStreamPi4Pipeline
+
+ROOT = Path("/home/zbf/Desktop/codecode")
+
+
+class _TinyAttn(nn.Module):
+    def __init__(self, dim: int = 32, heads: int = 2):
+        super().__init__()
+        self.heads = heads
+        self.qkv = nn.Linear(dim, dim * 3)
+        self.q_norm = nn.LayerNorm(dim // heads)
+        self.k_norm = nn.LayerNorm(dim // heads)
+        self.proj = nn.Linear(dim, dim)
+
+
+class _TinyGlobalBlock(nn.Module):
+    def __init__(self, dim: int = 32, heads: int = 2):
+        super().__init__()
+        self.norm1 = nn.LayerNorm(dim)
+        self.attn = _TinyAttn(dim=dim, heads=heads)
+        self.norm2 = nn.LayerNorm(dim)
+        self.mlp = nn.Sequential(nn.Linear(dim, dim * 2), nn.GELU(), nn.Linear(dim * 2, dim))
+        self.residual_scales = None
+
+
+class _MockPi4Model(nn.Module):
+    def lift_tracks(self, tracks_2d: torch.Tensor, local_points: torch.Tensor, camera_poses: torch.Tensor, metric_scale: torch.Tensor) -> torch.Tensor:
+        # [1, T, Ht, Wt, 2] -> [1, T, Ht, Wt, 3]
+        bsz, t_len, ht, wt, _ = tracks_2d.shape
+        device = tracks_2d.device
+        out = torch.zeros((bsz, t_len, ht, wt, 3), device=device, dtype=torch.float32)
+        out[..., 0] = (tracks_2d[..., 0] - 16.0) * 0.02
+        out[..., 1] = (tracks_2d[..., 1] - 16.0) * 0.02
+        out[..., 2] = 2.0 * metric_scale.view(bsz, 1, 1, 1)
+        return out
+
+
+class _MockAdapter:
+    """Lightweight duck-typed FrozenPi4Adapter running full AsymStreamPi4Pipeline with < 5MB VRAM."""
+
+    def __init__(self):
+        self.model = _MockPi4Model()
+        self.tracker_feat_cache: Dict[int, torch.Tensor] = {}
+        self.motion_mask_cache: Dict[int, torch.Tensor] = {}
+
+    def reset_caches(self) -> None:
+        self.tracker_feat_cache.clear()
+        self.motion_mask_cache.clear()
+
+    @staticmethod
+    def normalize_images(imgs: torch.Tensor) -> torch.Tensor:
+        return imgs.float() - 0.5
+
+    def get_frame_dino_prototype(self, g_idx: int) -> Optional[np.ndarray]:
+        rng = np.random.default_rng(int(g_idx) % 5)  # periodic visual loops every 5 frames
+        v = rng.normal(size=(32,)).astype(np.float32)
+        return v / max(float(np.linalg.norm(v)), 1e-8)
+
+    def sample_dino_at_pixels(self, g_idx: int, pts_xy: np.ndarray, hw: Tuple[int, int]) -> torch.Tensor:
+        n = len(pts_xy)
+        v = torch.ones((n, 32), dtype=torch.float32)
+        v[:, 0] = 1.0 + 0.01 * float(g_idx % 3)
+        return torch.nn.functional.normalize(v, dim=-1)
+
+    def run_geometry(
+        self,
+        normalized_images: torch.Tensor,
+        frame_indices: Optional[Sequence[int]] = None,
+        historical_local_mask: Optional[torch.Tensor] = None,
+        static_bank: Optional[StaticTrajectoryBank] = None,
+        return_bank_hidden: bool = False,
+    ) -> Dict[str, torch.Tensor]:
+        bsz, frames, _, h, w = normalized_images.shape
+        device = normalized_images.device
+        if static_bank is not None and frame_indices is not None:
+            _ = static_bank.gather_tokens(set(int(i) for i in frame_indices), device=device, dtype=torch.float32)
+
+        n_patch = (h // 16) * (w // 16)
+        yy, xx = torch.meshgrid(
+            torch.linspace(-0.5, 0.5, h, device=device),
+            torch.linspace(-0.5, 0.5, w, device=device),
+            indexing="ij",
+        )
+        local_pts = torch.zeros((bsz, frames, h, w, 3), device=device, dtype=torch.float32)
+        local_pts[..., 0] = xx * 2.0
+        local_pts[..., 1] = yy * 2.0
+        local_pts[..., 2] = 2.0
+
+        poses = torch.eye(4, device=device, dtype=torch.float32).view(1, 1, 4, 4).expand(bsz, frames, -1, -1).clone()
+        if frame_indices is not None:
+            for li, gi in enumerate(frame_indices):
+                poses[0, li, 0, 3] = 0.02 * float(gi)
+
+        out: Dict[str, torch.Tensor] = {
+            "initial": torch.zeros((frames, 5 + n_patch, 64), device=device),
+            "geometry": torch.ones((frames, 5 + n_patch, 64), device=device) * 0.5,
+            "positions": torch.zeros((bsz * frames, 5 + n_patch, 2), device=device),
+            "local_points": local_pts,
+            "camera_poses": poses,
+            "metric_scale": torch.ones((bsz,), device=device),
+            "confidence": torch.ones((bsz, frames, h, w), device=device) * 0.9,
+        }
+        if return_bank_hidden:
+            out["bank_hidden"] = torch.randn((frames, 5 + n_patch, 64), device=device)
+        return out
+
+    def run_motion_decoder(
+        self,
+        initial: torch.Tensor,
+        geometry: torch.Tensor,
+        positions: torch.Tensor,
+        frames: int,
+        frame_indices: Optional[Sequence[int]] = None,
+        historical_local_mask: Optional[torch.Tensor] = None,
+        query_bank: Optional[object] = None,
+        height: int = 32,
+        width: int = 32,
+    ) -> torch.Tensor:
+        return torch.zeros((frames, initial.shape[1], 64), device=initial.device)
+
+    def run_motion_mask_cached(
+        self,
+        motion_sp: torch.Tensor,
+        normalized_images: torch.Tensor,
+        frame_indices: Sequence[int],
+        new_only_indices: Optional[set[int]] = None,
+    ) -> torch.Tensor:
+        frames, _, _, h, w = (
+            normalized_images.shape[1],
+            normalized_images.shape[2],
+            0,
+            normalized_images.shape[3],
+            normalized_images.shape[4],
+        )
+        # Keep top half moving (0.8) so high_dyn_twopass triggers while keeping >50% static for Sim3
+        mask = torch.zeros((frames, h, w), device=normalized_images.device, dtype=torch.float32)
+        mask[:, : h // 3, :] = 0.85
+        return mask
+
+    def extract_tracker_features_cached(
+        self,
+        motion_sp: torch.Tensor,
+        norm_imgs: torch.Tensor,
+        frame_indices: Sequence[int],
+        refresh_indices: Optional[set[int]] = None,
+    ) -> torch.Tensor:
+        frames, h, w = len(frame_indices), norm_imgs.shape[3], norm_imgs.shape[4]
+        for gi in frame_indices:
+            self.tracker_feat_cache[int(gi)] = torch.zeros((8, h // 2, w // 2))
+        return torch.zeros((frames, 8, h // 2, w // 2), dtype=torch.float32)
+
+    def track_from_query_frame(
+        self,
+        qf: int,
+        t_feats: torch.Tensor,
+        g_idx: Sequence[int],
+    ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        frames = len(g_idx)
+        ht, wt = t_feats.shape[-2:]
+        device = t_feats.device
+        yy, xx = torch.meshgrid(
+            torch.linspace(0.0, float(wt * 2 - 1), wt, device=device),
+            torch.linspace(0.0, float(ht * 2 - 1), ht, device=device),
+            indexing="xy",
+        )
+        tr2d = torch.stack((xx, yy), dim=-1).unsqueeze(0).expand(frames, -1, -1, -1).clone()
+        vis = torch.ones((frames, ht, wt), device=device) * 0.9
+        conf = torch.ones((frames, ht, wt), device=device) * 0.9
+        return tr2d, vis, conf
+
+
+def test_m2_salad_scale_anchoring_and_triplet_loop():
+    rng = np.random.default_rng(7)
+    pts_sub = rng.normal(size=(256, 3))
+    pts_ref = pts_sub * 1.5  # true root scale ratio = 1.5
+    c = np.ones((256,), dtype=np.float32) * 0.9
+    dyn = np.zeros((256,), dtype=np.float32)
+
+    root_s, sr = compute_salad_root_scale(pts_sub, pts_ref, c, c, dyn, dyn)
+    assert root_s is not None and abs(root_s - 1.5) < 1e-4 and sr == 1.0
+
+    # Noisy local overlap tries scale=1.2; SALAD root scale target=1.5 pulls estimate toward 1.5
+    cfg = Sim3Config(mode="masked_dual_anchor", enable_salad_scale_anchor=True, salad_scale_weight=0.5)
+    stitcher = DynamicMaskedSim3Stitcher(cfg)
+    tf_no_anchor, _ = stitcher.align_chunk(pts_sub, pts_sub * 1.2, c, c, dyn, dyn)
+    tf_anchored, _ = stitcher.align_chunk(
+        pts_sub, pts_sub * 1.2, c, c, dyn, dyn, scale_anchor_target=root_s, scale_anchor_weight=0.5
+    )
+    assert tf_anchored.scale > tf_no_anchor.scale
+    assert abs(tf_anchored.scale - np.sqrt(tf_no_anchor.scale * 1.5)) < 0.08
+
+    # Triplet loop check rejects single-frame outlier
+    mgr = AnchorManager(WindowConfig(), TrackerConfig())
+    p_ref = np.array([1.0, 0.0, 0.0], dtype=np.float32)
+    p_orth = np.array([0.0, 1.0, 0.0], dtype=np.float32)
+    mgr.static_anchors = [0]
+    mgr.static_chunk_idx[0] = 0
+    mgr.static_prototypes[0] = p_ref
+
+    assert len(mgr.detect_loop_anchors_triplet([p_ref, p_ref, p_ref], current_chunk_idx=5, cos_thresh=0.82)) == 1
+    assert len(mgr.detect_loop_anchors_triplet([p_ref, p_orth, p_ref], current_chunk_idx=5, cos_thresh=0.82)) == 0
+
+
+def test_m3b_wint3r_camera_register_pool_and_m4_surprise():
+    # M3b: Pure register pool (tokens_per_frame=0, include_registers=True -> 5 tokens/frame)
+    bank = StaticTrajectoryBank(tokens_per_frame=0, max_tokens=20, include_registers=True)
+    hidden = torch.arange(5 + 16, dtype=torch.float32).unsqueeze(-1).expand(-1, 8)
+    bank.store_frame(0, hidden, torch.zeros(4, 4), torch.ones(4, 4), (4, 4))
+    bank.store_frame(44, hidden + 10.0, torch.zeros(4, 4), torch.ones(4, 4), (4, 4))
+    toks = bank.gather_tokens(active_frames_in_window={44}, device=torch.device("cpu"), dtype=torch.float32)
+    assert toks is not None and toks.shape == (1, 5, 8)
+    assert torch.allclose(toks[0, :5, 0], torch.arange(5, dtype=torch.float32), atol=1e-2)
+
+    # M4: Surprise monotonically responds to drift and smooths with EMA
+    s_calm = compute_geometric_surprise(0.0, 1.0, 1.0, prev_surprise=0.0, momentum=0.6)
+    s_jump = compute_geometric_surprise(0.15, 1.3, 0.5, prev_surprise=s_calm, momentum=0.6)
+    assert s_calm == 0.0 and s_jump > 0.30
+
+
+def test_m5_fastvggt_merge_and_unmerge_preserves_protected_tokens():
+    torch.manual_seed(3)
+    frames, token_count, dim = 4, 5 + 16, 32
+    feats = torch.randn(1, frames * token_count, dim)
+    prot_frames = torch.tensor([True, False, False, True])  # protect frame 0 & chunk_new frame 3
+    sal = torch.ones(1, frames, 16)
+
+    merged, key_bias, ctx = fastvggt_merge_tokens(
+        feats,
+        frames=frames,
+        token_count=token_count,
+        protected_frame_mask=prot_frames,
+        static_saliency=sal,
+        merge_ratio=0.50,
+        salient_keep_ratio=0.25,
+    )
+    assert ctx["merged"] is True
+    assert merged.shape[1] < frames * token_count
+    assert key_bias is not None and key_bias.shape == (1, 1, merged.shape[1])
+    assert bool((key_bias >= 0).all()) and torch.isfinite(key_bias).all()
+
+    blk = _TinyGlobalBlock(dim=dim, heads=2)
+    out_m, _, _, _ = _routed_global_block_forward(blk, merged, key_bias=key_bias)
+    restored = fastvggt_unmerge_tokens(out_m, ctx)
+    assert restored.shape == feats.shape
+    assert torch.isfinite(restored).all()
+
+
+def test_m8_multi_template_memory():
+    st = QueryAnchorState(query_frame=0, origin_frame=0, refresh_frame=0)
+    t_orig = torch.tensor([[1.0, 0.0, 0.0, 0.0]])
+    t_rot = torch.tensor([[0.0, 1.0, 0.0, 0.0]])
+    assert st.push_template(t_orig, max_size=4, max_sim_thresh=0.92)
+    assert not st.push_template(t_orig.clone(), max_size=4, max_sim_thresh=0.92)  # duplicate rejected
+    assert st.push_template(t_rot, max_size=4, max_sim_thresh=0.92)
+    cos = st.max_template_cosine(t_rot)
+    assert cos is not None and abs(float(cos[0]) - 1.0) < 1e-5
+
+
+def test_m9_gated_deltanet_parity_and_m10_ego_allo_refiner():
+    torch.manual_seed(11)
+    blk = GatedDeltaNetBlock(hidden_dim=32, num_heads=4, head_dim=8, dropout=0.0, causal=True).eval()
+    x = torch.randn(2, 18, 32)
+    y_full = blk(x)
+
+    state = None
+    steps = []
+    for t in range(18):
+        yt, state = blk.forward_step(x[:, t], state)
+        steps.append(yt)
+    y_stream = torch.stack(steps, dim=1)
+    assert torch.allclose(y_full, y_stream, atol=1e-4)
+
+    # Full CrossChunkDualStateSSMRefiner with GatedDeltaNet (M9) + Ego/Allo Decoupling (M10)
+    cfg = SSMRefinerConfig(
+        enabled=True,
+        hidden_dim=64,
+        num_layers=2,
+        use_gated_deltanet=True,
+        deltanet_num_heads=4,
+        deltanet_head_dim=16,
+        use_spatial_n2n=True,
+        n2n_k_neighbors=4,
+        num_virtual_tracks=4,
+        enable_ego_allo_decoupling=True,
+    )
+    model = CrossChunkDualStateSSMRefiner(cfg)
+    loss_fn = Tier2RefinerLoss(cfg)
+    feats = torch.randn(1, 6, 20, 12)
+    raw = torch.randn(1, 6, 20, 3)
+    gt = raw + 0.1
+    vis = torch.ones(1, 6, 20)
+    pred = model(feats, raw, refresh_tracks_3d=raw)
+    loss, _ = loss_fn(pred, gt, vis, vis, zbuf_diff=feats[..., 3])
+    loss.backward()
+    assert torch.isfinite(loss)
+    assert model.ego_logz_head is not None and model.ego_logz_head.weight.grad is not None
+
+
+def test_m11_periodic_roll_aug_and_ajrd_metric(tmp_path: Path):
+    np.random.seed(0)
+    n, t = 8, 64
+    raw = np.zeros((n, t, 3), dtype=np.float32)
+    gt = np.zeros((n, t, 3), dtype=np.float32)
+    np.savez_compressed(
+        tmp_path / "seq.npz",
+        features=np.ones((n, t, 12), dtype=np.float16),
+        raw_3d=raw,
+        ref_3d=raw,
+        gt_3d=gt,
+        gt_2d=np.zeros((n, t, 2), dtype=np.float32),
+        gt_vis=np.ones((n, t), dtype=np.float32),
+        valid=np.ones((n, t), dtype=np.float32),
+        seam_mask=np.zeros((t,), dtype=np.float32),
+    )
+    ds = CachedTier2TrackDataset(
+        tmp_path, seq_len=64, group_size=4, augment_periodic_roll=True, aug_occl_prob=1.0, aug_min_occl=16, aug_max_occl=24
+    )
+    sample = ds[0]
+    assert torch.isfinite(sample["raw_3d"]).all()
+    assert float(sample["raw_3d"].abs().sum().item()) > 0.0  # drifted inputs
+    assert float(sample["gt_3d"].abs().sum().item()) == 0.0  # untouched clean GT
+
+    # AJRD metric test: track occluded at frames [2..4], reappearing [5..9]
+    gt_3d = np.ones((2, 10, 3), dtype=np.float32)
+    gt_vis = np.ones((2, 10), dtype=bool)
+    gt_vis[:, 2:5] = False
+    res_perf = compute_ajrd_metrics(gt_3d, gt_vis.astype(np.float32), gt_3d, gt_vis, min_occl_gap=1)
+    assert res_perf["ajrd_3d"] == 1.0 and res_perf["num_redetect_tracks"] == 2
+    bad_vis = np.zeros((2, 10), dtype=np.float32)
+    res_miss = compute_ajrd_metrics(gt_3d, bad_vis, gt_3d, gt_vis, min_occl_gap=1)
+    assert res_miss["ajrd_3d"] == 0.0
+
+
+def test_legacy_configs_keep_new_switches_off_and_mock_full_pipeline_e2e():
+    # Guarantee active evaluation & published row3-row6 configs remain untouched
+    for rel in (
+        "configs/ablations/row3_masked_sim3.yaml",
+        "configs/ablations/row4_hybrid_window.yaml",
+        "configs/ablations/row5_asymstream_tier1.yaml",
+        "configs/ablations/row6_asymstream_tier2.yaml",
+    ):
+        cfg = load_config(ROOT / rel)
+        assert cfg.gcr.enabled is False
+        assert cfg.gcr.use_surprise_trigger is False
+        assert cfg.asym_kv.inject_static_trajectory_bank is False
+        assert cfg.asym_kv.enable_fastvggt_token_merge is False
+        assert cfg.asym_kv.enable_high_dyn_twopass is False
+        assert cfg.sim3.enable_salad_scale_anchor is False
+        assert cfg.sim3.enable_triplet_loop_check is False
+        assert cfg.tracker.enable_multi_template_memory is False
+        assert cfg.tracker.enable_zbuf_candidate_rerank is False
+        assert cfg.ssm_refiner.use_gated_deltanet is False
+        assert cfg.ssm_refiner.enable_ego_allo_decoupling is False
+
+    # Load all modular wave configs cleanly and verify all flags together in mock E2E run
+    cfg_all = load_config(
+        ROOT / "configs/ablations/row5f_asymstream_wave3_trackon2.yaml",
+        overrides=[
+            "window.w_max=16",
+            "window.k_static=2",
+            "window.k_dynamic=2",
+            "window.overlap=2",
+            "window.chunk_new=6",
+            "gcr.interval_chunks=2",
+            "gcr.min_chunks_to_trigger=2",
+            "gcr.min_gap_chunks=1",
+            "gcr.surprise_thresh=0.01",
+            "ssm_refiner.enabled=true",
+            "ssm_refiner.hidden_dim=32",
+            "ssm_refiner.num_layers=1",
+            "ssm_refiner.use_gated_deltanet=true",
+            "ssm_refiner.deltanet_num_heads=4",
+            "ssm_refiner.deltanet_head_dim=8",
+            "ssm_refiner.enable_ego_allo_decoupling=true",
+            "ssm_refiner.n2n_k_neighbors=2",
+            "ssm_refiner.num_virtual_tracks=2",
+        ],
+    )
+    assert load_config(ROOT / "configs/ablations/row6b_asymstream_tier2_deltanet.yaml").ssm_refiner.use_gated_deltanet
+
+    ssm = CrossChunkDualStateSSMRefiner(cfg_all.ssm_refiner).to("cuda" if torch.cuda.is_available() else "cpu").eval()
+    pipe = AsymStreamPi4Pipeline(_MockAdapter(), cfg_all, ssm_refiner=ssm)  # type: ignore[arg-type]
+    imgs = torch.rand((24, 3, 32, 32))
+    q_pts = np.array([[8.0, 8.0], [20.0, 20.0], [16.0, 24.0]], dtype=np.float32)
+    q_frames = np.array([0, 0, 10], dtype=np.int64)
+
+    out = pipe.run(imgs, query_points_2d=q_pts, query_frames=q_frames)
+    assert out.camera_poses.shape == (24, 4, 4) and np.isfinite(out.camera_poses).all()
+    assert out.depths.shape == (24, 32, 32) and np.isfinite(out.depths).all()
+    assert out.tracks_3d is not None and out.tracks_3d.shape == (3, 24, 3) and np.isfinite(out.tracks_3d).all()
+    assert out.extra is not None
+    assert int(out.extra["gcr_triggers"]) >= 1
+    assert int(out.extra["twopass_triggers"]) >= 1
