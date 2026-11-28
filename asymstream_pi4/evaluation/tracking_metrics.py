@@ -82,6 +82,16 @@ def _to_world_frame(tracks_cam: np.ndarray, c2w: np.ndarray) -> np.ndarray:
     return np.einsum("tij,ntj->nti", c2w[:, :3, :3], tracks_cam) + c2w[None, :, :3, 3]
 
 
+def world_to_camera_tracks(tracks_world: np.ndarray, c2w: np.ndarray) -> np.ndarray:
+    """Transform [N, T, 3] 3D tracks from canonical world space into per-frame camera coordinates."""
+    return _to_camera_frame(np.asarray(tracks_world, dtype=np.float64), c2w)
+
+
+def camera_to_world_tracks(tracks_cam: np.ndarray, c2w: np.ndarray) -> np.ndarray:
+    """Transform [N, T, 3] 3D tracks from per-frame camera coordinates into canonical world space."""
+    return _to_world_frame(np.asarray(tracks_cam, dtype=np.float64), c2w)
+
+
 def compute_tapvid3d_metrics(
     pred_tracks_3d: np.ndarray,
     pred_vis: np.ndarray,

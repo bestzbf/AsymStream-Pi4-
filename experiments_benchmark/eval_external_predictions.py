@@ -22,6 +22,7 @@ if str(ROOT / "scripts") not in sys.path:
 from asymstream_pi4.config import ExperimentConfig
 from asymstream_pi4.datasets import SequenceSample
 from asymstream_pi4.evaluation import (
+    camera_to_world_tracks,
     compute_pointodyssey_metrics,
     compute_post_long_occlusion_metrics,
     compute_tapvid3d_metrics,
@@ -30,6 +31,7 @@ from asymstream_pi4.evaluation import (
     format_markdown_table,
     save_eval_results,
     summarize_efficiency,
+    world_to_camera_tracks,
 )
 from run_eval import build_dataset
 
@@ -78,10 +80,43 @@ def _canonicalize_c2w(mats: np.ndarray, t_len: int, is_c2w: bool) -> np.ndarray:
     return (arr if is_c2w else np.linalg.inv(arr)).astype(np.float32)
 
 
+def _resolve_tracks_coord_frame(
+    tr3d: np.ndarray,
+    dataset_name: str,
+    target_tapvid_frame: str,
+    src_frame: str,
+    pred_poses: Optional[np.ndarray],
+) -> np.ndarray:
+    """Convert predicted 3D tracks between canonical world and per-frame camera coordinates."""
+    if dataset_name.startswith("tapvid3d"):
+        if target_tapvid_frame == "camera":
+            if src_frame == "world":
+                if pred_poses is None:
+                    raise ValueError(
+                        "Cannot convert world-frame tracks_3d to TAPVid-3D camera coordinates without camera poses."
+                    )
+                return world_to_camera_tracks(tr3d, pred_poses).astype(np.float32)
+            if src_frame == "auto" and pred_poses is not None:
+                return world_to_camera_tracks(tr3d, pred_poses).astype(np.float32)
+            return tr3d
+        if src_frame == "camera" and pred_poses is not None:
+            return camera_to_world_tracks(tr3d, pred_poses).astype(np.float32)
+        return tr3d
+
+    if src_frame == "camera":
+        if pred_poses is None:
+            raise ValueError(
+                "Cannot convert camera-frame tracks_3d to PointOdyssey world coordinates without camera poses."
+            )
+        return camera_to_world_tracks(tr3d, pred_poses).astype(np.float32)
+    return tr3d
+
+
 def evaluate_external_sequence(
     sample: SequenceSample,
     pred_npz: Path,
     cfg: ExperimentConfig,
+    tracks_frame: str = "auto",
 ) -> Tuple[Dict[str, Any], SimpleNamespace]:
     """Compute exact benchmark metrics from a single external baseline .npz file."""
     t_len, _, h, w = sample.rgb_tensor.shape
@@ -154,10 +189,25 @@ def evaluate_external_sequence(
             else:
                 tr2d = np.zeros((n_q, t_len, 2), dtype=np.float32)
 
+            src_frame = tracks_frame.strip().lower()
+            if src_frame == "auto" and "tracks_coord_frame" in data:
+                src_frame = str(np.asarray(data["tracks_coord_frame"]).item()).strip().lower()
+            if src_frame not in {"auto", "world", "camera"}:
+                raise ValueError(
+                    f"Unsupported tracks coordinate frame '{src_frame}'; expected auto|world|camera."
+                )
+            tr3d_eval = _resolve_tracks_coord_frame(
+                tr3d=tr3d,
+                dataset_name=sample.dataset_name,
+                target_tapvid_frame=cfg.eval.tapvid_coord_frame,
+                src_frame=src_frame,
+                pred_poses=pred_poses,
+            )
+
             if sample.dataset_name.startswith("tapvid3d"):
                 res.update(
                     compute_tapvid3d_metrics(
-                        pred_tracks_3d=tr3d,
+                        pred_tracks_3d=tr3d_eval,
                         pred_vis=vis,
                         gt_tracks_3d=sample.gt_tracks_3d,
                         gt_vis=sample.gt_visibs,
@@ -169,7 +219,7 @@ def evaluate_external_sequence(
                 res.update(
                     compute_pointodyssey_metrics(
                         pred_tracks_2d=tr2d,
-                        pred_tracks_3d=tr3d,
+                        pred_tracks_3d=tr3d_eval,
                         pred_vis=vis,
                         gt_tracks_2d=sample.gt_tracks_2d,
                         gt_tracks_3d=sample.gt_tracks_3d,
@@ -182,7 +232,7 @@ def evaluate_external_sequence(
                 )
             res.update(
                 compute_post_long_occlusion_metrics(
-                    pred_tracks_3d=tr3d,
+                    pred_tracks_3d=tr3d_eval,
                     pred_vis=vis,
                     gt_tracks_3d=sample.gt_tracks_3d,
                     gt_vis=sample.gt_visibs,
@@ -197,11 +247,21 @@ def evaluate_external_sequence(
 def main() -> None:
     parser = argparse.ArgumentParser(description="Evaluate external baseline .npz predictions on AsymStream-Pi4 benchmarks")
     parser.add_argument("--method", required=True, help="Baseline identifier (e.g. lingbot_map2, infinitevggt, cut3r, tapip3d)")
-    parser.add_argument("--dataset", required=True, help="pointodyssey|tapvid3d|tapvid3d_pstudio|tapvid3d_adt|tum_dynamics|bonn|sintel|long3d")
+    parser.add_argument(
+        "--dataset",
+        required=True,
+        help="pointodyssey|tapvid3d|tapvid3d_pstudio|tapvid3d_adt|tapvid3d_drivetrack|tum_dynamics|tum_long|bonn|sintel|long3d",
+    )
     parser.add_argument("--split", default="test", help="Split for PointOdyssey (sample|val|test)")
     parser.add_argument("--pred-dir", required=True, help="Directory holding per-sequence .npz predictions")
     parser.add_argument("--data-root", default=str(ROOT / "data"))
     parser.add_argument("--output-dir", default=str(ROOT / "outputs_external"))
+    parser.add_argument(
+        "--tracks-frame",
+        choices=["auto", "world", "camera"],
+        default="auto",
+        help="Coordinate frame of exported tracks_3d (auto converts world->camera on TAPVid-3D when poses are given)",
+    )
     parser.add_argument("--max-seqs", type=int, default=None)
     parser.add_argument("--max-frames", type=int, default=None)
     args = parser.parse_args()
@@ -221,7 +281,7 @@ def main() -> None:
         npz_path = _resolve_pred_file(pred_dir, sample.seq_name)
         if npz_path is None:
             raise FileNotFoundError(f"Prediction .npz missing for seq '{sample.seq_name}' under {pred_dir}")
-        metrics, eff = evaluate_external_sequence(sample, npz_path, cfg)
+        metrics, eff = evaluate_external_sequence(sample, npz_path, cfg, tracks_frame=args.tracks_frame)
         seq_results[sample.seq_name] = metrics
         eff_items.append((int(sample.rgb_tensor.shape[0]), eff))
         print(f"[{idx + 1}/{limit}] {sample.seq_name}: {metrics}", flush=True)

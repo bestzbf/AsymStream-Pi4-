@@ -12,7 +12,7 @@ This directory packages everything required to:
 * `configs_high_vram/` — Ready-to-run YAML configs for $\ge 80\text{ GB}$ GPUs (`row0_full_joint_highvram`, `row1_stride_240f_highvram`, `row2_naive_chunk_w128`, `row2_naive_chunk_w256`, `row5_asymstream_w128_highvram`).
 * `results/` — Snapshotted RTX 3090 (24 GB) evaluation tables & per-dataset JSONs (`PointOdyssey test` 13 seqs / 29,499 frames, `TUM RGB-D Dynamics` 4 seqs, `Bonn RGB-D Dynamic` 8 seqs, `PointOdyssey sample`).
 * `setup_eval_server.sh` — Bootstraps `third_party/Pi4`, installs editable packages, and downloads `checkpoints/pi4/model.safetensors` (~2.0 GB).
-* `download_eval_datasets_only.sh` — Downloads **only** the evaluation benchmarks (~38 GB total; skips the 134 GB `PointOdyssey train` split).
+* `download_eval_datasets_only.sh` — Downloads **only** the finalized 8 evaluation benchmarks (~64.5 GB full suite: `TUM Dynamics`, `TUM Long`, `Bonn`, `Sintel`, `PointOdyssey test/sample`, `TAPVid-3D PStudio + ADT + DriveTrack`; pass `--core-only` for ~44 GB without ADT/DriveTrack). Skips the 134 GB `PointOdyssey train` split.
 * `run_high_vram_pi4_baselines.sh` — One-command launcher for all high-VRAM original $\pi^4$ configs + automatic table merging.
 * `eval_external_predictions.py` — Standalone metric evaluator for any external method's exported `.npz` predictions.
 * `merge_multi_server_tables.py` — Merges multi-server result directories into unified Markdown / LaTeX / JSON tables.
@@ -34,7 +34,7 @@ pip install pyyaml tqdm h5py tabulate safetensors opencv-python scipy timm
 #    Add --official-hf if running outside mainland China
 bash experiments_benchmark/setup_eval_server.sh
 
-# 3. Download ONLY evaluation benchmarks (~38 GB total: TUM, Bonn, Sintel, PointOdyssey test/sample, TAPVid-3D PStudio)
+# 3. Download finalized evaluation benchmarks (~64.5 GB total; add --core-only to skip ~20.4 GB ADT/DriveTrack)
 bash experiments_benchmark/download_eval_datasets_only.sh
 
 # 4. Run high-VRAM original Pi4 upper bounds & large-window baselines + merge tables

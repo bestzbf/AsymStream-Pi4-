@@ -148,6 +148,13 @@ class TUMDynamicsDataset(_TUMFormatDataset):
     depth_scale_factor = 5000.0
 
 
+class TUMLongDataset(_TUMFormatDataset):
+    """TUM RGB-D ultra-long loop-closure sequences (>2,500 frames)."""
+
+    dataset_name = "tum_long"
+    depth_scale_factor = 5000.0
+
+
 class BonnDynamicDataset(_TUMFormatDataset):
     """Bonn RGB-D Dynamic sequences."""
 

@@ -50,9 +50,12 @@ CFGS=(
 
 for cfg in "${CFGS[@]}"; do
   [[ -d "${DATA_ROOT}/tum_dynamics" ]] && run_case "${cfg}" "tum_dynamics" "test"
+  [[ -d "${DATA_ROOT}/tum_long" ]] && run_case "${cfg}" "tum_long" "test"
   [[ -d "${DATA_ROOT}/bonn" ]] && run_case "${cfg}" "bonn" "test"
   [[ -d "${DATA_ROOT}/sintel" ]] && run_case "${cfg}" "sintel" "test"
   [[ -d "${DATA_ROOT}/tapvid3d/pstudio" ]] && run_case "${cfg}" "tapvid3d_pstudio" "test"
+  [[ -d "${DATA_ROOT}/tapvid3d/adt" ]] && run_case "${cfg}" "tapvid3d_adt" "test"
+  [[ -d "${DATA_ROOT}/tapvid3d/drivetrack" ]] && run_case "${cfg}" "tapvid3d_drivetrack" "test"
   [[ -d "${DATA_ROOT}/pointodyssey/test" ]] && run_case "${cfg}" "pointodyssey" "test"
 done
 

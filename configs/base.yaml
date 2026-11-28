@@ -103,7 +103,7 @@ eval:
   pose_alignment: sim3_full_seq
   depth_alignment: scale_only_seq
   tapvid_alignment: median
-  tapvid_coord_frame: world
+  tapvid_coord_frame: camera
   tapvid_query_mode: query_first
   min_long_occlusion_frames: 64
   survival_px_threshold: 50.0

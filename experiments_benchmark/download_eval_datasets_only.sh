@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Download ONLY evaluation benchmarks (~38 GB total; skips 134 GB PointOdyssey train).
+# Download finalized 8-benchmark evaluation suite (~64.5 GB total, or ~44 GB with --core-only).
+# Skips 134 GB PointOdyssey train split.
 # Usage:
-#   bash experiments_benchmark/download_eval_datasets_only.sh [--data-root ./data] [--official-hf] [--proxy http://host:port]
+#   bash experiments_benchmark/download_eval_datasets_only.sh [--data-root ./data] [--core-only] [--official-hf] [--proxy http://host:port]
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DATA_ROOT="${ROOT_DIR}/data"
 USE_MIRROR=1
+CORE_ONLY=0
 PROXY_URL=""
 
 while [[ $# -gt 0 ]]; do
@@ -15,6 +17,10 @@ while [[ $# -gt 0 ]]; do
     --data-root)
       DATA_ROOT="${2:-}"
       shift 2
+      ;;
+    --core-only)
+      CORE_ONLY=1
+      shift
       ;;
     --official-hf)
       USE_MIRROR=0
@@ -101,7 +107,24 @@ for seq in rgbd_dataset_freiburg3_walking_xyz rgbd_dataset_freiburg3_walking_rpy
   rm -f "${arc}"
 done
 
-# 2. Bonn RGB-D Dynamic (8 sequences, ~3.0 GB)
+# 2. TUM RGB-D Long Loop-Closure (>2,500 frames real streaming, ~3.38 GB)
+mkdir -p "${DATA_ROOT}/tum_long"
+declare -A TUM_LONG_URLS=(
+  ["rgbd_dataset_freiburg3_long_office_household"]="https://cvg.cit.tum.de/rgbd/dataset/freiburg3/rgbd_dataset_freiburg3_long_office_household.tgz"
+  ["rgbd_dataset_freiburg2_desk"]="https://cvg.cit.tum.de/rgbd/dataset/freiburg2/rgbd_dataset_freiburg2_desk.tgz"
+)
+for seq in rgbd_dataset_freiburg3_long_office_household rgbd_dataset_freiburg2_desk; do
+  if [[ -f "${DATA_ROOT}/tum_long/${seq}/groundtruth.txt" ]]; then
+    log "[SKIP] TUM Long ${seq}"
+    continue
+  fi
+  arc="${ARCHIVE_DIR}/${seq}.tgz"
+  download_file "${TUM_LONG_URLS[${seq}]}" "${arc}"
+  tar -xzf "${arc}" -C "${DATA_ROOT}/tum_long"
+  rm -f "${arc}"
+done
+
+# 3. Bonn RGB-D Dynamic (8 sequences, ~3.0 GB)
 mkdir -p "${DATA_ROOT}/bonn"
 for seq in rgbd_bonn_balloon rgbd_bonn_balloon2 rgbd_bonn_crowd rgbd_bonn_crowd2 rgbd_bonn_crowd3 rgbd_bonn_person_tracking rgbd_bonn_person_tracking2 rgbd_bonn_moving_nonobstructing_box; do
   if [[ -f "${DATA_ROOT}/bonn/${seq}/groundtruth.txt" ]]; then
@@ -137,7 +160,9 @@ for split in sample test; do
   arc="${ARCHIVE_DIR}/pointodyssey_${split}.tar.gz"
   download_file "${HF_HOST}/datasets/aharley/pointodyssey/resolve/main/${split}.tar.gz" "${arc}"
   mkdir -p "${DATA_ROOT}/pointodyssey/${split}"
-  first_entry=$(tar -tf "${arc}" | head -n 1 || true)
+  set +o pipefail
+  first_entry=$(tar -tf "${arc}" 2>/dev/null | head -n 1 || true)
+  set -o pipefail
   if [[ "${first_entry}" == "${split}/"* || "${first_entry}" == "./${split}/"* ]]; then
     tar -xzf "${arc}" -C "${DATA_ROOT}/pointodyssey"
   else
@@ -146,15 +171,54 @@ for split in sample test; do
   rm -f "${arc}"
 done
 
-# 5. TAPVid-3D PStudio (3.64 GB, 156 sequences)
+# 3. Bonn -> # 4. MPI-Sintel -> # 5. PointOdyssey -> # 6. TAPVid-3D helper + subsets
+extract_tapvid_subset() {
+  local arc="$1"
+  local subset="$2"
+  local first_entry
+  set +o pipefail
+  first_entry=$(tar -tzf "${arc}" 2>/dev/null | head -n 1 || true)
+  set -o pipefail
+  if [[ "${first_entry}" == "${subset}/"* || "${first_entry}" == "./${subset}/"* ]]; then
+    tar -xzf "${arc}" -C "${DATA_ROOT}/tapvid3d"
+  else
+    mkdir -p "${DATA_ROOT}/tapvid3d/${subset}"
+    tar -xzf "${arc}" -C "${DATA_ROOT}/tapvid3d/${subset}"
+  fi
+}
+
+# 6a. TAPVid-3D PStudio (3.64 GB, 156 static-camera real sequences)
 mkdir -p "${DATA_ROOT}/tapvid3d"
 if [[ $(find "${DATA_ROOT}/tapvid3d/pstudio" -maxdepth 2 -name "*.npz" 2>/dev/null | wc -l) -ge 150 ]]; then
   log "[SKIP] TAPVid-3D pstudio"
 else
   arc="${ARCHIVE_DIR}/pstudio.tar.gz"
   download_file "${HF_HOST}/datasets/ZhengGuangze/TAPVid-3D/resolve/main/pstudio.tar.gz" "${arc}"
-  tar -xzf "${arc}" -C "${DATA_ROOT}/tapvid3d"
+  extract_tapvid_subset "${arc}" "pstudio"
   rm -f "${arc}"
+fi
+
+# 6b & 6c. TAPVid-3D Moving-Camera Subsets: ADT (adt_batch_9, 13.39 GB) + DriveTrack (drivetrack_batch_12, 6.99 GB)
+if [[ "${CORE_ONLY}" -eq 0 ]]; then
+  if [[ $(find "${DATA_ROOT}/tapvid3d/adt" -maxdepth 2 -name "*.npz" 2>/dev/null | wc -l) -ge 50 ]]; then
+    log "[SKIP] TAPVid-3D adt"
+  else
+    arc="${ARCHIVE_DIR}/adt_batch_9.tar.gz"
+    download_file "${HF_HOST}/datasets/ZhengGuangze/TAPVid-3D/resolve/main/adt_batch_9.tar.gz" "${arc}"
+    extract_tapvid_subset "${arc}" "adt"
+    rm -f "${arc}"
+  fi
+
+  if [[ $(find "${DATA_ROOT}/tapvid3d/drivetrack" -maxdepth 2 -name "*.npz" 2>/dev/null | wc -l) -ge 20 ]]; then
+    log "[SKIP] TAPVid-3D drivetrack"
+  else
+    arc="${ARCHIVE_DIR}/drivetrack_batch_12.tar.gz"
+    download_file "${HF_HOST}/datasets/ZhengGuangze/TAPVid-3D/resolve/main/drivetrack_batch_12.tar.gz" "${arc}"
+    extract_tapvid_subset "${arc}" "drivetrack"
+    rm -f "${arc}"
+  fi
+else
+  log "[CORE-ONLY] Skipped TAPVid-3D moving-camera ADT & DriveTrack shards"
 fi
 
 log "=== All Evaluation Benchmarks Downloaded to ${DATA_ROOT} ==="

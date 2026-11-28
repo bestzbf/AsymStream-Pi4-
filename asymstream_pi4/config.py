@@ -158,7 +158,7 @@ class EvalConfig:
     pose_alignment: str = "sim3_full_seq"
     depth_alignment: str = "scale_only_seq"
     tapvid_alignment: str = "median"  # median | mean | per_trajectory | local_neighborhood | unaligned
-    tapvid_coord_frame: str = "world"  # world | camera
+    tapvid_coord_frame: str = "camera"  # world | camera
     tapvid_query_mode: str = "query_first"  # query_first | strided
     min_long_occlusion_frames: int = 64
     survival_px_threshold: float = 50.0

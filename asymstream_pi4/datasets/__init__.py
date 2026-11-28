@@ -5,7 +5,7 @@ from .cached_tracks import CachedTier2TrackDataset
 from .dynamic_replica import DynamicReplicaDataset
 from .long3d import Long3DDataset
 from .pointodyssey import PointOdysseyDataset
-from .rgbd_pose import BonnDynamicDataset, TUMDynamicsDataset
+from .rgbd_pose import BonnDynamicDataset, TUMDynamicsDataset, TUMLongDataset
 from .sintel import SintelDynamicDataset
 from .stereo4d import Stereo4DDataset
 from .tapvid3d import TAPVid3DDataset
@@ -19,6 +19,7 @@ __all__ = [
     "Stereo4DDataset",
     "TAPVid3DDataset",
     "TUMDynamicsDataset",
+    "TUMLongDataset",
     "BonnDynamicDataset",
     "SintelDynamicDataset",
     "Long3DDataset",

@@ -27,16 +27,16 @@ bash experiments_benchmark/run_high_vram_pi4_baselines.sh
 
 | Method | Category | Benchmarks to Compare | Official Reference |
 | :--- | :--- | :--- | :--- |
-| **$\pi^4$ (orig.)** (`yyfz/Pi4`) | Feed-forward 4D (Offline Joint) | `TUM`, `Bonn`, `Sintel`, `PointOdyssey`, `TAPVid-3D` | `arXiv:2611.23144`, `github.com/yyfz/Pi4` |
-| **LingBot-Map 2.0** | Streaming 3D/4D Map + Bidirectional GCR | `TUM`, `Bonn`, `Sintel`, `PointOdyssey` (Pose & Depth) | Robbyant / LingBot-Map 2.0 release |
-| **InfiniteVGGT** | Unbounded Streaming Visual Geometry | `TUM`, `Bonn`, `Sintel`, `PointOdyssey` (Pose & Depth) | `ICLR 2026` / GitHub `InfiniteVGGT` |
-| **StreamVGGT** | Causal Streaming Spatiotemporal Geometry | `TUM`, `Bonn`, `Sintel` (Pose & Depth) | `arxiv:2507.11539`, `github.com/wzzheng/StreamVGGT` |
-| **CUT3R** | Persistent State Streaming 3D Recon | `TUM`, `Bonn`, `Sintel` (Pose & Depth) | `CVPR 2025`, `github.com/CUT3R/CUT3R` |
-| **MonST3R** | Dynamic Video 3D Reconstruction + Flow | `TUM`, `Bonn`, `Sintel` (Pose & Depth) | `ICLR 2025`, `github.com/Junyi42/monst3r` |
-| **PAGE-4D** | Disentangled 4D Transformer (Dynamic Aware) | `TUM`, `Bonn`, `Sintel`, `PointOdyssey` | `arXiv:2510.17568` |
-| **TAPIP3D** | 3D Point Tracking in World Coordinates | `PointOdyssey`, `TAPVid-3D PStudio` (3D Tracking) | `github.com/zbw001/TAPIP3D` |
-| **SpatialTrackerV2** | 3D Point Tracking + Monocular Depth Lifting | `PointOdyssey`, `TAPVid-3D PStudio` (3D Tracking) | `github.com/henry123-boy/SpatialTrackerV2` |
-| **CoTracker3** (+ GT/Pred Depth lifting) | Offline 2D -> 3D Point Tracking Upper Bound | `PointOdyssey`, `TAPVid-3D PStudio` | `github.com/facebookresearch/co-tracker` |
+| **$\pi^4$ (orig.)** (`yyfz/Pi4`) | Feed-forward 4D (Offline Joint) | `TUM`, `TUM Long`, `Bonn`, `Sintel`, `PointOdyssey`, `TAPVid-3D` (`PStudio/ADT/DriveTrack`) | `arXiv:2611.23144`, `github.com/yyfz/Pi4` |
+| **LingBot-Map 2.0** | Streaming 3D/4D Map + Bidirectional GCR | `TUM`, `TUM Long`, `Bonn`, `Sintel`, `PointOdyssey` (Pose & Depth) | Robbyant / LingBot-Map 2.0 release |
+| **InfiniteVGGT** | Unbounded Streaming Visual Geometry | `TUM`, `TUM Long`, `Bonn`, `Sintel`, `PointOdyssey` (Pose & Depth) | `ICLR 2026` / GitHub `InfiniteVGGT` |
+| **StreamVGGT** | Causal Streaming Spatiotemporal Geometry | `TUM`, `TUM Long`, `Bonn`, `Sintel` (Pose & Depth) | `arxiv:2507.11539`, `github.com/wzzheng/StreamVGGT` |
+| **CUT3R** | Persistent State Streaming 3D Recon | `TUM`, `TUM Long`, `Bonn`, `Sintel` (Pose & Depth) | `CVPR 2025`, `github.com/CUT3R/CUT3R` |
+| **MonST3R** | Dynamic Video 3D Reconstruction + Flow | `TUM`, `TUM Long`, `Bonn`, `Sintel` (Pose & Depth) | `ICLR 2025`, `github.com/Junyi42/monst3r` |
+| **PAGE-4D** | Disentangled 4D Transformer (Dynamic Aware) | `TUM`, `TUM Long`, `Bonn`, `Sintel`, `PointOdyssey` | `arXiv:2510.17568` |
+| **TAPIP3D** | 3D Point Tracking in World Coordinates | `PointOdyssey`, `TAPVid-3D` (`PStudio/ADT/DriveTrack`) | `github.com/zbw001/TAPIP3D` |
+| **SpatialTrackerV2** | 3D Point Tracking + Monocular Depth Lifting | `PointOdyssey`, `TAPVid-3D` (`PStudio/ADT/DriveTrack`) | `github.com/henry123-boy/SpatialTrackerV2` |
+| **CoTracker3** (+ GT/Pred Depth lifting) | Offline 2D -> 3D Point Tracking Upper Bound | `PointOdyssey`, `TAPVid-3D` (`PStudio/ADT/DriveTrack`) | `github.com/facebookresearch/co-tracker` |
 
 ---
 
@@ -62,7 +62,8 @@ np.savez(
     depths=pred_depths,           # [T, H_p, W_p] float32 (auto-resized to GT HxW)
 
     # --- 3D Point Tracking (omit if Pose+Depth-only baseline like CUT3R / LingBot-Map) ---
-    tracks_3d=pred_tracks_3d,     # [N, T, 3] or [T, N, 3] float32
+    tracks_3d=pred_tracks_3d,     # [N, T, 3] or [T, N, 3] float32 (world or per-frame camera)
+    # tracks_coord_frame="world", # optional: "world" | "camera" (used when --tracks-frame auto)
     tracks_2d=pred_tracks_2d,     # [N, T, 2] or [T, N, 2] float32 (optional for TAPVid-3D)
     visibility=pred_visibility,   # [N, T] or [T, N] float32 in [0, 1] or bool
     pred_hw=np.array([H_p, W_p]), # optional: original prediction HW if different from GT tensor
@@ -75,13 +76,16 @@ np.savez(
 )
 ```
 
+> **Coordinate Frame Note**: `TAPVid-3D` (`pstudio`, `adt`, `drivetrack`) evaluates GT in **per-frame camera coordinates**, whereas `PointOdyssey` evaluates in **Frame-0 world coordinates**. Pass `--tracks-frame auto` (default: converts `world -> camera` on `TAPVid-3D` when poses are present), `--tracks-frame world`, or `--tracks-frame camera`, or embed `tracks_coord_frame` directly in each `.npz`.
+
 Then run evaluation + table merge:
 ```bash
 python experiments_benchmark/eval_external_predictions.py \
   --method <baseline_name> \
-  --dataset <pointodyssey|tapvid3d_pstudio|tum_dynamics|bonn|sintel> \
+  --dataset <pointodyssey|tapvid3d_pstudio|tapvid3d_adt|tapvid3d_drivetrack|tum_dynamics|tum_long|bonn|sintel> \
   --split test \
   --pred-dir <pred_dir> \
+  --tracks-frame auto \
   --data-root ./data
 
 python experiments_benchmark/merge_multi_server_tables.py

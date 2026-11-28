@@ -26,6 +26,7 @@ from asymstream_pi4.datasets import (
     SintelDynamicDataset,
     TAPVid3DDataset,
     TUMDynamicsDataset,
+    TUMLongDataset,
 )
 from asymstream_pi4.evaluation import (
     compute_pointodyssey_metrics,
@@ -36,6 +37,7 @@ from asymstream_pi4.evaluation import (
     format_markdown_table,
     save_eval_results,
     summarize_efficiency,
+    world_to_camera_tracks,
 )
 from asymstream_pi4.models import CrossChunkDualStateSSMRefiner
 from asymstream_pi4.pi4_adapter import FrozenPi4Adapter
@@ -62,6 +64,8 @@ def build_dataset(name: str, data_root: Path, cfg: ExperimentConfig, split: str 
         )
     if name == "tum_dynamics":
         return TUMDynamicsDataset(data_root / "tum_dynamics", max_size=ms, max_frames=mf)
+    if name == "tum_long":
+        return TUMLongDataset(data_root / "tum_long", max_size=ms, max_frames=mf)
     if name == "bonn":
         return BonnDynamicDataset(data_root / "bonn", max_size=ms, max_frames=mf)
     if name == "sintel":
@@ -123,9 +127,14 @@ def evaluate_sample(sample: SequenceSample, out, cfg: ExperimentConfig) -> Dict[
         )
     if sample.gt_tracks_3d is not None and out.tracks_3d is not None and out.visibility is not None:
         if sample.dataset_name.startswith("tapvid3d"):
+            pred_tracks_3d_eval = (
+                world_to_camera_tracks(out.tracks_3d, out.camera_poses).astype(np.float32)
+                if cfg.eval.tapvid_coord_frame == "camera" and out.camera_poses is not None
+                else out.tracks_3d
+            )
             res.update(
                 compute_tapvid3d_metrics(
-                    pred_tracks_3d=out.tracks_3d,
+                    pred_tracks_3d=pred_tracks_3d_eval,
                     pred_vis=out.visibility,
                     gt_tracks_3d=sample.gt_tracks_3d,
                     gt_vis=sample.gt_visibs,
@@ -134,10 +143,11 @@ def evaluate_sample(sample: SequenceSample, out, cfg: ExperimentConfig) -> Dict[
                 )
             )
         else:
+            pred_tracks_3d_eval = out.tracks_3d
             res.update(
                 compute_pointodyssey_metrics(
                     pred_tracks_2d=out.tracks_2d,
-                    pred_tracks_3d=out.tracks_3d,
+                    pred_tracks_3d=pred_tracks_3d_eval,
                     pred_vis=out.visibility,
                     gt_tracks_2d=sample.gt_tracks_2d,
                     gt_tracks_3d=sample.gt_tracks_3d,
@@ -150,7 +160,7 @@ def evaluate_sample(sample: SequenceSample, out, cfg: ExperimentConfig) -> Dict[
             )
         res.update(
             compute_post_long_occlusion_metrics(
-                pred_tracks_3d=out.tracks_3d,
+                pred_tracks_3d=pred_tracks_3d_eval,
                 pred_vis=out.visibility,
                 gt_tracks_3d=sample.gt_tracks_3d,
                 gt_vis=sample.gt_visibs,
@@ -165,7 +175,11 @@ def evaluate_sample(sample: SequenceSample, out, cfg: ExperimentConfig) -> Dict[
 def main() -> None:
     parser = argparse.ArgumentParser(description="Evaluate AsymStream-Pi4 or baseline on a benchmark")
     parser.add_argument("--config", required=True, help="Path to YAML config")
-    parser.add_argument("--dataset", required=True, help="pointodyssey|tapvid3d|tapvid3d_adt|tapvid3d_pstudio|tum_dynamics|bonn|sintel|long3d")
+    parser.add_argument(
+        "--dataset",
+        required=True,
+        help="pointodyssey|tapvid3d|tapvid3d_adt|tapvid3d_pstudio|tapvid3d_drivetrack|tum_dynamics|tum_long|bonn|sintel|long3d",
+    )
     parser.add_argument("--split", default="test", help="Split for PointOdyssey (sample|val|test)")
     parser.add_argument("--data-root", default=str(ROOT / "data"))
     parser.add_argument("--max-seqs", type=int, default=None)

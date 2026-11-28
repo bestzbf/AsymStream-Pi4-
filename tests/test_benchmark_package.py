@@ -5,21 +5,29 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
+import cv2
 import numpy as np
+import pytest
 import torch
 
 ROOT = Path(__file__).resolve().parents[1]
 EB_DIR = ROOT / "experiments_benchmark"
+SCRIPTS_DIR = ROOT / "scripts"
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 if str(EB_DIR) not in sys.path:
     sys.path.insert(0, str(EB_DIR))
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
 
 from asymstream_pi4.config import ExperimentConfig, _resolve_portable_path, load_config
 from asymstream_pi4.datasets import SequenceSample
+from asymstream_pi4.evaluation import camera_to_world_tracks
 from eval_external_predictions import evaluate_external_sequence
 from merge_multi_server_tables import merge_tables
+from run_eval import build_dataset, evaluate_sample
 
 
 def test_high_vram_configs_and_portable_path_remapping(tmp_path: Path) -> None:
@@ -131,3 +139,133 @@ def test_merge_multi_server_tables(tmp_path: Path) -> None:
     md_text = (out_dir / "bonn_test_merged_table.md").read_text(encoding="utf-8")
     assert "row5_asymstream_tier1" in md_text
     assert "lingbot_map2" in md_text
+
+
+def test_tum_long_dataset_discovery_and_build(tmp_path: Path) -> None:
+    seq_dir = tmp_path / "tum_long" / "seq_a"
+    (seq_dir / "rgb").mkdir(parents=True)
+    (seq_dir / "depth").mkdir(parents=True)
+
+    rgb_img = np.full((32, 32, 3), 128, dtype=np.uint8)
+    depth_img = np.full((32, 32), 10000, dtype=np.uint16)  # 2.0m at 5000 scale
+    for idx, ts in enumerate(("1.000", "1.033")):
+        cv2.imwrite(str(seq_dir / "rgb" / f"{idx}.png"), rgb_img)
+        cv2.imwrite(str(seq_dir / "depth" / f"{idx}.png"), depth_img)
+
+    (seq_dir / "rgb.txt").write_text("1.000 rgb/0.png\n1.033 rgb/1.png\n", encoding="utf-8")
+    (seq_dir / "depth.txt").write_text("1.000 depth/0.png\n1.033 depth/1.png\n", encoding="utf-8")
+    (seq_dir / "groundtruth.txt").write_text(
+        "1.000 0.0 0.0 0.0 0.0 0.0 0.0 1.0\n1.033 0.2 0.0 0.0 0.0 0.0 0.0 1.0\n",
+        encoding="utf-8",
+    )
+
+    cfg = ExperimentConfig()
+    ds = build_dataset("tum_long", tmp_path, cfg, split="test")
+    assert len(ds) == 1
+    sample = ds[0]
+    assert sample.dataset_name == "tum_long"
+    assert sample.rgb_tensor.shape[0] == 2
+    assert sample.gt_poses_c2w is not None and sample.gt_poses_c2w.shape == (2, 4, 4)
+    assert sample.gt_depths is not None and np.allclose(sample.gt_depths, 2.0, atol=1e-3)
+
+
+def test_tapvid3d_moving_camera_coordinate_conversion(tmp_path: Path) -> None:
+    t_len, h, w, n_q = 12, 32, 32, 8
+    rgb = torch.zeros((t_len, 3, h, w), dtype=torch.float32)
+
+    angles = np.linspace(0.0, 0.9, t_len, dtype=np.float64)
+    c2w = np.repeat(np.eye(4, dtype=np.float64)[None], t_len, axis=0)
+    c2w[:, 0, 0] = np.cos(angles)
+    c2w[:, 0, 2] = np.sin(angles)
+    c2w[:, 2, 0] = -np.sin(angles)
+    c2w[:, 2, 2] = np.cos(angles)
+    c2w[:, :3, 3] = np.stack([1.2 * angles, -0.4 * angles, 0.3 * np.sin(angles)], axis=-1)
+    c2w_f32 = c2w.astype(np.float32)
+
+    rng = np.random.default_rng(11)
+    tracks_world = rng.normal(scale=0.5, size=(n_q, t_len, 3)).astype(np.float64)
+    tracks_world[..., 2] += 4.0
+    from asymstream_pi4.evaluation import world_to_camera_tracks
+
+    tracks_cam_gt = world_to_camera_tracks(tracks_world, c2w_f32).astype(np.float32)
+    vis_gt = np.ones((n_q, t_len), dtype=bool)
+    qf = np.zeros(n_q, dtype=np.int64)
+
+    tapvid_sample = SequenceSample(
+        seq_name="adt/moving_seq.npz",
+        dataset_name="tapvid3d_adt",
+        rgb_tensor=rgb,
+        orig_hw=(h, w),
+        scale_xy=(1.0, 1.0),
+        gt_poses_c2w=c2w_f32,
+        query_points_2d=np.full((n_q, 2), 16.0, dtype=np.float32),
+        query_frames=qf,
+        gt_tracks_3d=tracks_cam_gt,
+        gt_visibs=vis_gt,
+    )
+
+    # 1. Internal evaluate_sample: world-frame prediction converted to per-frame camera space
+    out_world = SimpleNamespace(
+        oom_triggered=False,
+        peak_vram_gib=2.0,
+        fps=10.0,
+        num_chunks=1,
+        camera_poses=c2w_f32,
+        depths=None,
+        tracks_2d=None,
+        tracks_3d=tracks_world.astype(np.float32),
+        visibility=vis_gt.astype(np.float32),
+    )
+    m_cam = evaluate_sample(tapvid_sample, out_world, ExperimentConfig())
+    assert m_cam["aj_3d"] > 0.99
+
+    cfg_world = ExperimentConfig()
+    cfg_world.eval.tapvid_coord_frame = "world"
+    m_wrong = evaluate_sample(tapvid_sample, out_world, cfg_world)
+    assert m_wrong["aj_3d"] < 0.5
+
+    # 2. External evaluator: world tracks + poses, explicit camera tracks, and missing poses error
+    npz_world = tmp_path / "ext_world.npz"
+    np.savez(
+        npz_world,
+        camera_poses=c2w_f32,
+        tracks_3d=tracks_world.astype(np.float32),
+        visibility=vis_gt.astype(np.float32),
+    )
+    m_ext_w, _ = evaluate_external_sequence(tapvid_sample, npz_world, ExperimentConfig(), tracks_frame="world")
+    assert m_ext_w["aj_3d"] > 0.99
+
+    npz_cam = tmp_path / "ext_cam.npz"
+    np.savez(
+        npz_cam,
+        camera_poses=c2w_f32,
+        tracks_3d=tracks_cam_gt,
+        tracks_coord_frame=np.array("camera"),
+        visibility=vis_gt.astype(np.float32),
+    )
+    m_ext_c, _ = evaluate_external_sequence(tapvid_sample, npz_cam, ExperimentConfig(), tracks_frame="auto")
+    assert m_ext_c["aj_3d"] > 0.99
+
+    npz_no_pose = tmp_path / "ext_world_nopose.npz"
+    np.savez(npz_no_pose, tracks_3d=tracks_world.astype(np.float32), visibility=vis_gt.astype(np.float32))
+    with pytest.raises(ValueError, match="camera poses"):
+        evaluate_external_sequence(tapvid_sample, npz_no_pose, ExperimentConfig(), tracks_frame="world")
+
+    # 3. PointOdyssey accepts camera-frame external tracks when tracks_frame="camera" + poses are given
+    po_sample = SequenceSample(
+        seq_name="test/po_seq",
+        dataset_name="pointodyssey",
+        rgb_tensor=rgb,
+        orig_hw=(h, w),
+        scale_xy=(1.0, 1.0),
+        gt_poses_c2w=c2w_f32,
+        query_points_2d=np.full((n_q, 2), 16.0, dtype=np.float32),
+        query_frames=qf,
+        gt_tracks_2d=np.full((n_q, t_len, 2), 16.0, dtype=np.float32),
+        gt_tracks_3d=tracks_world.astype(np.float32),
+        gt_visibs=vis_gt,
+        gt_valids=vis_gt,
+    )
+    assert np.allclose(camera_to_world_tracks(tracks_cam_gt, c2w_f32), tracks_world, atol=1e-4)
+    m_po, _ = evaluate_external_sequence(po_sample, npz_cam, ExperimentConfig(), tracks_frame="camera")
+    assert m_po["aj_3d"] > 0.99
