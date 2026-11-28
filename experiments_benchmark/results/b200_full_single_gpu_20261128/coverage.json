@@ -494,16 +494,16 @@
     "method": "asymstream-tier1",
     "gpu": 2,
     "started_utc": "2026-11-28T14:55:01+00:00",
-    "attempted_scenes": 2,
+    "attempted_scenes": 3,
     "total_scenes": 4,
     "latest_scene": {
-      "seq": "rgbd_dataset_freiburg3_walking_rpy",
-      "T": 907,
+      "seq": "rgbd_dataset_freiburg3_walking_static",
+      "T": 741,
       "oom": false,
-      "fps": 4.09215351255997,
-      "seconds": 221.64368888316676,
-      "ate_rmse": 0.08248551753773913,
-      "abs_rel": 0.08581929251203574
+      "fps": 4.42499770524812,
+      "seconds": 167.45771396020427,
+      "ate_rmse": 0.019477418438684523,
+      "abs_rel": 0.04811784919056443
     }
   },
   "runtime_telemetry": {
