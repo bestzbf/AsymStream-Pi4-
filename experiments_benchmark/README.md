@@ -26,8 +26,8 @@ This directory packages everything required to:
 
 ```bash
 # 1. Clone and activate your PyTorch >= 2.4 CUDA environment
-git clone git@github.com:bestzbf/AsymStream-Pi4.git
-cd AsymStream-Pi4
+git clone git@github.com:bestzbf/AsymStream-Pi4-.git
+cd AsymStream-Pi4-
 pip install pyyaml tqdm h5py tabulate safetensors opencv-python scipy timm
 
 # 2. Clone upstream yyfz/Pi4 + install editable packages + download Pi4 weights
