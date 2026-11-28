@@ -55,11 +55,9 @@ def validate_prediction(sample, prediction):
             raise ValueError("TAPVid-3D prediction must be in per-frame camera coordinates")
         if sample.gt_tracks_3d.shape != tracks.shape or sample.gt_visibs.shape != visibility.shape:
             raise ValueError("Invalid TAPVid-3D annotation layout")
-        # Streaming trackers use an invisible NaN triplet when a query position is unavailable.
-        finite = np.isfinite(tracks).all(axis=-1)
-        missing = np.isnan(tracks).all(axis=-1) & ~visibility
-        if not (finite | missing).all():
-            raise ValueError("Invalid TAPVid-3D prediction coordinates")
+        # The TAPVid scorer handles unavailable coordinates as localization misses.
+        if not np.issubdtype(tracks.dtype, np.floating):
+            raise ValueError("TAPVid-3D coordinates must be floating point")
     else:
         pose, depth = prediction["camera_poses"], prediction["depths"]
         if sample.gt_depths is None or sample.gt_poses_c2w is None:
@@ -126,6 +124,12 @@ def main():
             np.savez(stream, **prediction, fps=len(sample.rgb_tensor) / seconds,
                      peak_vram_gib=torch.cuda.max_memory_allocated() / 1024**3, oom=False)
         row, _ = evaluate_external_sequence(sample, output, cfg)
+        if tracking:
+            post_query = np.arange(len(sample.rgb_tensor))[None, :] >= sample.query_frames[:, None]
+            missing = post_query & ~np.isfinite(prediction["tracks_3d"]).all(axis=-1)
+            row.update(track_positions_after_query=int(post_query.sum()),
+                       missing_track_positions_after_query=int(missing.sum()),
+                       visible_missing_track_positions_after_query=int((missing & prediction["visibility"]).sum()))
         row.update(input_sha256=digest(sample.rgb_tensor, sample.query_points_2d, sample.query_frames),
                    gt_sha256=digest(None, sample.gt_poses_c2w, sample.gt_depths, sample.gt_tracks_3d, sample.gt_visibs),
                    input_hw=list(sample.rgb_tensor.shape[-2:]), seconds=seconds)

@@ -215,7 +215,12 @@
         }
       ],
       "weight_source": "MVMC benchmark library",
-      "source_variant": "MVMC pinned g4 query-time snapshot"
+      "source_variant": "MVMC Offline snapshot on the listed upstream commit, with sliding-window query and runtime fixes",
+      "runtime_patch": "compat/spatialtracker_v2_runtime.patch",
+      "runtime_snapshot_sha256": {
+        "models/SpaTrackV2/models/SpaTrack.py": "4bb46a55f6d57cb311b1ab9c0ee454adcbf0a0ec6a8326f7a851f6dd4113846a",
+        "models/SpaTrackV2/models/tracker3D/TrackRefiner.py": "d2d77c72f7ded195df3305e4396a87fa863fb26f6011014ce7deddf26a2176e9"
+      }
     }
   }
 }

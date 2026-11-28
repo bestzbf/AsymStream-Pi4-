@@ -18,6 +18,8 @@
 
 按清单将 GitHub 项目放到 `ASSETS/sources/<模型名>`，同名权重放到 `ASSETS/weights/<模型名>`。跟踪级联使用 MVMC 评估库里的适配代码、权重和 CUDA 依赖。Pi4 需要清单中的 FlexGEMM 提交。LingBot 使用 FlashInfer 和 Ninja。MonST3R 的 SEA‑RAFT 与 SAM2.1 权重按作者安装脚本的目录布置。CUT3R 在 PyTorch 2.11 上需要先用 `git apply --unidiff-zero` 应用 [类型分派补丁](compat/cut3r_torch_dispatch.patch)，再按官方说明编译 CUDA RoPE。使用各模型的兼容环境，通过 `CUDA_VISIBLE_DEVICES` 暴露一张空闲卡。
 
+SpatialTrackerV2 使用 MVMC 库里已验证的 Offline 源码快照。从上游提交复现时，用 `git apply --unidiff-zero` 应用 [滑窗查询与运行时补丁](compat/spatialtracker_v2_runtime.patch)。补丁对齐跨窗口携带的查询坐标和时刻，并恢复 Offline 权重对应的 refiner 初始化。 [SpaTrackerV2 上游许可证](https://github.com/henry123-boy/SpaTrackerV2/blob/7e12274c52077860cebfe007a6290777db43b63c/LICENSE.txt)
+
 Sintel 使用 `DATA/sintel/training/{final,depth,camdata_left}`。TAPVid‑3D 使用 `DATA/tapvid3d/{pstudio,adt,drivetrack}` 中含 RGB 的 NPZ 文件。重复传入 `--sequence` 指定精确场景。每次运行使用新输出目录。
 
 ```bash
@@ -33,4 +35,4 @@ python experiments_benchmark/run_matched_baseline.py \
   --output outputs_external/tapip3d_pstudio
 ```
 
-每个场景会输出预测 NPZ 和评分 JSON。`results.json` 记录场景、帧数、等权均值、输入和 GT 摘要。评分调用项目的 `evaluate_external_sequence`。跟踪器接收 RGB、查询像素和查询帧，深度、相机与轨迹真值供评分端使用。
+每个场景会输出预测 NPZ 和评分 JSON。`results.json` 记录场景、帧数、等权均值、输入和 GT 摘要。评分调用项目的 `evaluate_external_sequence`。跟踪器接收 RGB、查询像素和查询帧，深度、相机与轨迹真值供评分端使用。TAPVid‑3D 评分器将缺失的三维坐标计为定位失败，并按模型输出的可见性评分。评估脚本记录查询帧及之后的缺失坐标数。

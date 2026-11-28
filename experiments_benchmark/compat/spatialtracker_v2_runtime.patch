@@ -1,0 +1,43 @@
+diff --git a/models/SpaTrackV2/models/SpaTrack.py b/models/SpaTrackV2/models/SpaTrack.py
+index c5f43c0..8cd961a 100644
+--- a/models/SpaTrackV2/models/SpaTrack.py
++++ b/models/SpaTrackV2/models/SpaTrack.py
+@@ -256,0 +257,7 @@ class SpaTrack2(nn.Module, PyTorchModelHubMixin):
++                if queries_new_3d is not None:
++                    # Keep carried queries and newly introduced UVZ queries in
++                    # the same order as the 2D query list passed to the refiner.
++                    queries_new_3d = queries_new_3d.clone()
++                    queries_new_3d[..., 0] -= i * step_slide
++                    overlap_query_3d = torch.cat([overlap_query, overlap_d.transpose(0, 1)], dim=-1)
++                    queries_new_3d = torch.cat([overlap_query_3d, queries_new_3d], dim=0).detach()
+@@ -257,0 +265,3 @@ class SpaTrack2(nn.Module, PyTorchModelHubMixin):
++                if queries_new_3d is not None:
++                    assert queries_new_3d.shape[0] == queries_new.shape[0]
++                    assert torch.equal(queries_new_3d[:, :3], queries_new)
+diff --git a/models/SpaTrackV2/models/tracker3D/TrackRefiner.py b/models/SpaTrackV2/models/tracker3D/TrackRefiner.py
+index cb39db4..5f3a012 100644
+--- a/models/SpaTrackV2/models/tracker3D/TrackRefiner.py
++++ b/models/SpaTrackV2/models/tracker3D/TrackRefiner.py
+@@ -14 +14 @@ from models.SpaTrackV2.models.tracker3D.co_tracker.utils import (
+-from torchvision.io import write_video
++# Unused visualization import removed for torchvision>=0.24; no inference changes.
+@@ -61,0 +62,19 @@ class TrackRefiner3D(CoTrackerThreeOffline):
++
++        if args["stablizer"]:
++            self.scale_shift_tokens = nn.Parameter(torch.randn(1, 2, self.latent_dim, requires_grad=True))
++            self.upsample_kernel_size = 5
++            self.residual_embedding = nn.Parameter(torch.randn(
++                                            self.latent_dim, self.model_resolution[0]//16,
++                                            self.model_resolution[1]//16, requires_grad=True))
++            self.dense_mlp = nn.Conv2d(2*self.latent_dim+63, self.latent_dim, kernel_size=1, stride=1, padding=0)
++            self.upsample_factor = 4
++            self.upsample_transformer = UpsampleTransformerAlibi(
++                kernel_size=self.upsample_kernel_size, # kernel_size=3, #
++                stride=self.stride,
++                latent_dim=self.latent_dim,
++                num_attn_blocks=2,
++                upsample_factor=4,
++            )
++        else:
++            self.update_pointmap = None
++
