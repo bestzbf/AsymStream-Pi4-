@@ -271,6 +271,7 @@ class GatedDeltaNetBlock(nn.Module):
         head_dim: int = 16,
         dropout: float = 0.1,
         causal: bool = True,
+        chunk_size: int = 32,
     ):
         super().__init__()
         self.hidden_dim = hidden_dim
@@ -278,6 +279,7 @@ class GatedDeltaNetBlock(nn.Module):
         self.head_dim = head_dim
         self.inner_dim = num_heads * head_dim
         self.causal = causal
+        self.chunk_size = max(1, int(chunk_size))
         self.kernel_size = 3
 
         self.norm = nn.LayerNorm(hidden_dim)
@@ -322,18 +324,72 @@ class GatedDeltaNetBlock(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         bsz, t_len, _ = x.shape
+        if t_len == 0:
+            return x
         h_in = self.norm(x)
         u_t = h_in.transpose(1, 2)
         if self.causal:
             u_t = F.pad(u_t, (self.kernel_size - 1, 0))
         u = F.silu(self.conv1d(u_t).transpose(1, 2))
 
-        s_mat = x.new_zeros(bsz, self.num_heads, self.head_dim, self.head_dim)
-        ys = []
-        for t in range(t_len):
-            yt, s_mat = self._delta_step(u[:, t], s_mat)
-            ys.append(yt)
-        y = torch.stack(ys, dim=1)
+        h, d = self.num_heads, self.head_dim
+        q = F.normalize(self.q_proj(u).view(bsz, t_len, h, d), dim=-1, eps=1e-6).transpose(1, 2).float()
+        k = F.normalize(self.k_proj(u).view(bsz, t_len, h, d), dim=-1, eps=1e-6).transpose(1, 2).float()
+        v = self.v_proj(u).view(bsz, t_len, h, d).transpose(1, 2).float()
+        log_alpha = F.logsigmoid(self.alpha_proj(u)).transpose(1, 2).float()
+        beta = torch.sigmoid(self.beta_proj(u)).transpose(1, 2).float()
+        gate = F.silu(self.out_gate(u))
+
+        c_len = min(self.chunk_size, t_len)
+        pad_len = (c_len - (t_len % c_len)) % c_len
+        if pad_len > 0:
+            q = F.pad(q, (0, 0, 0, pad_len))
+            k = F.pad(k, (0, 0, 0, pad_len))
+            v = F.pad(v, (0, 0, 0, pad_len))
+            log_alpha = F.pad(log_alpha, (0, pad_len))
+            beta = F.pad(beta, (0, pad_len))
+
+        num_chunks = q.shape[2] // c_len
+        q = q.view(bsz, h, num_chunks, c_len, d)
+        k = k.view(bsz, h, num_chunks, c_len, d)
+        v = v.view(bsz, h, num_chunks, c_len, d)
+        log_alpha = log_alpha.view(bsz, h, num_chunks, c_len)
+        beta = beta.view(bsz, h, num_chunks, c_len)
+
+        # Intra-chunk cumulative decay & parallel WY factorization over [B, H, num_chunks, C, C]
+        g = torch.cumsum(log_alpha, dim=-1)
+        gamma = torch.exp(g)
+        tril_incl = torch.ones((c_len, c_len), device=x.device, dtype=torch.bool).tril()
+        tril_strict = torch.ones((c_len, c_len), device=x.device, dtype=torch.bool).tril(-1)
+        eye_c = torch.eye(c_len, device=x.device, dtype=torch.float32)
+
+        g_diff = g.unsqueeze(-1) - g.unsqueeze(-2)
+        decay_incl = torch.exp(torch.where(tril_incl, g_diff, torch.zeros_like(g_diff))) * tril_incl
+        decay_strict = decay_incl * tril_strict
+
+        k_kt = torch.matmul(k, k.transpose(-1, -2))
+        a_mat = eye_c + beta.unsqueeze(-1) * decay_strict * k_kt
+        rhs = torch.cat((v * beta.unsqueeze(-1), k * (beta * gamma).unsqueeze(-1)), dim=-1)
+        wy = torch.linalg.solve_triangular(a_mat, rhs, upper=False, unitriangular=True)
+        v_tilde, w_tilde = wy.split(d, dim=-1)
+
+        l_mat = torch.matmul(q, k.transpose(-1, -2)) * decay_incl
+        q_gamma = q * gamma.unsqueeze(-1)
+        g_end = g[..., -1:]
+        gamma_end = torch.exp(g_end).unsqueeze(-1)
+        k_decay = k * torch.exp(g_end - g).unsqueeze(-1)
+
+        s_mat = q.new_zeros(bsz, h, d, d)
+        y_chunks = []
+        for c in range(num_chunks):
+            s_t = s_mat.transpose(-1, -2)
+            u_c = v_tilde[:, :, c] - torch.matmul(w_tilde[:, :, c], s_t)
+            y_c = torch.matmul(q_gamma[:, :, c], s_t) + torch.matmul(l_mat[:, :, c], u_c)
+            y_chunks.append(y_c)
+            s_mat = gamma_end[:, :, c] * s_mat + torch.matmul(u_c.transpose(-1, -2), k_decay[:, :, c])
+
+        y = torch.cat(y_chunks, dim=2)[:, :, :t_len, :].transpose(1, 2).reshape(bsz, t_len, self.inner_dim)
+        y = y.to(x.dtype) * gate
         return x + self.drop(self.o_proj(y))
 
     def forward_step(

@@ -8,6 +8,7 @@ from typing import Dict, Optional, Sequence, Tuple
 import numpy as np
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 
 from asymstream_pi4.config import SSMRefinerConfig, Sim3Config, TrackerConfig, WindowConfig, load_config
 from asymstream_pi4.datasets import CachedTier2TrackDataset
@@ -299,6 +300,37 @@ def test_m9_gated_deltanet_parity_and_m10_ego_allo_refiner():
         steps.append(yt)
     y_stream = torch.stack(steps, dim=1)
     assert torch.allclose(y_full, y_stream, atol=1e-4)
+
+    # Multi-chunk non-divisible length (T=85, chunk_size=32 -> 2 full chunks + padded tail)
+    x_long = torch.randn(2, 85, 32)
+    y_long_fast = blk(x_long)
+    state_l = None
+    steps_l = []
+    for t in range(85):
+        yt, state_l = blk.forward_step(x_long[:, t], state_l)
+        steps_l.append(yt)
+    y_long_stream = torch.stack(steps_l, dim=1)
+    assert torch.allclose(y_long_fast, y_long_stream, atol=1e-4)
+
+    # Exact backward gradient parity against explicit sequential _delta_step loop
+    x_fast = x_long.detach().clone().requires_grad_(True)
+    loss_fast = (blk(x_fast) ** 2).sum()
+    grads_fast = torch.autograd.grad(loss_fast, [x_fast] + list(blk.parameters()))
+
+    x_seq = x_long.detach().clone().requires_grad_(True)
+    h_in = blk.norm(x_seq)
+    u_seq = F.silu(blk.conv1d(F.pad(h_in.transpose(1, 2), (blk.kernel_size - 1, 0))).transpose(1, 2))
+    s_seq = x_seq.new_zeros(2, blk.num_heads, blk.head_dim, blk.head_dim)
+    ys_seq = []
+    for t in range(85):
+        yt, s_seq = blk._delta_step(u_seq[:, t], s_seq)
+        ys_seq.append(yt)
+    y_seq = x_seq + blk.drop(blk.o_proj(torch.stack(ys_seq, dim=1)))
+    loss_seq = (y_seq ** 2).sum()
+    grads_seq = torch.autograd.grad(loss_seq, [x_seq] + list(blk.parameters()))
+
+    for gf, gs in zip(grads_fast, grads_seq):
+        assert torch.allclose(gf, gs, atol=1e-4)
 
     # Full CrossChunkDualStateSSMRefiner with GatedDeltaNet (M9) + Ego/Allo Decoupling (M10)
     cfg = SSMRefinerConfig(
