@@ -1,0 +1,32 @@
+diff --git a/pi4/models/heads/tracking.py b/pi4/models/heads/tracking.py
+index 0ff280a..74fbe7b 100644
+--- a/pi4/models/heads/tracking.py
++++ b/pi4/models/heads/tracking.py
+@@ -275,0 +276,2 @@ class TrackingHead(nn.Module):
++    supports_device_buffers = True
++
+@@ -293,0 +296 @@ class TrackingHead(nn.Module):
++        storage = features.device
+@@ -297 +300 @@ class TrackingHead(nn.Module):
+-        flow = torch.zeros(flattened_batch, 2, height, width)
++        flow = torch.zeros(flattened_batch, 2, height, width, device=storage)
+@@ -306 +309 @@ class TrackingHead(nn.Module):
+-            hidden[start:stop].copy_(initial.cpu())
++            hidden[start:stop].copy_(initial.to(storage))
+@@ -308 +311 @@ class TrackingHead(nn.Module):
+-        up_flow = torch.empty(flattened_batch, 2, height * 2, width * 2)
++        up_flow = torch.empty(flattened_batch, 2, height * 2, width * 2, device=storage)
+@@ -342 +345 @@ class TrackingHead(nn.Module):
+-                hidden[start:stop].copy_(updated.cpu())
++                hidden[start:stop].copy_(updated.to(storage))
+@@ -346 +349 @@ class TrackingHead(nn.Module):
+-                    flow[start:stop].copy_(next_flow.cpu())
++                    flow[start:stop].copy_(next_flow.to(storage))
+@@ -352,2 +355,2 @@ class TrackingHead(nn.Module):
+-                        up_flow[start:stop].copy_(coordinates.cpu())
+-                        information[start:stop].copy_(scores.cpu())
++                        up_flow[start:stop].copy_(coordinates.to(storage))
++                        information[start:stop].copy_(scores.to(storage))
+@@ -359 +362 @@ class TrackingHead(nn.Module):
+-        up_flow.add_(coordinate_grid(1, height * 2, width * 2, "cpu")[None])
++        up_flow.add_(coordinate_grid(1, height * 2, width * 2, storage)[None])

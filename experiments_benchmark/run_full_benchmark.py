@@ -25,7 +25,8 @@ from run_matched_baseline import (
     validate_prediction,
 )
 from asymstream_pi4.config import load_config
-from run_eval import build_pipeline, evaluate_sample
+from matched_baseline_adapters import asymstream_tier1, build_tier1_pipeline
+from run_eval import evaluate_sample
 
 
 def write_json(path, data):
@@ -125,6 +126,8 @@ def run(args):
         raise ValueError("Expose exactly one GPU with CUDA_VISIBLE_DEVICES")
     tapvid = dataset_name.startswith("tapvid3d_")
     native = dataset_name == "pointodyssey"
+    if args.method != "asymstream-tier1" and (args.pi4_source or args.tracker_window_on_gpu):
+        raise ValueError("The Pi4 tracking storage options are scoped to Tier-1")
     if args.method.startswith("omega-") and not tapvid:
         raise ValueError("The VGGT-Ω tracker adapters here implement the TAPVid-3D protocol")
     if (tapvid or native) and not (args.method == "asymstream-tier1" or args.method.startswith("omega-")):
@@ -139,6 +142,7 @@ def run(args):
         config = ExperimentConfig()
     config.window.max_size = 512
     config.max_frames = None
+    config.asym_kv.tracker_window_on_gpu = args.tracker_window_on_gpu
     protocol = scoring_protocol(config)
     dataset = build_dataset(dataset_name, args.data_root, config, split=split)
     indexes = {name: i for i, name in enumerate(dataset_names(dataset))}
@@ -156,6 +160,11 @@ def run(args):
             "config_sha256": config_sha,
             "method": args.method, "dataset": dataset_name, "split": split, "protocol": protocol,
             "gpu": torch.cuda.get_device_name(), "torch": torch.__version__}
+    if args.tracker_window_on_gpu:
+        source = args.pi4_source or args.asset_root / "sources/pi4"
+        head = source / "pi4/models/heads/tracking.py"
+        plan["tracker_window_on_gpu"] = True
+        plan["pi4_tracking_source_sha256"] = hashlib.sha256(head.read_bytes()).hexdigest()
     plan_path = args.output / "plan.json"
     if plan_path.exists():
         if json.loads(plan_path.read_text()) != plan:
@@ -177,10 +186,21 @@ def run(args):
             prior = archive.get(name)
             if prior and all(prior.get(k) == v for k, v in identity.items()):
                 row = {**prior, "reused_matched_scene": True}
+                if args.tracker_window_on_gpu:
+                    for key in ("fps", "peak_vram_gib", "seconds"):
+                        row.pop(key, None)
             else:
                 if infer is None:
                     if native:
-                        infer = build_pipeline(config).run
+                        infer = build_tier1_pipeline(
+                            args.asset_root.resolve(), config, pi4_source=args.pi4_source,
+                            tracker_window_on_gpu=args.tracker_window_on_gpu,
+                        ).run
+                    elif args.method == "asymstream-tier1":
+                        infer, _ = asymstream_tier1(
+                            args.asset_root.resolve(), None, pi4_source=args.pi4_source,
+                            tracker_window_on_gpu=args.tracker_window_on_gpu,
+                        )
                     else:
                         infer, _ = ADAPTERS[args.method](args.asset_root.resolve(), args.mvmc_root)
                 score = score_sample(sample, infer, config, native, tapvid, args.output)
@@ -213,6 +233,8 @@ def main():
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--reuse-report", type=Path)
     parser.add_argument("--verify-scope", action="store_true", help="Check the dataset manifest through the loader on CPU")
+    parser.add_argument("--pi4-source", type=Path)
+    parser.add_argument("--tracker-window-on-gpu", action="store_true")
     run(parser.parse_args())
 
 

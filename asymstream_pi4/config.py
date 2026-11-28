@@ -57,6 +57,7 @@ class AsymKVConfig:
     inject_query_bank: bool = True
     cache_dino_tokens: bool = True
     cache_tracker_features: bool = True
+    tracker_window_on_gpu: bool = False
     cache_motion_mask: bool = True
     inject_static_trajectory_bank: bool = False
     static_bank_tokens_per_frame: int = 16

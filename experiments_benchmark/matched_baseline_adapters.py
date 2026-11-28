@@ -106,15 +106,22 @@ def streaming_vggt(which):
     return build
 
 
-def asymstream_tier1(root, _):
-    sys.path[:0] = [str(root / "sources/pi4"), str(root / "sources/flex_gemm")]
+def build_tier1_pipeline(root, config=None, *, pi4_source=None, tracker_window_on_gpu=False):
+    pi4_source = pi4_source or root / "sources/pi4"
+    sys.path[:0] = [str(pi4_source), str(root / "sources/flex_gemm")]
     from asymstream_pi4.config import load_config
     from run_eval import build_pipeline
 
-    repo = Path(__file__).resolve().parents[1]
-    config = load_config(repo / "configs/ablations/row5_asymstream_tier1.yaml")
+    if config is None:
+        repo = Path(__file__).resolve().parents[1]
+        config = load_config(repo / "configs/ablations/row5_asymstream_tier1.yaml")
     config.weights_path = str(root / "weights/pi4/model.safetensors")
-    pipe = build_pipeline(config)
+    config.asym_kv.tracker_window_on_gpu = tracker_window_on_gpu
+    return build_pipeline(config)
+
+
+def asymstream_tier1(root, _, *, pi4_source=None, tracker_window_on_gpu=False):
+    pipe = build_tier1_pipeline(root, pi4_source=pi4_source, tracker_window_on_gpu=tracker_window_on_gpu)
 
     def infer(rgb, query_xy, query_t):
         out = pipe.run(rgb, query_points_2d=query_xy, query_frames=query_t)

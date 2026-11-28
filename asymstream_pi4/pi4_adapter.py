@@ -199,6 +199,10 @@ class FrozenPi4Adapter:
         for param in self.model.parameters():
             param.requires_grad_(False)
         self.asym_cfg = asym_cfg or AsymKVConfig()
+        if self.asym_cfg.tracker_window_on_gpu and not getattr(
+            self.model.tracker.head, "supports_device_buffers", False
+        ):
+            raise ValueError("GPU tracker windows require the Pi4 tracking device-buffer patch")
 
         self.dino_cache = _LRUTensorCache(max_items=max_cache_frames)
         self.tracker_feat_cache = _LRUTensorCache(max_items=max_cache_frames)
@@ -837,6 +841,8 @@ class FrozenPi4Adapter:
                     if self.asym_cfg.cache_tracker_features:
                         self.tracker_feat_cache.put(int(frame_indices[p]), val_cpu)
                 del motion_list, rgb, values
+        if self.asym_cfg.tracker_window_on_gpu:
+            out_feats = out_feats.to(tracker.head.fmap_conv.weight.device)
         return out_feats
 
     @torch.inference_mode()
@@ -869,6 +875,7 @@ class FrozenPi4Adapter:
             q_feat = self.tracker_feat_cache.get(q_idx)
             if q_feat is None:
                 raise KeyError(f"Tracker feature for distant query_frame={q_idx} is missing from cache")
+            q_feat = q_feat.to(window_tracker_feats.device)
             seq = torch.cat((q_feat.unsqueeze(0), window_tracker_feats), dim=0).unsqueeze(0)
             tracks, vis_logits, conf_logits = self.model.tracker.head(seq)
             return (

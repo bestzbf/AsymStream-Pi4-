@@ -29,6 +29,8 @@ CUDA_VISIBLE_DEVICES="$GPU" python experiments_benchmark/run_full_benchmark.py \
 
 用 `--verify-scope` 可在 CPU 上检查冻结清单和项目加载器是否一致。外部 TAPVid‑3D 对照还需要 `--mvmc-root`。结果记录完整覆盖、实际计分数与单卡 OOM 次数。
 
+Tier‑1 的单卡跟踪任务可用显存常驻缓冲区。B200 实测和复现方法见 [跟踪性能诊断](tracking_performance.md)。
+
 ## 执行状态
 
 <!-- single-gpu-status-start -->

@@ -1,0 +1,276 @@
+{
+  "gpu": "NVIDIA B200",
+  "torch": "2.11.0+cu128",
+  "head": [
+    {
+      "case": "pstudio",
+      "shape": [
+        1,
+        52,
+        64,
+        144,
+        256
+      ],
+      "seconds": {
+        "cpu_buffers": [
+          4.72344541689381,
+          6.497953881043941
+        ],
+        "cuda_buffers": [
+          0.5450639901682734,
+          0.5039701480418444
+        ]
+      },
+      "peak_gib": {
+        "cpu_buffers": [
+          3.0878305435180664,
+          3.0878305435180664
+        ],
+        "cuda_buffers": [
+          3.4404916763305664,
+          3.4404916763305664
+        ]
+      },
+      "speedup": 10.696886678143684,
+      "parity": [
+        {
+          "exact": true,
+          "max_abs_delta": 0.0
+        },
+        {
+          "exact": true,
+          "max_abs_delta": 0.0
+        },
+        {
+          "exact": true,
+          "max_abs_delta": 0.0
+        }
+      ]
+    },
+    {
+      "case": "adt",
+      "shape": [
+        1,
+        52,
+        64,
+        256,
+        256
+      ],
+      "seconds": {
+        "cpu_buffers": [
+          12.526285940315574,
+          9.814657446928322
+        ],
+        "cuda_buffers": [
+          1.0909270509146154,
+          1.1190338577143848
+        ]
+      },
+      "peak_gib": {
+        "cpu_buffers": [
+          4.036957740783691,
+          4.036957740783691
+        ],
+        "cuda_buffers": [
+          4.663910865783691,
+          4.663910865783691
+        ]
+      },
+      "speedup": 10.109202972781818,
+      "parity": [
+        {
+          "exact": true,
+          "max_abs_delta": 0.0
+        },
+        {
+          "exact": true,
+          "max_abs_delta": 0.0
+        },
+        {
+          "exact": true,
+          "max_abs_delta": 0.0
+        }
+      ]
+    }
+  ],
+  "real_clip": {
+    "sequence": "pstudio/basketball_1.npz",
+    "frames": 56,
+    "queries": 13,
+    "query_frames": [
+      0,
+      10,
+      27,
+      36,
+      44,
+      55
+    ],
+    "timing": {
+      "cpu_buffers": {
+        "seconds": 52.23755834205076,
+        "peak_gib": 3.5727667808532715,
+        "head_calls": 13,
+        "head_seconds": 37.53821070399135
+      },
+      "cuda_buffers": {
+        "seconds": 24.039909755811095,
+        "peak_gib": 4.12197732925415,
+        "head_calls": 13,
+        "head_seconds": 7.470680974423885
+      },
+      "cpu_replay": {
+        "seconds": 59.6928082681261,
+        "peak_gib": 3.5727667808532715,
+        "head_calls": 13,
+        "head_seconds": 43.23320936318487
+      }
+    },
+    "parity": {
+      "camera_poses": {
+        "same_shape": true,
+        "same_finite_mask": true,
+        "exact": false,
+        "max_abs_delta": 5.165953189134598e-05
+      },
+      "depths": {
+        "same_shape": true,
+        "same_finite_mask": true,
+        "exact": false,
+        "max_abs_delta": 0.0737297534942627
+      },
+      "tracks_2d": {
+        "same_shape": true,
+        "same_finite_mask": true,
+        "exact": true,
+        "max_abs_delta": 0.0
+      },
+      "tracks_3d": {
+        "same_shape": true,
+        "same_finite_mask": true,
+        "exact": false,
+        "max_abs_delta": 0.002067089080810547
+      },
+      "visibility": {
+        "same_shape": true,
+        "same_finite_mask": true,
+        "exact": true,
+        "max_abs_delta": 0.0
+      },
+      "tracking_confidence": {
+        "same_shape": true,
+        "same_finite_mask": true,
+        "exact": true,
+        "max_abs_delta": 0.0
+      }
+    },
+    "cpu_replay_parity": {
+      "camera_poses": {
+        "same_shape": true,
+        "same_finite_mask": true,
+        "exact": false,
+        "max_abs_delta": 1.1717434972524643e-05
+      },
+      "depths": {
+        "same_shape": true,
+        "same_finite_mask": true,
+        "exact": false,
+        "max_abs_delta": 0.09469389915466309
+      },
+      "tracks_2d": {
+        "same_shape": true,
+        "same_finite_mask": true,
+        "exact": true,
+        "max_abs_delta": 0.0
+      },
+      "tracks_3d": {
+        "same_shape": true,
+        "same_finite_mask": true,
+        "exact": false,
+        "max_abs_delta": 0.001165628433227539
+      },
+      "visibility": {
+        "same_shape": true,
+        "same_finite_mask": true,
+        "exact": true,
+        "max_abs_delta": 0.0
+      },
+      "tracking_confidence": {
+        "same_shape": true,
+        "same_finite_mask": true,
+        "exact": true,
+        "max_abs_delta": 0.0
+      }
+    },
+    "scores": {
+      "cpu_buffers": {
+        "aj_3d": 0.8143302180685359,
+        "apd_3d": 0.8861016949152543,
+        "oa": 0.9190031152647975
+      },
+      "cuda_buffers": {
+        "aj_3d": 0.8143302180685359,
+        "apd_3d": 0.8861016949152543,
+        "oa": 0.9190031152647975
+      },
+      "cpu_replay": {
+        "aj_3d": 0.8143302180685359,
+        "apd_3d": 0.8861016949152543,
+        "oa": 0.9190031152647975
+      }
+    },
+    "real_head_equal": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "visibility_equal": true,
+    "accepted": true,
+    "speedup": 2.328011372486959
+  },
+  "active_adt_telemetry": {
+    "gpu_index": 2,
+    "samples": 26,
+    "power_mean_w": 225.08,
+    "power_range_w": [
+      191,
+      273
+    ],
+    "power_limit_w": 1000,
+    "sm_median_pct": 15.5,
+    "sm_mean_pct": 23.69,
+    "vram_mib": 9454,
+    "total_vram_mib": 183359,
+    "core_mhz": 1965,
+    "hbm_mhz": 3996,
+    "pcie_rx_max_mb_per_sec": 9441,
+    "physical_read_delta_bytes": 0,
+    "read_calls_delta": 0,
+    "loader_s": {
+      "pstudio_basketball": 1.158,
+      "pstudio_boxes": 0.999,
+      "adt_apartment": 2.476,
+      "drivetrack_trial": 3.569
+    }
+  },
+  "pstudio_archived_workload": {
+    "scenes": 156,
+    "frames_per_scene": 150,
+    "nominal_origin_head_calls_full_pack": 51720,
+    "trials": [
+      {
+        "scene": "basketball_1",
+        "origin_head_calls": 307,
+        "seconds": 2535.7657
+      },
+      {
+        "scene": "boxes_1",
+        "origin_head_calls": 327,
+        "seconds": 2722.1989
+      }
+    ]
+  }
+}
