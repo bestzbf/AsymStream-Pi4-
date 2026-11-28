@@ -39,7 +39,7 @@ CUDA_VISIBLE_DEVICES="$GPU" python experiments_benchmark/run_full_benchmark.py \
 | tum_dynamics | 4 |
 | bonn | 准备中 |
 | tum_long | 准备中 |
-| pointodyssey_sample | 准备中 |
+| pointodyssey_sample | 2 |
 | pointodyssey_test | 13 |
 | tapvid3d_pstudio | 准备中 |
 | tapvid3d_adt | 准备中 |

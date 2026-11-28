@@ -18,6 +18,26 @@
         ]
       }
     },
+    "pointodyssey_sample": {
+      "sha256": "503e7fd98401e51e690aea95b9bebc54151030bebea5bdbd1a03e01c8cc4491f",
+      "manifest": {
+        "dataset": "pointodyssey",
+        "split": "sample",
+        "sequences": [
+          "r4_new_f",
+          "scene_d78_0318_3rd"
+        ],
+        "num_sequences": 2,
+        "sources": [
+          {
+            "name": "sample.tar.gz",
+            "url": "https://huggingface.co/datasets/aharley/pointodyssey/resolve/4a2ec9492ca732dc3611adbb2a94248cc2bbe3eb/sample.tar.gz",
+            "bytes": 3324284510,
+            "sha256": "436e6a5a01702cebcf8be97254ea583457fd60177e2aba671b90ed578912167f"
+          }
+        ]
+      }
+    },
     "pointodyssey_test": {
       "sha256": "a46ed72ac9170379ab9a02b8bf9e79cdc842ef7393dca521fcb0faf82f49d15a",
       "manifest": {
