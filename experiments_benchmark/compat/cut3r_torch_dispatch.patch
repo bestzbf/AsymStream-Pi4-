@@ -1,0 +1,7 @@
+diff --git a/src/croco/models/curope/kernels.cu b/src/croco/models/curope/kernels.cu
+index 7156cd1..bf777c2 100644
+--- a/src/croco/models/curope/kernels.cu
++++ b/src/croco/models/curope/kernels.cu
+@@ -101 +101 @@ void rope_2d_cuda( torch::Tensor tokens, const torch::Tensor pos, const float ba
+-    AT_DISPATCH_FLOATING_TYPES_AND_HALF(tokens.type(), "rope_2d_cuda", ([&] {
++    AT_DISPATCH_FLOATING_TYPES_AND_HALF(tokens.scalar_type(), "rope_2d_cuda", ([&] {

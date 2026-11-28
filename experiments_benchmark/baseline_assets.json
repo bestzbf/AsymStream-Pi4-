@@ -1,0 +1,221 @@
+{
+  "schema": "asymstream-baseline-assets-v1",
+  "models": {
+    "pi4": {
+      "repository": "https://github.com/yyfz/Pi4",
+      "commit": "ee0d1f041b3b7cf5a7164d23722ec03673eb2e67",
+      "source_path": "sources/pi4",
+      "weight_files": [
+        {
+          "path": "weights/pi4/model.safetensors",
+          "bytes": 1995767812,
+          "sha256": "fefacac1fb3d23d33c628c41f40d3ce3be98ca064c271948371805db7b5a0e69",
+          "url": "https://huggingface.co/yyfz233/Pi4/resolve/59f307317fb630c9c5a5aa635038d98ed106aaf5/model.safetensors"
+        }
+      ],
+      "dependencies": [
+        "flex_gemm"
+      ]
+    },
+    "flex_gemm": {
+      "repository": "https://github.com/JeffreyXiang/FlexGEMM",
+      "commit": "b2fadb29d41846c7981ade6801ffc689fae119cf",
+      "source_path": "sources/flex_gemm",
+      "weight_files": []
+    },
+    "streamvggt": {
+      "repository": "https://github.com/wzzheng/StreamVGGT",
+      "commit": "05682bcb05683c4c71522e9cb618fc8ca349063c",
+      "source_path": "sources/streamvggt",
+      "weight_files": [
+        {
+          "path": "weights/streamvggt/checkpoints.pth",
+          "bytes": 5026743569,
+          "sha256": "3d3d914d09609fdb485e16947c4885cca0e5ea4e5557598a3b3ffb1cfe0a2f59",
+          "url": "https://huggingface.co/lch01/StreamVGGT/resolve/f9ba55b1955bc4f34337c51142158a9aa2862c7f/checkpoints.pth"
+        }
+      ]
+    },
+    "infinitevggt": {
+      "repository": "https://github.com/AutoLab-SAI-SJTU/InfiniteVGGT",
+      "commit": "7f9a5a26c2e2f9603151d1dcc61fd402ef3f6a27",
+      "source_path": "sources/infinitevggt",
+      "weight_files": [],
+      "weights_from": "streamvggt",
+      "token_budget": 1200000
+    },
+    "lingbot-map-v2": {
+      "repository": "https://github.com/Robbyant/lingbot-map-v2",
+      "commit": "078b54485830c74ab1d3797667073e3e8353f3b9",
+      "source_path": "sources/lingbot-map-v2",
+      "weight_files": [
+        {
+          "path": "weights/lingbot-map-v2/model_weights.pt",
+          "bytes": 4627630248,
+          "sha256": "d3ae62a09d3caaeb0947c4372f6fb23a4c0e85304867fa9702948ba030310e27",
+          "url": "https://huggingface.co/robbyant/lingbot-map-v2-base-streaming/resolve/e6a22da8d071200b25dd3bfde2bd499a230819ee/model_weights.pt"
+        },
+        {
+          "path": "weights/lingbot-map-v2/config.json",
+          "bytes": 374,
+          "sha256": "e42d91271d05bf28e87f224713f2848af6d6b23ce70f94e06117c216b6e8f491",
+          "url": "https://huggingface.co/robbyant/lingbot-map-v2-base-streaming/resolve/e6a22da8d071200b25dd3bfde2bd499a230819ee/config.json"
+        }
+      ],
+      "variant": "causal Base Streaming"
+    },
+    "cut3r": {
+      "repository": "https://github.com/CUT3R/CUT3R",
+      "commit": "8bc15dc92a6d7fd92920b4ec81540d3dec7d3ecf",
+      "source_path": "sources/cut3r",
+      "weight_files": [
+        {
+          "path": "weights/cut3r/cut3r_512_dpt_4_64.pth",
+          "bytes": 3173761006,
+          "sha256": "45f7e98a0a64dbeb54901ae2b878cd8cd125f20a4497316483f0bd6f109f8103",
+          "url": "https://huggingface.co/blanchon/CUT3R/resolve/bdd24091fb5120b609e178aee1f71bd972aa7986/cut3r_512_dpt_4_64.pth"
+        },
+        {
+          "path": "weights/cut3r/cut3r_224_linear_4.pth",
+          "bytes": 2994205002,
+          "sha256": "7a7d83e47f822e040980c8f5aff4c15aa94366d469d3ceae51fa30cc2f62327d",
+          "url": "https://huggingface.co/blanchon/CUT3R/resolve/bdd24091fb5120b609e178aee1f71bd972aa7986/cut3r_224_linear_4.pth"
+        }
+      ],
+      "release_links": [
+        "https://drive.google.com/file/d/1Asz-ZB3FfpzZYwunhQvNPZEUA8XUNAYD/view",
+        "https://drive.google.com/file/d/11dAgFkWHpaOHsR6iuitlB_v4NFFBrWjy/view"
+      ],
+      "runtime_patch": "compat/cut3r_torch_dispatch.patch"
+    },
+    "page4d": {
+      "repository": "https://github.com/kaichen-z/PAGE4D",
+      "commit": "a33cb6da187a635f4779ef0fbff1140f09bc4125",
+      "source_path": "sources/page4d",
+      "weight_files": [
+        {
+          "path": "weights/page4d/checkpoint_nomask.pt",
+          "bytes": 6782314015,
+          "sha256": "c7cb75b543e2f895d58bafd33cdffe7f5a06e8104d42d270da304cf87baf6428",
+          "url": "https://huggingface.co/datasets/zhouk777/PAGE4D/resolve/69c86f898829ae9365469aa8e9f34b386844a4b5/checkpoint_nomask.pt"
+        },
+        {
+          "path": "weights/page4d/checkpoint_mask.pt",
+          "bytes": 6782314015,
+          "sha256": "7e3992fbea5b876f223dfa0f0d8cddc67285849e5429fd5cdb219079efa4bd33",
+          "url": "https://huggingface.co/datasets/zhouk777/PAGE4D/resolve/69c86f898829ae9365469aa8e9f34b386844a4b5/checkpoint_mask.pt"
+        }
+      ]
+    },
+    "monst3r": {
+      "repository": "https://github.com/Junyi42/monst3r",
+      "commit": "574cc77ad278bad582f470e5382624e01f8769a7",
+      "source_path": "sources/monst3r",
+      "weight_files": [
+        {
+          "path": "weights/monst3r/model.safetensors",
+          "bytes": 2284790056,
+          "sha256": "53089f3bf16ef8d546d9c00232474f2b42490ce359986a1795795c6dc07a3e57",
+          "url": "https://huggingface.co/Junyi42/MonST3R_PO-TA-S-W_ViTLarge_BaseDecoder_512_dpt/resolve/1ea2a9eade23a10898ec73be3fd44b5aa4ea0255/model.safetensors"
+        },
+        {
+          "path": "weights/monst3r/config.json",
+          "bytes": 453,
+          "sha256": "fccd9c31cacd66a9a7a511e1debf8ddc43525d252b2378ffdff584ac8e237071",
+          "url": "https://huggingface.co/Junyi42/MonST3R_PO-TA-S-W_ViTLarge_BaseDecoder_512_dpt/resolve/1ea2a9eade23a10898ec73be3fd44b5aa4ea0255/config.json"
+        },
+        {
+          "path": "weights/monst3r/Tartan-C-T-TSKH-spring540x960-M.pth",
+          "bytes": 78899562,
+          "sha256": "adcc169244e99d4e6fe645b60aa8eaf3e4263698a3e870b8fbae618e3d2acc28",
+          "url": "https://drive.google.com/file/d/1a0C5FTdhjM4rKrfXiGhec7eq2YM141lu/view"
+        },
+        {
+          "path": "weights/monst3r/sam2.1_hiera_large.pt",
+          "bytes": 898083611,
+          "sha256": "2647878d5dfa5098f2f8649825738a9345572bae2d4350a2468587ece47dd318",
+          "url": "https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_large.pt"
+        },
+        {
+          "path": "runtime/monst3r/torch/hub/checkpoints/resnet34-b627a593.pth",
+          "bytes": 87319819,
+          "sha256": "b627a593bcbe140c234610266fe4f8ae95ea42fc881d091c9b6052e6b1d0590f",
+          "url": "https://download.pytorch.org/models/resnet34-b627a593.pth",
+          "usage": "SEA-RAFT ResNet34 constructor initializer"
+        }
+      ],
+      "submodules": {
+        "croco": "bd6f4e07d5c4f13ae5388efc052dadf142aff754"
+      }
+    },
+    "omega": {
+      "repository": "https://github.com/facebookresearch/vggt-omega",
+      "commit": "48b23c8ce72c9a8fcf987f0d7f43d8e4870759f6",
+      "source_path": "sources/omega",
+      "weight_files": [
+        {
+          "path": "weights/omega/vggt_omega_1b_512.pt",
+          "bytes": 4576706117,
+          "sha256": "c02da418b18bb01d0392598d3f6147366bcde1bb70fd08a5e3bf7925b0667934",
+          "url": null
+        }
+      ],
+      "weight_source": "MVMC benchmark library"
+    },
+    "cotracker3": {
+      "repository": "https://github.com/facebookresearch/co-tracker",
+      "commit": "82e02e8029753ad4ef13cf06be7f4fc5facdda4d",
+      "source_path": "sources/cotracker3",
+      "weight_files": [
+        {
+          "path": "weights/cotracker3/scaled_offline.pth",
+          "bytes": 101890938,
+          "sha256": "2670d4562ed69326dda775a26e54883925cd11b6fc9b24cb7aa9f8078bce7834",
+          "url": null
+        },
+        {
+          "path": "weights/cotracker3/scaled_online.pth",
+          "bytes": 101695610,
+          "sha256": "205d34789f19699d64b22cf93f9b697f15f28d4025240e31532e504109837218",
+          "url": null
+        }
+      ],
+      "weight_source": "MVMC benchmark library"
+    },
+    "tapip3d": {
+      "repository": "https://github.com/zbw001/TAPIP3D",
+      "commit": "4cb7e69a1687f67d56ec3e506768f51f2c581b46",
+      "source_path": "sources/tapip3d",
+      "weight_files": [
+        {
+          "path": "weights/tapip3d/tapip3d_final.pth",
+          "bytes": 309417450,
+          "sha256": "3a9514d526559838e6158360af2b857da596d064b06a94fae7fd3b85134b2b1e",
+          "url": null
+        }
+      ],
+      "weight_source": "MVMC benchmark library"
+    },
+    "spatialtracker-v2-offline": {
+      "repository": "https://github.com/henry123-boy/SpaTrackerV2",
+      "commit": "7e12274c52077860cebfe007a6290777db43b63c",
+      "source_path": "sources/spatialtracker-v2-offline",
+      "weight_files": [
+        {
+          "path": "weights/spatialtracker-v2-offline/model.safetensors",
+          "bytes": 275903760,
+          "sha256": "f1236958b274867ca9a743303eb2cf48a9d217a7d005e163b45a9ab87ed2e723",
+          "url": null
+        },
+        {
+          "path": "weights/spatialtracker-v2-offline/config.json",
+          "bytes": 529,
+          "sha256": "028d8e6295f6b360c824e375ec82beff58e57395b99b67fff7ccbe1a771aee9a",
+          "url": null
+        }
+      ],
+      "weight_source": "MVMC benchmark library",
+      "source_variant": "MVMC pinned g4 query-time snapshot"
+    }
+  }
+}

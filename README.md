@@ -7,6 +7,7 @@
 * [`experiments_benchmark/README.md`](experiments_benchmark/README.md) — 高显存服务器 4 步开箱复现指南。
 * [`experiments_benchmark/RESULTS_SUMMARY.md`](experiments_benchmark/RESULTS_SUMMARY.md) — RTX 3090 已完成全量实验结果汇总（`PointOdyssey test` 13 序列 29,499 帧、`TUM(4)`、`Bonn(8/8)`、`PointOdyssey sample` Wave 1–3）。
 * [`experiments_benchmark/EXTERNAL_BASELINES.md`](experiments_benchmark/EXTERNAL_BASELINES.md) — 外部对比方法清单（`LingBot-Map 2.0`, `InfiniteVGGT`, `StreamVGGT`, `CUT3R`, `MonST3R`, `PAGE-4D`, `TAPIP3D`, `SpatialTrackerV2`, `CoTracker3`）与 `.npz` 导出规范。
+* [外部基线权重、代码版本与复现命令](experiments_benchmark/BASELINE_ASSETS.md) · [B200 同口径基线结果](experiments_benchmark/results/b200_matched_20261127/README.md)。
 * [`experiments_benchmark/DATASETS_AND_PROTOCOLS.md`](experiments_benchmark/DATASETS_AND_PROTOCOLS.md) — 统一评测数据集与指标对齐协议。
 * [`experiments_benchmark/eval_external_predictions.py`](experiments_benchmark/eval_external_predictions.py) & [`merge_multi_server_tables.py`](experiments_benchmark/merge_multi_server_tables.py) — 外部基线统一评测与多机结果自动合并脚本。
 * [`docs/SOTA_INNOVATION_LIBRARY.md`](docs/SOTA_INNOVATION_LIBRARY.md) — 2025–2026 前沿研究调研与 `M1`–`M12` 架构升级设计文档。
