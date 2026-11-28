@@ -709,6 +709,68 @@
           "max": 716
         }
       }
+    },
+    "tracking": {
+      "job": "pointodyssey_sample",
+      "method": "asymstream-tier1",
+      "gpu": 2,
+      "n": 40,
+      "statistics": {
+        "power_w": {
+          "mean": 277.68,
+          "median": 279.0,
+          "min": 191,
+          "max": 435
+        },
+        "temperature_c": {
+          "mean": 34,
+          "median": 33.0,
+          "min": 32,
+          "max": 40
+        },
+        "sm_pct": {
+          "mean": 39.45,
+          "median": 43.5,
+          "min": 0,
+          "max": 99
+        },
+        "hbm_activity_pct": {
+          "mean": 3.02,
+          "median": 1.0,
+          "min": 0,
+          "max": 14
+        },
+        "hbm_mhz": {
+          "mean": 3996,
+          "median": 3996.0,
+          "min": 3996,
+          "max": 3996
+        },
+        "core_mhz": {
+          "mean": 1965,
+          "median": 1965.0,
+          "min": 1965,
+          "max": 1965
+        },
+        "memory_mib": {
+          "mean": 6460.5,
+          "median": 6454.0,
+          "min": 6104,
+          "max": 6584
+        },
+        "pcie_rx_mb_s": {
+          "mean": 15.18,
+          "median": 0.0,
+          "min": 0,
+          "max": 82
+        },
+        "pcie_tx_mb_s": {
+          "mean": 170.15,
+          "median": 4.0,
+          "min": 0,
+          "max": 1289
+        }
+      }
     }
   }
 }
