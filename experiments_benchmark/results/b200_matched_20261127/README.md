@@ -28,6 +28,7 @@ MonST3R 使用 SEA-RAFT、SAM2.1 Hiera Large 和 300 次迭代的全局对齐。
 | PStudio | 2 | VGGT‑Ω＋CoTracker3 Offline | 70.21% | 86.36% | 84.25% |
 | PStudio | 2 | VGGT‑Ω＋TAPIP3D | 73.00% | 86.80% | 85.82% |
 | PStudio | 2 | VGGT‑Ω＋SpatialTrackerV2 Offline | 69.51% | 85.15% | 83.79% |
+| PStudio | 2 | AsymStream-Pi4 Tier‑1 | 76.03% | 87.66% | 88.10% | |
 | ADT | 1 | VGGT‑Ω＋CoTracker3 Offline | 86.24% | 94.94% | 93.18% |
 | ADT | 1 | VGGT‑Ω＋TAPIP3D | 74.36% | 80.36% | 94.61% |
 | ADT | 1 | VGGT‑Ω＋SpatialTrackerV2 Offline | 70.67% | 81.39% | 90.87% |

@@ -3395,6 +3395,93 @@
     },
     {
       "schema": "asymstream-matched-baseline-v1",
+      "method": "asymstream-tier1",
+      "variant": "AsymStream-Pi4 row5 Tier-1; frozen Pi4 weights",
+      "dataset": "tapvid3d_pstudio",
+      "split": "test",
+      "scope": "explicit sequences",
+      "gpu": "NVIDIA B200",
+      "torch": "2.11.0+cu128",
+      "protocol": {
+        "rgb_long_edge": 512,
+        "all_frames": true,
+        "pose_alignment": "sim3_full_seq",
+        "depth_alignment": "scale_only_seq",
+        "tapvid_query_mode": "query_first",
+        "tapvid_alignment": "median",
+        "tapvid_coordinate_frame": "camera"
+      },
+      "num_sequences": 2,
+      "total_frames": 300,
+      "means": {
+        "aj_3d": 0.7603476549735242,
+        "aj_3d_reapp": 0.3067796610169492,
+        "apd_3d": 0.8766453185704176,
+        "apd_3d_reapp": 0.6084745762711865,
+        "fps": 0.0571281212464098,
+        "missing_track_positions_after_query": 200.0,
+        "num_long_occl_tracks": 3.0,
+        "oa": 0.8810172949099373,
+        "oa_reapp": 0.3898305084745763,
+        "peak_vram_gib": 4.58357572555542,
+        "track_positions_after_query": 17096.5,
+        "visible_missing_track_positions_after_query": 0.5
+      },
+      "per_sequence": [
+        {
+          "seq": "pstudio/basketball_1.npz",
+          "T": 150,
+          "oom": false,
+          "peak_vram_gib": 4.58357572555542,
+          "fps": 0.05915373017977195,
+          "num_chunks": 1,
+          "aj_3d": 0.7282660687593422,
+          "apd_3d": 0.8595418517550737,
+          "oa": 0.865832192450616,
+          "aj_3d_reapp": 0.0,
+          "apd_3d_reapp": 0.4,
+          "oa_reapp": 0.0,
+          "num_long_occl_tracks": 1,
+          "track_positions_after_query": 15339,
+          "missing_track_positions_after_query": 400,
+          "visible_missing_track_positions_after_query": 1,
+          "input_sha256": "310a70a981f7dfb309238a328abe3ed348e6a3d2f49c0801de37904431bd869a",
+          "gt_sha256": "9417e69f6346e2bf7a06801f9d7e787d3064ef8576d249b0da2d6291393c314d",
+          "input_hw": [
+            288,
+            512
+          ],
+          "seconds": 2535.7656997139566
+        },
+        {
+          "seq": "pstudio/boxes_1.npz",
+          "T": 150,
+          "oom": false,
+          "peak_vram_gib": 4.58357572555542,
+          "fps": 0.05510251231304765,
+          "num_chunks": 1,
+          "aj_3d": 0.7924292411877062,
+          "apd_3d": 0.8937487853857615,
+          "oa": 0.8962023973692586,
+          "aj_3d_reapp": 0.6135593220338984,
+          "apd_3d_reapp": 0.8169491525423729,
+          "oa_reapp": 0.7796610169491526,
+          "num_long_occl_tracks": 5,
+          "track_positions_after_query": 18854,
+          "missing_track_positions_after_query": 0,
+          "visible_missing_track_positions_after_query": 0,
+          "input_sha256": "21421025b16e11d95ab2baf4d220cf77823b20e2d0ae35630af84d7ee934ac69",
+          "gt_sha256": "447e9fbb89ea467eb3ba52448a8981f8a8f399796eea2a76d21fa24f0e50759d",
+          "input_hw": [
+            288,
+            512
+          ],
+          "seconds": 2722.1989289312623
+        }
+      ]
+    },
+    {
+      "schema": "asymstream-matched-baseline-v1",
       "method": "omega-cotracker3",
       "variant": "VGGT-Omega-1B-512 full-clip predicted geometry + cotracker3 native tracking",
       "dataset": "tapvid3d_pstudio",
