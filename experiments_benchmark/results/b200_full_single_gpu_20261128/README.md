@@ -47,6 +47,14 @@ Tier‑1 的单卡跟踪任务可用显存常驻缓冲区。B200 实测和复现
 | tapvid3d_adt | 156 |
 | tapvid3d_drivetrack | 56 |
 
+当前单卡运行项为 `tum_dynamics`，方法 `asymstream-tier1`，使用 B200 GPU 2。
+
+| 运行采样 | 秒数 | 平均功耗 | 峰值功耗 | 平均 SM 利用率 |
+| --- | ---: | ---: | ---: | ---: |
+| tum_dynamics | 40 | 266 W | 576 W | 22.4% |
+
+功耗和利用率来自对应任务运行期间的抽样。几何与跟踪使用不同的计算路径。
+
 [冻结清单与完整逐场景结果](coverage.json)
 
 <!-- single-gpu-status-end -->

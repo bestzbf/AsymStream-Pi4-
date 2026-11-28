@@ -488,5 +488,75 @@
     }
   },
   "results": [],
-  "failed_jobs": []
+  "failed_jobs": [],
+  "active_job": {
+    "group": "tum_dynamics",
+    "method": "asymstream-tier1",
+    "gpu": 2,
+    "started_utc": "2026-11-28T14:55:01+00:00"
+  },
+  "runtime_telemetry": {
+    "geometry": {
+      "job": "tum_dynamics",
+      "method": "asymstream-tier1",
+      "gpu": 2,
+      "n": 40,
+      "statistics": {
+        "power_w": {
+          "mean": 265.75,
+          "median": 240.0,
+          "min": 191,
+          "max": 576
+        },
+        "temperature_c": {
+          "mean": 32.8,
+          "median": 32.0,
+          "min": 31,
+          "max": 41
+        },
+        "sm_pct": {
+          "mean": 22.38,
+          "median": 0.0,
+          "min": 0,
+          "max": 98
+        },
+        "hbm_activity_pct": {
+          "mean": 0.55,
+          "median": 0.0,
+          "min": 0,
+          "max": 10
+        },
+        "hbm_mhz": {
+          "mean": 3996,
+          "median": 3996.0,
+          "min": 3996,
+          "max": 3996
+        },
+        "core_mhz": {
+          "mean": 1965,
+          "median": 1965.0,
+          "min": 1965,
+          "max": 1965
+        },
+        "memory_mib": {
+          "mean": 6545.2,
+          "median": 6798.0,
+          "min": 4678,
+          "max": 7180
+        },
+        "pcie_rx_mb_s": {
+          "mean": 49.65,
+          "median": 3.0,
+          "min": 0,
+          "max": 1159
+        },
+        "pcie_tx_mb_s": {
+          "mean": 43.1,
+          "median": 5.0,
+          "min": 0,
+          "max": 716
+        }
+      }
+    }
+  }
 }
