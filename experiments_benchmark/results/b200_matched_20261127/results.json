@@ -3177,6 +3177,65 @@
     },
     {
       "schema": "asymstream-matched-baseline-v1",
+      "method": "asymstream-tier1",
+      "variant": "AsymStream-Pi4 row5 Tier-1; frozen Pi4 weights",
+      "dataset": "tapvid3d_drivetrack",
+      "split": "test",
+      "scope": "explicit sequences",
+      "num_sequences": 1,
+      "total_frames": 83,
+      "gpu": "NVIDIA B200",
+      "torch": "2.11.0+cu128",
+      "protocol": {
+        "rgb_long_edge": 512,
+        "all_frames": true,
+        "pose_alignment": "sim3_full_seq",
+        "depth_alignment": "scale_only_seq",
+        "tapvid_query_mode": "query_first",
+        "tapvid_alignment": "median",
+        "tapvid_coordinate_frame": "camera"
+      },
+      "means": {
+        "aj_3d": 0.7701711044011346,
+        "apd_3d": 0.7721493440968719,
+        "fps": 0.1593109789996008,
+        "missing_track_positions_after_query": 0.0,
+        "num_long_occl_tracks": 0.0,
+        "oa": 0.9974380089669687,
+        "peak_vram_gib": 4.52336311340332,
+        "track_positions_after_query": 10929.0,
+        "visible_missing_track_positions_after_query": 0.0
+      },
+      "per_sequence": [
+        {
+          "seq": "drivetrack/tapvid3d_1005081002024129653_5313_150_5333_150_1_8EFRSwEXBf9P-SzIDRzx0A.npz",
+          "T": 83,
+          "oom": false,
+          "peak_vram_gib": 4.52336311340332,
+          "fps": 0.1593109789996008,
+          "num_chunks": 1,
+          "aj_3d": 0.7701711044011346,
+          "apd_3d": 0.7721493440968719,
+          "oa": 0.9974380089669687,
+          "aj_3d_reapp": null,
+          "apd_3d_reapp": null,
+          "oa_reapp": null,
+          "num_long_occl_tracks": 0,
+          "track_positions_after_query": 10929,
+          "missing_track_positions_after_query": 0,
+          "visible_missing_track_positions_after_query": 0,
+          "input_sha256": "e98aff32d8231ab66aa7a7ce50620cff64f49ede6b5486a6d6098ba6dd077529",
+          "gt_sha256": "1161d1bf35b9466d7695cdad164d178f618c29b930a5e0815eb76407eedd0f25",
+          "input_hw": [
+            336,
+            512
+          ],
+          "seconds": 520.993597059045
+        }
+      ]
+    },
+    {
+      "schema": "asymstream-matched-baseline-v1",
       "method": "omega-cotracker3",
       "variant": "VGGT-Omega-1B-512 full-clip predicted geometry + cotracker3 native tracking",
       "dataset": "tapvid3d_drivetrack",

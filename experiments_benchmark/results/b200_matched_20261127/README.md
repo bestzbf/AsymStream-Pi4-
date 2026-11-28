@@ -21,7 +21,7 @@ MonST3R 使用 SEA-RAFT、SAM2.1 Hiera Large 和 300 次迭代的全局对齐。
 
 ## TAPVid‑3D 稀疏跟踪
 
-试跑面板共 **4 段、683 帧**。PStudio 选 basketball、boxes 各一段，ADT 和 DriveTrack 各选一段。三种对比跟踪器均用 VGGT‑Ω‑1B‑512 估计深度、内参和位姿。三维轨迹在逐帧相机坐标下评分，使用项目的 query-first 和 median 对齐配置。
+试跑面板共 **4 段、683 帧**。PStudio 选 basketball、boxes 各一段，ADT 和 DriveTrack 各选一段。三种对比跟踪器均用 VGGT‑Ω‑1B‑512 估计深度、内参和位姿。三维轨迹在逐帧相机坐标下评分，使用项目的 query-first 和 median 对齐配置。 Tier‑1 补跑了同一段 DriveTrack，使用自身预测的几何与轨迹。
 
 | 数据集 | 序列数 | 方法 | AJ‑3D ↑ | APD‑3D ↑ | OA ↑ |
 | --- | ---: | --- | ---: | ---: | ---: |
@@ -34,5 +34,8 @@ MonST3R 使用 SEA-RAFT、SAM2.1 Hiera Large 和 300 次迭代的全局对齐。
 | DriveTrack | 1 | VGGT‑Ω＋CoTracker3 Offline | 94.04% | 94.48% | 99.20% |
 | DriveTrack | 1 | VGGT‑Ω＋TAPIP3D | 94.46% | 94.99% | 99.25% |
 | DriveTrack | 1 | VGGT‑Ω＋SpatialTrackerV2 Offline | 83.79% | 84.00% | 99.74% |
+| DriveTrack | 1 | AsymStream-Pi4 Tier‑1 | 77.02% | 77.21% | 99.74% |
+
+Tier‑1 在这段 DriveTrack 的 10,929 个查询帧及之后的轨迹位置均有三维坐标。推理耗时 521 秒，逐视频耗时记录在结果 JSON 中。
 
 [逐场景结果与输入指纹](results.json) · [权重与复现命令](../../BASELINE_ASSETS.md)
