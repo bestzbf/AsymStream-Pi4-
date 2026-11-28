@@ -123,7 +123,7 @@ def asymstream_tier1(root, _):
         if query_xy is None:
             return dict(camera_poses=out.camera_poses, depths=out.depths)
         camera = world_to_camera_tracks(out.tracks_3d, out.camera_poses).astype(np.float32)
-        return dict(tracks_3d=camera, visibility=np.asarray(out.visibility) > .5, tracks_coord_frame="camera")
+        return dict(tracks_3d=camera, visibility=np.asarray(out.visibility) >= .5, tracks_coord_frame="camera")
 
     return infer, "AsymStream-Pi4 row5 Tier-1; frozen Pi4 weights"
 

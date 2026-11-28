@@ -55,6 +55,11 @@ def validate_prediction(sample, prediction):
             raise ValueError("TAPVid-3D prediction must be in per-frame camera coordinates")
         if sample.gt_tracks_3d.shape != tracks.shape or sample.gt_visibs.shape != visibility.shape:
             raise ValueError("Invalid TAPVid-3D annotation layout")
+        # Streaming trackers use an invisible NaN triplet when a query position is unavailable.
+        finite = np.isfinite(tracks).all(axis=-1)
+        missing = np.isnan(tracks).all(axis=-1) & ~visibility
+        if not (finite | missing).all():
+            raise ValueError("Invalid TAPVid-3D prediction coordinates")
     else:
         pose, depth = prediction["camera_poses"], prediction["depths"]
         if sample.gt_depths is None or sample.gt_poses_c2w is None:
@@ -63,13 +68,12 @@ def validate_prediction(sample, prediction):
             raise ValueError("Prediction grid or timestamps differ from the prepared benchmark")
         np.testing.assert_allclose(pose[:, 3], np.tile([0, 0, 0, 1], (frames, 1)), atol=1e-5)
         rotation = pose[:, :3, :3].astype(np.float64)
+        if not np.isfinite(pose).all() or not np.isfinite(depth).all():
+            raise ValueError("Nonfinite pose or depth prediction")
         np.testing.assert_allclose(rotation @ rotation.transpose(0, 2, 1), np.broadcast_to(np.eye(3), rotation.shape),
                                    atol=2e-3)
         if (np.linalg.det(rotation) <= 0).any() or not (depth > 0).any():
             raise ValueError("Invalid camera rotation or empty positive depth")
-    for value in prediction.values():
-        if isinstance(value, np.ndarray) and not np.isfinite(value).all():
-            raise ValueError("Nonfinite prediction")
 
 
 def main():
