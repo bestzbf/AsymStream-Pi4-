@@ -22179,8 +22179,18 @@
     "started_utc": "2026-11-30T10:37:00+00:00",
     "priority": "P0",
     "code_revision": "9eaf86e117e7e13bcf324382b7856ad3fba911ab",
-    "attempted_scenes": 0,
-    "total_scenes": 2
+    "attempted_scenes": 1,
+    "total_scenes": 2,
+    "latest_scene": {
+      "seq": "rgbd_dataset_freiburg2_desk",
+      "T": 2334,
+      "oom": false,
+      "fps": 20.517624751857813,
+      "seconds": 113.75585762131959,
+      "ate_rmse": 1.6078197562460075,
+      "abs_rel": 0.08512250922466982,
+      "peak_vram_gib": 46.01541185379028
+    }
   },
   "queue_progress": {
     "P0": {
