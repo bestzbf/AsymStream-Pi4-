@@ -175,13 +175,16 @@ def run(args):
     infer = None
     rows = []
     for i, name in enumerate(names):
+        loader_name = f"{split}/{name}" if native else name
         row_path = args.output / f"{i:05d}.json"
         if row_path.exists():
             row = json.loads(row_path.read_text())
-            if row["seq"] != name:
+            if row["seq"] != loader_name:
                 raise ValueError(f"Resume index disagrees with manifest at {row_path}")
         else:
             sample = dataset[indexes[name]]
+            if sample.seq_name != loader_name:
+                raise ValueError(f"Dataset returned {sample.seq_name!r} at {name!r}, expected {loader_name!r}")
             identity = sample_identity(sample)
             prior = archive.get(name)
             if prior and all(prior.get(k) == v for k, v in identity.items()):
