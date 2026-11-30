@@ -24,32 +24,34 @@ B200 此前已完成并在 [`coverage.json`](results/b200_full_single_gpu_202611
 
 > **零重复同步命令（RTX 3090 侧已执行）**：运行 [`sync_b200_coverage_to_outputs.py`](sync_b200_coverage_to_outputs.py) 后，B200 已完成的 `row5_asymstream_tier1`（`tapvid3d_pstudio` 156/156 与 `sintel` 21/21）会自动写入 `outputs/`（不覆盖 3090 已跑出的 `tum_dynamics`/`bonn`/`pointodyssey`），让 `master_experiment_pipeline.sh` 自动 `[SKIP]`，直接省下 ~28 小时重复评测。
 
-> ⚠️ **先查当前卡在 `tapvid3d_adt` (`asymstream-tier1`) 的旧进程**：  
-> 旧进程跑一条 300 帧视频需要 `~71 分钟 (0.07 FPS)`，156 条会烧掉 4–7 天机时。请先停掉未加速的旧 `adt` 进程，`git pull origin main` 拉取含 **GPU 稀疏先采样 (`287b708`)** + **`--tracker-window-on-gpu`** 的最新代码，**优先跑下面的 P0 和 P1**，最后再续跑 `P2`。
+B200 实际启用单卡调度器，按 P0 → P1 → P2 运行并发布到 [全量评估报告](results/b200_full_single_gpu_20261128/README.md)。旧 ADT 已在第 6 段写完后归档。旧运行使用了 `--tracker-window-on-gpu`，实测平均每段 69.9 分钟。P2 的新 ADT 使用包含 `287b708` 的代码和 GPU 跟踪缓冲，独立计算全部 156 段。
 
 ---
 
 ## 二、优先执行队列（[`jobs_external_priority.json`](results/b200_full_single_gpu_20261128/jobs_external_priority.json)）
 
-### P0（最优先 · 收益最高 · 总共仅 14 条视频）：真实动态 + 超长回环 Pose & Depth 对比
-目前 `Sintel` 只有 20–50 帧，`StreamVGGT` 与 `InfiniteVGGT` 尚未触发内存剪枝分化，且 `TUM Dynamics / Bonn / TUM Long` 主表还缺 7 个外部对比方法：
+### P0 · 真实动态与超长回环的位姿和深度
+
+14 条视频按 7 个外部方法评估，共 98 次全长度运行。Sintel 每段为 20–50 帧，每层至多积累 29,850 个图像和特殊 token，低于 InfiniteVGGT 的初始层预算 50,000。长序列会逐段记录实际剪枝次数、删除 token 数和显存结果。
 * **`tum_dynamics`（4 条）**：`pi4-joint`, `lingbot-map-v2-causal`, `infinitevggt`, `streamvggt`, `cut3r`, `page4d`, `monst3r`
 * **`bonn`（8 条）**：同上 7 个外部 Pose+Depth 方法
-* **`tum_long`（2 条，2,585f & 2,965f）**：同上 7 个外部 Pose+Depth 方法（测 180 GB 下原版 `pi4-joint` OOM 边界与 `StreamVGGT` vs `InfiniteVGGT` 真机超长分水岭）
+* **`tum_long`（2 条实测 2,334 和 2,584 帧）**由 RGB 与 GT 时间戳配对后得到，使用同样的 7 个外部位姿和深度方法。
 
 ### P1（核心长程主表）：`pointodyssey_test`（13 条，1,149–4,325 帧）
 本次已解锁 `run_full_benchmark.py` 与 `run_matched_baseline.py` 在 `pointodyssey` 上的外部 Pose+Depth 与 Tracker 评估：
 * **Pose + Depth 组（6 个外部方法）**：`pi4-joint`, `lingbot-map-v2-causal`, `infinitevggt`, `streamvggt`, `cut3r`, `page4d`（直接拿到 180 GB B200 下原版 $\pi^4$ 精确断崖与长程漂移对比）
-* **3D Tracking 组（3 个外部追踪器）**：`omega-tapip3d`, `omega-cotracker3`, `omega-spatialtrackerv2`（自动通过预测 `camera_poses` 将相机系 3D 轨迹转入 PointOdyssey 世界系评分）
+* **3D Tracking 组（3 个外部追踪器）**包括 `omega-tapip3d`、`omega-cotracker3` 和 `omega-spatialtrackerv2`。3D 轨迹使用预测首帧作为世界坐标基准，2D 轨迹投影使用预测内参。
 
 ### P2（补齐三域追踪 + 加速版 ADT/DriveTrack）
 * `tapvid3d_pstudio (156)`：`omega-cotracker3`, `omega-spatialtrackerv2`
 * `tapvid3d_drivetrack (56)`：`asymstream-tier1`（必开加速）、`omega-cotracker3`, `omega-spatialtrackerv2`
-* `tapvid3d_adt (156)`：`asymstream-tier1`（必开加速继续断点续跑）、`omega-cotracker3`, `omega-spatialtrackerv2`
+* `tapvid3d_adt (156)` 使用双加速版 `asymstream-tier1` 全新跑一次，并补 `omega-cotracker3` 和 `omega-spatialtrackerv2`。
 
 ---
 
 ## 三、B200 一键可续跑命令
+
+下面的启动器适用于独立复现。当前 B200 生产队列负责完整矩阵和 GitHub 发布。
 
 ```bash
 # 0. 拉取包含稀疏采样加速与 PointOdyssey 外部评估支持的最新 main

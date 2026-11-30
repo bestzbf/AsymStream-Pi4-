@@ -2,7 +2,7 @@
   "max_gpus": 1,
   "notes": "Prioritized B200 (180 GB) evaluation queue excluding the 17 jobs already completed in coverage.json (Sintel 8 methods, Tier-1 TUM/Bonn/TUM-Long/PO/PStudio, and VGGT-Omega+TAPIP3D PStudio/ADT/DriveTrack). Run P0 -> P1 -> P2 cleanly without wasting B200 hours.",
   "jobs": [
-    {"priority": "P0", "group": "tum_dynamics", "method": "pi4-joint", "requires_mvmc": false, "reason": "Original Pi4 full-joint pose+depth oracle on 4 real dynamic TUM walking seqs (827-1065f)"},
+    {"priority": "P0", "group": "tum_dynamics", "method": "pi4-joint", "requires_mvmc": false, "reason": "Official Pi4 full-joint pose and depth inference on four TUM walking sequences"},
     {"priority": "P0", "group": "tum_dynamics", "method": "lingbot-map-v2-causal", "requires_mvmc": false, "reason": "Causal streaming GCR baseline on real dynamic TUM"},
     {"priority": "P0", "group": "tum_dynamics", "method": "infinitevggt", "requires_mvmc": false, "reason": "Rolling-budget streaming baseline on TUM (827-1065f; tests memory pressure)"},
     {"priority": "P0", "group": "tum_dynamics", "method": "streamvggt", "requires_mvmc": false, "reason": "Unbounded causal VGGT baseline on TUM (827-1065f)"},
@@ -18,7 +18,7 @@
     {"priority": "P0", "group": "bonn", "method": "page4d", "requires_mvmc": false, "reason": "Disentangled dynamic 4D baseline on 8/8 Bonn"},
     {"priority": "P0", "group": "bonn", "method": "monst3r", "requires_mvmc": false, "reason": "Optimization-based dynamic 3D recon baseline on 8/8 Bonn"},
 
-    {"priority": "P0", "group": "tum_long", "method": "pi4-joint", "requires_mvmc": false, "reason": "Test exact 180GB VRAM limit of original Pi4 on 2,585f & 2,965f real loop-closure videos"},
+    {"priority": "P0", "group": "tum_long", "method": "pi4-joint", "requires_mvmc": false, "reason": "Measure full-joint Pi4 accuracy and peak VRAM on the 2,334- and 2,584-frame RGB+GT matched sequences"},
     {"priority": "P0", "group": "tum_long", "method": "lingbot-map-v2-causal", "requires_mvmc": false, "reason": "Real >2,500f loop-closure drift comparison vs AsymStream"},
     {"priority": "P0", "group": "tum_long", "method": "infinitevggt", "requires_mvmc": false, "reason": "Real >2,500f test triggering InfiniteVGGT 1.2M token pruning vs StreamVGGT"},
     {"priority": "P0", "group": "tum_long", "method": "streamvggt", "requires_mvmc": false, "reason": "Real >2,500f KV growth & VRAM scaling comparison"},
@@ -43,7 +43,7 @@
     {"priority": "P2", "group": "tapvid3d_drivetrack", "method": "omega-cotracker3", "requires_mvmc": true, "reason": "Complete full 56-seq DriveTrack 3D tracker comparison"},
     {"priority": "P2", "group": "tapvid3d_drivetrack", "method": "omega-spatialtrackerv2", "requires_mvmc": true, "reason": "Complete full 56-seq DriveTrack 3D tracker comparison"},
 
-    {"priority": "P2", "group": "tapvid3d_adt", "method": "asymstream-tier1", "requires_mvmc": false, "reason": "Resume ADT (156 seqs) ONLY with sparse-first 287b708 + --tracker-window-on-gpu"},
+    {"priority": "P2", "group": "tapvid3d_adt", "method": "asymstream-tier1", "requires_mvmc": false, "reason": "Score all 156 ADT sequences anew with sparse-first 287b708 and GPU tracker buffers"},
     {"priority": "P2", "group": "tapvid3d_adt", "method": "omega-cotracker3", "requires_mvmc": true, "reason": "Complete full 156-seq ADT 3D tracker comparison"},
     {"priority": "P2", "group": "tapvid3d_adt", "method": "omega-spatialtrackerv2", "requires_mvmc": true, "reason": "Complete full 156-seq ADT 3D tracker comparison"}
   ]
