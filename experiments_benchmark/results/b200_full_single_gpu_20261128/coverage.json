@@ -22814,23 +22814,13 @@
   ],
   "active_job": {
     "group": "pointodyssey_test",
-    "method": "pi4-joint",
-    "gpu": 1,
-    "started_utc": "2026-11-30T11:38:07+00:00",
+    "method": "lingbot-map-v2-causal",
+    "gpu": 0,
+    "started_utc": "2026-11-30T13:40:15+00:00",
     "priority": "P1",
     "code_revision": "9eaf86e117e7e13bcf324382b7856ad3fba911ab",
-    "attempted_scenes": 13,
-    "total_scenes": 13,
-    "latest_scene": {
-      "seq": "test/seminar_g110_0315_ego2",
-      "T": 2540,
-      "oom": false,
-      "fps": 4.997476954814901,
-      "seconds": 508.25647080829367,
-      "ate_rmse": 0.016648334323538603,
-      "abs_rel": 0.06053588796318566,
-      "peak_vram_gib": 87.55225658416748
-    }
+    "attempted_scenes": 0,
+    "total_scenes": 13
   },
   "queue_progress": {
     "P0": {
