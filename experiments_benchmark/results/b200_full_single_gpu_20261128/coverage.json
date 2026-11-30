@@ -22444,17 +22444,17 @@
     "started_utc": "2026-11-30T11:38:07+00:00",
     "priority": "P1",
     "code_revision": "9eaf86e117e7e13bcf324382b7856ad3fba911ab",
-    "attempted_scenes": 2,
+    "attempted_scenes": 3,
     "total_scenes": 13,
     "latest_scene": {
-      "seq": "test/ani14_new_",
-      "T": 1753,
+      "seq": "test/ani2",
+      "T": 1451,
       "oom": false,
-      "fps": 6.5085238667655885,
-      "seconds": 269.33910605311394,
-      "ate_rmse": 0.016009575985579196,
-      "abs_rel": 0.018047912434816474,
-      "peak_vram_gib": 61.00484657287598
+      "fps": 7.35187336315896,
+      "seconds": 197.3646618113853,
+      "ate_rmse": 0.016192332794392833,
+      "abs_rel": 0.03406493744022451,
+      "peak_vram_gib": 50.817657470703125
     }
   },
   "queue_progress": {
