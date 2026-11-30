@@ -21566,14 +21566,14 @@
     "started_utc": "2026-11-30T06:49:06+00:00",
     "priority": "P0",
     "code_revision": "9eaf86e117e7e13bcf324382b7856ad3fba911ab",
-    "attempted_scenes": 1,
+    "attempted_scenes": 2,
     "total_scenes": 8,
     "latest_scene": {
-      "seq": "rgbd_bonn_balloon",
-      "T": 439,
+      "seq": "rgbd_bonn_balloon2",
+      "T": 468,
       "oom": true,
-      "seconds": 501.38243168918416,
-      "peak_vram_gib": 175.94555234909058
+      "seconds": 499.86891268519685,
+      "peak_vram_gib": 173.98848915100098
     }
   },
   "queue_progress": {
