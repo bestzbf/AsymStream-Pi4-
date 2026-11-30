@@ -47,6 +47,8 @@ Tier‑1 的单卡跟踪任务可用显存常驻缓冲区。B200 实测和复现
 | tapvid3d_adt | 156 |
 | tapvid3d_drivetrack | 56 |
 
+当前单卡运行项为 `tum_dynamics`，方法 `pi4-joint`，使用 B200 GPU 0，已处理 0/4 个场景。
+
 | 数据 | 方法 | 已计分 / 场景数 | OOM | ATE RMSE ↓ | AbsRel ↓ | AJ‑3D ↑ | APD‑3D ↑ |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | sintel | asymstream-tier1 | 21/21 | 0 | 0.0867 | 0.2246 | — | — |
