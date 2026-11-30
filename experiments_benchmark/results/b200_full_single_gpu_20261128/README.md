@@ -47,10 +47,6 @@ Tier‑1 的单卡跟踪任务可用显存常驻缓冲区。B200 实测和复现
 | tapvid3d_adt | 156 |
 | tapvid3d_drivetrack | 56 |
 
-当前单卡运行项为 `tapvid3d_adt`，方法 `asymstream-tier1`，使用 B200 GPU 1，已处理 5/156 个场景。
-
-最新单场景结果为 `adt/Apartment_release_clean_seq136_5.npz`（300 帧，AJ‑3D 32.22%，APD‑3D 52.55%，FPS 0.07）。
-
 | 数据 | 方法 | 已计分 / 场景数 | OOM | ATE RMSE ↓ | AbsRel ↓ | AJ‑3D ↑ | APD‑3D ↑ |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | sintel | asymstream-tier1 | 21/21 | 0 | 0.0867 | 0.2246 | — | — |
