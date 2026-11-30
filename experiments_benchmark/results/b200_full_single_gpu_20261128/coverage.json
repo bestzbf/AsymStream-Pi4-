@@ -22444,17 +22444,17 @@
     "started_utc": "2026-11-30T11:38:07+00:00",
     "priority": "P1",
     "code_revision": "9eaf86e117e7e13bcf324382b7856ad3fba911ab",
-    "attempted_scenes": 7,
+    "attempted_scenes": 8,
     "total_scenes": 13,
     "latest_scene": {
-      "seq": "test/dancingroom1_3rd1",
-      "T": 3610,
+      "seq": "test/dancingroom1_3rd2",
+      "T": 3200,
       "oom": false,
-      "fps": 3.7808583505233337,
-      "seconds": 954.8096398534253,
-      "ate_rmse": 0.08167543382347182,
-      "abs_rel": 0.05303542953595674,
-      "peak_vram_gib": 123.64593982696533
+      "fps": 4.100165902801064,
+      "seconds": 780.4562244210392,
+      "ate_rmse": 0.05864550986131284,
+      "abs_rel": 0.04234205624034971,
+      "peak_vram_gib": 109.81564998626709
     }
   },
   "queue_progress": {
