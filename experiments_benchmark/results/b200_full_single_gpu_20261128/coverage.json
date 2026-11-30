@@ -18919,6 +18919,8 @@
     "method": "pi4-joint",
     "gpu": 0,
     "started_utc": "2026-11-30T02:33:53+00:00",
+    "priority": "P0",
+    "code_revision": "bf35d562ccd695afd9773b53c02832397a44bc6c",
     "attempted_scenes": 2,
     "total_scenes": 4,
     "latest_scene": {
@@ -18928,7 +18930,22 @@
       "fps": 6.6042127112232825,
       "seconds": 137.33658191515133,
       "ate_rmse": 0.03034970348502613,
-      "abs_rel": 0.0764602105932619
+      "abs_rel": 0.0764602105932619,
+      "peak_vram_gib": 42.599369525909424
+    }
+  },
+  "queue_progress": {
+    "P0": {
+      "total": 21,
+      "complete": 0
+    },
+    "P1": {
+      "total": 9,
+      "complete": 0
+    },
+    "P2": {
+      "total": 8,
+      "complete": 0
     }
   },
   "runtime_telemetry": {
@@ -19054,6 +19071,160 @@
           "min": 0,
           "max": 1289
         }
+      }
+    }
+  },
+  "adt_legacy_comparison": {
+    "num_sequences": 6,
+    "legacy_project_revision": "22f0a97",
+    "legacy_tracker_window_on_gpu": true,
+    "legacy_pi4_tracking_source_sha256": "dfda96ed7c220d52e32e6a263d8c50e5eb6417e3afe38a020a9fee82ace96a91",
+    "per_sequence": [
+      {
+        "seq": "adt/Apartment_release_clean_seq131_1.npz",
+        "T": 300,
+        "input_sha256": "11d9484ae968846b360e7f585ac461ca691846862a929269a073c7266c305c42",
+        "gt_sha256": "48a9e4ce3b628ec56b0aa5464b8447692efddcb2c4606f0a5d1cc8fbcedab531",
+        "input_hw": [
+          512,
+          512
+        ],
+        "legacy_tier1": {
+          "aj_3d": 0.3094834629189348,
+          "apd_3d": 0.7964118381089162,
+          "oa": 0.4939178247279027,
+          "seconds": 4473.318265840877
+        },
+        "omega_tapip3d": {
+          "aj_3d": 0.8822930391478148,
+          "apd_3d": 0.9681067972594356,
+          "oa": 0.9674914322298799,
+          "seconds": 64.24459279887378
+        }
+      },
+      {
+        "seq": "adt/Apartment_release_clean_seq131_6.npz",
+        "T": 300,
+        "input_sha256": "967a2af57076ba981e362406128dad557af5c2b979f0a39d62dd57b75c2efa86",
+        "gt_sha256": "38ede652de3e856459a79b6e8772741555ea2c9f581554d51466e6752d02da45",
+        "input_hw": [
+          512,
+          512
+        ],
+        "legacy_tier1": {
+          "aj_3d": 0.2128373673509177,
+          "apd_3d": 0.7671881267549138,
+          "oa": 0.3418053339411899,
+          "seconds": 4066.6204366013408
+        },
+        "omega_tapip3d": {
+          "aj_3d": 0.7772027607143703,
+          "apd_3d": 0.8951965503409547,
+          "oa": 0.9559747232986349,
+          "seconds": 54.320728017017245
+        }
+      },
+      {
+        "seq": "adt/Apartment_release_clean_seq134_4.npz",
+        "T": 300,
+        "input_sha256": "1acb0251b756b28d58418bcb53134575f23b155c0a979b7a4649bc0fbf62d483",
+        "gt_sha256": "c7eb50f8ae210ce6901663604cdd26c595c077f91f47b2e5b3230a8d2fac986d",
+        "input_hw": [
+          512,
+          512
+        ],
+        "legacy_tier1": {
+          "aj_3d": 0.1028681082093045,
+          "apd_3d": 0.24009780990856902,
+          "oa": 0.568339345930937,
+          "seconds": 4305.4023131821305
+        },
+        "omega_tapip3d": {
+          "aj_3d": 0.7222894134976936,
+          "apd_3d": 0.8509759727833298,
+          "oa": 0.9351331888463429,
+          "seconds": 54.204996263142675
+        }
+      },
+      {
+        "seq": "adt/Apartment_release_clean_seq136_2.npz",
+        "T": 300,
+        "input_sha256": "b95dd297ad490143e464c8da47180f6cc64925ae6b73dbe9bc126ebc0213faed",
+        "gt_sha256": "d46974544170fc12f8842e81746fc3c78fa8ace416437bc542d8a051842bef41",
+        "input_hw": [
+          512,
+          512
+        ],
+        "legacy_tier1": {
+          "aj_3d": 0.30957834902859077,
+          "apd_3d": 0.6539447247399205,
+          "oa": 0.6571978618387367,
+          "seconds": 4010.008886846248
+        },
+        "omega_tapip3d": {
+          "aj_3d": 0.5761858968068612,
+          "apd_3d": 0.6884314863597802,
+          "oa": 0.9338617295075812,
+          "seconds": 53.73878482496366
+        }
+      },
+      {
+        "seq": "adt/Apartment_release_clean_seq136_5.npz",
+        "T": 300,
+        "input_sha256": "14db80ebcb53e3aad1df36303a97380d026ae16052cbc6d54db6c163e168daf2",
+        "gt_sha256": "7830d3769831e075217d0958798ae4641fdf77ef3d28cb236a58cfa0a5a4d145",
+        "input_hw": [
+          512,
+          512
+        ],
+        "legacy_tier1": {
+          "aj_3d": 0.32217153028244877,
+          "apd_3d": 0.5254859708193041,
+          "oa": 0.6669775353830772,
+          "seconds": 4284.582218188327
+        },
+        "omega_tapip3d": {
+          "aj_3d": 0.485810596675214,
+          "apd_3d": 0.6519566030677142,
+          "oa": 0.8614445696209142,
+          "seconds": 54.89662371901795
+        }
+      },
+      {
+        "seq": "adt/Apartment_release_clean_seq141_3.npz",
+        "T": 300,
+        "input_sha256": "1bbbc9c63e886b9b192a58bce2a254aab3644d58293c1c7ba70f6d9f9f861d46",
+        "gt_sha256": "40f2359fd81e5d66ec09e85221c87354aa3c0b80bd502ecdeac7adfb4c4c40d2",
+        "input_hw": [
+          512,
+          512
+        ],
+        "legacy_tier1": {
+          "aj_3d": 0.26450687340938794,
+          "apd_3d": 0.8006058086357427,
+          "oa": 0.4471176328307668,
+          "seconds": 4012.1515605919994
+        },
+        "omega_tapip3d": {
+          "aj_3d": 0.822057035481375,
+          "apd_3d": 0.9434816178654154,
+          "oa": 0.9563653954688381,
+          "seconds": 55.32594232726842
+        }
+      }
+    ],
+    "means": {
+      "legacy_tier1": {
+        "aj_3d": 0.2535742818665974,
+        "apd_3d": 0.6306223798278944,
+        "oa": 0.5292259224421018,
+        "seconds": 4192.013946875154
+      },
+      "omega_tapip3d": {
+        "aj_3d": 0.7109731237205548,
+        "apd_3d": 0.8330248379461049,
+        "oa": 0.9350451731620318,
+        "seconds": 56.12194465838062
       }
     }
   }

@@ -47,29 +47,33 @@ Tier‑1 的单卡跟踪任务可用显存常驻缓冲区。B200 实测和复现
 | tapvid3d_adt | 156 |
 | tapvid3d_drivetrack | 56 |
 
+单卡补评进度为 P0 0/21 · P1 0/9 · P2 0/8。
+
 当前单卡运行项为 `tum_dynamics`，方法 `pi4-joint`，使用 B200 GPU 0，已处理 2/4 个场景。
 
 最新单场景结果为 `rgbd_dataset_freiburg3_walking_rpy`（907 帧，ATE RMSE 0.0303，AbsRel 0.0765，FPS 6.60）。
 
-| 数据 | 方法 | 已计分 / 场景数 | OOM | ATE RMSE ↓ | AbsRel ↓ | AJ‑3D ↑ | APD‑3D ↑ |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| sintel | asymstream-tier1 | 21/21 | 0 | 0.0867 | 0.2246 | — | — |
-| tum_dynamics | asymstream-tier1 | 4/4 | 0 | 0.0599 | 0.0666 | — | — |
-| bonn | asymstream-tier1 | 8/8 | 0 | 0.1662 | 0.0805 | — | — |
-| tum_long | asymstream-tier1 | 2/2 | 0 | 0.0822 | 0.0448 | — | — |
-| pointodyssey_sample | asymstream-tier1 | 2/2 | 0 | 0.1534 | 0.0527 | 49.58% | 82.00% |
-| sintel | pi4-joint | 21/21 | 0 | 0.0218 | 0.1995 | — | — |
-| sintel | lingbot-map-v2-causal | 21/21 | 0 | 0.0518 | 0.4538 | — | — |
-| sintel | infinitevggt | 21/21 | 0 | 0.1704 | 0.2904 | — | — |
-| sintel | streamvggt | 21/21 | 0 | 0.1704 | 0.2904 | — | — |
-| sintel | cut3r | 21/21 | 0 | 0.1528 | 0.6888 | — | — |
-| sintel | page4d | 21/21 | 0 | 0.1014 | 0.2253 | — | — |
-| sintel | monst3r | 21/21 | 0 | 0.1056 | 0.4161 | — | — |
-| pointodyssey_test | asymstream-tier1 | 13/13 | 0 | 0.1489 | 0.0627 | 51.03% | 77.43% |
-| tapvid3d_pstudio | omega-tapip3d | 156/156 | 0 | — | — | 72.22% | 86.22% |
-| tapvid3d_adt | omega-tapip3d | 156/156 | 0 | — | — | 72.67% | 82.59% |
-| tapvid3d_drivetrack | omega-tapip3d | 56/56 | 0 | — | — | 77.79% | 86.45% |
-| tapvid3d_pstudio | asymstream-tier1 | 156/156 | 0 | — | — | 73.25% | 87.40% |
+旧版 ADT 归档 6 段，平均 69.9 分钟每段。同场景 AJ-3D 为 25.36% / 71.10%，APD-3D 为 63.06% / 83.30%，OA 为 52.92% / 93.50%（旧 Tier-1 / VGGT-Ω + TAPIP3D）。加速版独立计分。
+
+| 数据 | 方法 | 已计分 / 场景数 | OOM | 峰值显存 GiB | 剪枝场景数 | ATE RMSE ↓ | AbsRel ↓ | AJ‑3D ↑ | APD‑3D ↑ |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| sintel | asymstream-tier1 | 21/21 | 0 | 3.2 | — | 0.0867 | 0.2246 | — | — |
+| tum_dynamics | asymstream-tier1 | 4/4 | 0 | 5.0 | — | 0.0599 | 0.0666 | — | — |
+| bonn | asymstream-tier1 | 8/8 | 0 | 5.0 | — | 0.1662 | 0.0805 | — | — |
+| tum_long | asymstream-tier1 | 2/2 | 0 | 5.0 | — | 0.0822 | 0.0448 | — | — |
+| pointodyssey_sample | asymstream-tier1 | 2/2 | 0 | 4.9 | — | 0.1534 | 0.0527 | 49.58% | 82.00% |
+| sintel | pi4-joint | 21/21 | 0 | 3.2 | — | 0.0218 | 0.1995 | — | — |
+| sintel | lingbot-map-v2-causal | 21/21 | 0 | 8.6 | — | 0.0518 | 0.4538 | — | — |
+| sintel | infinitevggt | 21/21 | 0 | 11.0 | — | 0.1704 | 0.2904 | — | — |
+| sintel | streamvggt | 21/21 | 0 | 10.0 | — | 0.1704 | 0.2904 | — | — |
+| sintel | cut3r | 21/21 | 0 | 3.8 | — | 0.1528 | 0.6888 | — | — |
+| sintel | page4d | 21/21 | 0 | 13.0 | — | 0.1014 | 0.2253 | — | — |
+| sintel | monst3r | 21/21 | 0 | 18.5 | — | 0.1056 | 0.4161 | — | — |
+| pointodyssey_test | asymstream-tier1 | 13/13 | 0 | 4.9 | — | 0.1489 | 0.0627 | 51.03% | 77.43% |
+| tapvid3d_pstudio | omega-tapip3d | 156/156 | 0 | 15.7 | — | — | — | 72.22% | 86.22% |
+| tapvid3d_adt | omega-tapip3d | 156/156 | 0 | 26.9 | — | — | — | 72.67% | 82.59% |
+| tapvid3d_drivetrack | omega-tapip3d | 56/56 | 0 | 19.6 | — | — | — | 77.79% | 86.45% |
+| tapvid3d_pstudio | asymstream-tier1 | 156/156 | 0 | 4.9 | — | — | — | 73.25% | 87.40% |
 
 | 运行采样 | 秒数 | 平均功耗 | 峰值功耗 | 平均 SM 利用率 |
 | --- | ---: | ---: | ---: | ---: |
