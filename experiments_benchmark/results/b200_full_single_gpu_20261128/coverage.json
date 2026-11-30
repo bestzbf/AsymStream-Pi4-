@@ -21751,6 +21751,117 @@
           ]
         }
       ]
+    },
+    {
+      "group": "tum_long",
+      "schema": "asymstream-full-scene-eval-v1",
+      "manifest_sha256": "5a9328a648e58c194dd465e5afac2f982c226215555c8687e9c9dc3cb0bd186c",
+      "config_sha256": "652d31c81245e2fd455099364d5ac958182d94cadff3e34b484319b0c3089a14",
+      "method": "pi4-joint",
+      "dataset": "tum_long",
+      "split": "test",
+      "protocol": {
+        "rgb_long_edge": 512,
+        "all_frames": true,
+        "pose_alignment": "sim3_full_seq",
+        "depth_alignment": "scale_only_seq",
+        "tapvid_query_mode": "query_first",
+        "tapvid_alignment": "median",
+        "tapvid_coordinate_frame": "camera"
+      },
+      "gpu": "NVIDIA B200",
+      "torch": "2.11.0+cu128",
+      "source_revision": "9eaf86e117e7e13bcf324382b7856ad3fba911ab",
+      "source_scope": {
+        "dataset": "tum_long",
+        "split": "test",
+        "sequences": [
+          "rgbd_dataset_freiburg2_desk",
+          "rgbd_dataset_freiburg3_long_office_household"
+        ],
+        "num_sequences": 2,
+        "sources": [
+          {
+            "name": "rgbd_dataset_freiburg2_desk.tgz",
+            "url": "https://cvg.cit.tum.de/rgbd/dataset/freiburg2/rgbd_dataset_freiburg2_desk.tgz",
+            "bytes": 1893351095,
+            "sha256": "1a0756d72510a26e26e2a02bf0b6c69c2796619fca531e176fc2e5110173807c"
+          },
+          {
+            "name": "rgbd_dataset_freiburg3_long_office_household.tgz",
+            "url": "https://cvg.cit.tum.de/rgbd/dataset/freiburg3/rgbd_dataset_freiburg3_long_office_household.tgz",
+            "bytes": 1483556251,
+            "sha256": "c7cd8e1afb87c80e5744a356214819b110fa09b4744fa4ba0cc2382f9ba59e9c"
+          }
+        ]
+      },
+      "num_sequences": 2,
+      "num_scored": 2,
+      "num_oom": 0,
+      "total_frames": 4918,
+      "means": {
+        "abs_rel": 0.02467124587940818,
+        "ate_rmse": 0.013177008777496904,
+        "delta_125": 0.9857374199016223,
+        "delta_125_2": 0.9918925183452352,
+        "delta_125_3": 0.9963486849521512,
+        "depth_scale": 1.2927801039345863,
+        "fps": 3.100900426091493,
+        "peak_vram_gib": 112.28703737258911,
+        "rpe_rot_deg": 0.25773180844971444,
+        "rpe_trans": 0.004945391253450501,
+        "sim3_scale": 1.27738484722799
+      },
+      "per_sequence": [
+        {
+          "seq": "rgbd_dataset_freiburg2_desk",
+          "T": 2334,
+          "oom": false,
+          "peak_vram_gib": 106.67430639266968,
+          "fps": 3.186823832455643,
+          "num_chunks": 1,
+          "ate_rmse": 0.01331879578717244,
+          "rpe_trans": 0.005049896648302792,
+          "rpe_rot_deg": 0.29744890160904425,
+          "sim3_scale": 1.182875356856932,
+          "abs_rel": 0.025998043217381164,
+          "delta_125": 0.9834271083209345,
+          "delta_125_2": 0.9900164449617095,
+          "delta_125_3": 0.9955760742705302,
+          "depth_scale": 1.2239134594372125,
+          "seconds": 732.3906568759121,
+          "input_sha256": "5f681afa309da4c6c85fcda93cf7841c0203901cc6a18db362a5121003651811",
+          "gt_sha256": "7b3d11b8034443d5e7794a2e6e8826f6c6216624c3cdf04d237ed18d3adab9a6",
+          "input_hw": [
+            384,
+            512
+          ]
+        },
+        {
+          "seq": "rgbd_dataset_freiburg3_long_office_household",
+          "T": 2584,
+          "oom": false,
+          "peak_vram_gib": 117.89976835250854,
+          "fps": 3.0149770197273424,
+          "num_chunks": 1,
+          "ate_rmse": 0.01303522176782137,
+          "rpe_trans": 0.00484088585859821,
+          "rpe_rot_deg": 0.21801471529038466,
+          "sim3_scale": 1.371894337599048,
+          "abs_rel": 0.023344448541435192,
+          "delta_125": 0.9880477314823102,
+          "delta_125_2": 0.9937685917287609,
+          "delta_125_3": 0.9971212956337723,
+          "depth_scale": 1.36164674843196,
+          "seconds": 857.0546253230423,
+          "input_sha256": "28e3e56c7e376139e6d052e4428fa3cd9e467b7d3006bd9af1d074c39e19b4fe",
+          "gt_sha256": "6ac66548669a27406897acc5bb34bf7a670cffd0bbcdf1cb9b489dadb86c5962",
+          "input_hw": [
+            384,
+            512
+          ]
+        }
+      ]
     }
   ],
   "failed_jobs": [
@@ -21758,28 +21869,18 @@
   ],
   "active_job": {
     "group": "tum_long",
-    "method": "pi4-joint",
-    "gpu": 0,
-    "started_utc": "2026-11-30T08:37:21+00:00",
+    "method": "lingbot-map-v2-causal",
+    "gpu": 1,
+    "started_utc": "2026-11-30T09:07:04+00:00",
     "priority": "P0",
     "code_revision": "9eaf86e117e7e13bcf324382b7856ad3fba911ab",
-    "attempted_scenes": 1,
-    "total_scenes": 2,
-    "latest_scene": {
-      "seq": "rgbd_dataset_freiburg2_desk",
-      "T": 2334,
-      "oom": false,
-      "fps": 3.186823832455643,
-      "seconds": 732.3906568759121,
-      "ate_rmse": 0.01331879578717244,
-      "abs_rel": 0.025998043217381164,
-      "peak_vram_gib": 106.67430639266968
-    }
+    "attempted_scenes": 0,
+    "total_scenes": 2
   },
   "queue_progress": {
     "P0": {
       "total": 21,
-      "complete": 13
+      "complete": 14
     },
     "P1": {
       "total": 9,
