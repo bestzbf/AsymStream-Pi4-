@@ -22819,16 +22819,16 @@
     "started_utc": "2026-11-30T13:40:15+00:00",
     "priority": "P1",
     "code_revision": "9eaf86e117e7e13bcf324382b7856ad3fba911ab",
-    "attempted_scenes": 9,
+    "attempted_scenes": 10,
     "total_scenes": 13,
     "latest_scene": {
-      "seq": "test/dancingroom3_3rd",
-      "T": 1200,
+      "seq": "test/egobody_egocentric",
+      "T": 1149,
       "oom": false,
-      "fps": 17.13245263643773,
-      "seconds": 70.04251086898148,
-      "ate_rmse": 0.08129808317614037,
-      "abs_rel": 0.04837008590079226,
+      "fps": 15.853589297404502,
+      "seconds": 72.47570114536211,
+      "ate_rmse": 0.04042938659710422,
+      "abs_rel": 0.03153320289974232,
       "peak_vram_gib": 9.631560325622559
     }
   },
