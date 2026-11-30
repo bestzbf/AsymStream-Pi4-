@@ -24270,13 +24270,13 @@
     "started_utc": "2026-11-30T22:57:28+00:00",
     "priority": "P1",
     "code_revision": "9eaf86e117e7e13bcf324382b7856ad3fba911ab",
-    "attempted_scenes": 11,
+    "attempted_scenes": 12,
     "total_scenes": 13,
     "latest_scene": {
-      "seq": "test/seminar_g110_0315_3rd",
+      "seq": "test/seminar_g110_0315_ego1",
       "T": 2540,
       "oom": true,
-      "seconds": 272.52323066676036,
+      "seconds": 272.3512555719353,
       "peak_vram_gib": 177.41020488739014
     }
   },
