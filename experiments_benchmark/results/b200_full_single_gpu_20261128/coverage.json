@@ -23883,6 +23883,381 @@
           ]
         }
       ]
+    },
+    {
+      "group": "pointodyssey_test",
+      "schema": "asymstream-full-scene-eval-v1",
+      "manifest_sha256": "a46ed72ac9170379ab9a02b8bf9e79cdc842ef7393dca521fcb0faf82f49d15a",
+      "config_sha256": "652d31c81245e2fd455099364d5ac958182d94cadff3e34b484319b0c3089a14",
+      "method": "cut3r",
+      "dataset": "pointodyssey",
+      "split": "test",
+      "protocol": {
+        "rgb_long_edge": 512,
+        "all_frames": true,
+        "pose_alignment": "sim3_full_seq",
+        "depth_alignment": "scale_only_seq",
+        "tapvid_query_mode": "query_first",
+        "tapvid_alignment": "median",
+        "tapvid_coordinate_frame": "camera"
+      },
+      "gpu": "NVIDIA B200",
+      "torch": "2.11.0+cu128",
+      "source_revision": "9eaf86e117e7e13bcf324382b7856ad3fba911ab",
+      "source_scope": {
+        "dataset": "pointodyssey",
+        "split": "test",
+        "sequences": [
+          "ani12_new_f",
+          "ani14_new_",
+          "ani2",
+          "anima5_s",
+          "cab_e_3rd",
+          "dancingroom1_3rd",
+          "dancingroom1_3rd1",
+          "dancingroom1_3rd2",
+          "dancingroom3_3rd",
+          "egobody_egocentric",
+          "seminar_g110_0315_3rd",
+          "seminar_g110_0315_ego1",
+          "seminar_g110_0315_ego2"
+        ],
+        "num_sequences": 13,
+        "sources": [
+          "Existing official test split (https://huggingface.co/datasets/aharley/pointodyssey/resolve/4a2ec9492ca732dc3611adbb2a94248cc2bbe3eb/test.tar.gz)"
+        ]
+      },
+      "num_sequences": 13,
+      "num_scored": 13,
+      "num_oom": 0,
+      "total_frames": 29799,
+      "means": {
+        "abs_rel": 0.15889573910398033,
+        "ate_rmse": 1.6968656422617034,
+        "delta_125": 0.8111829049980935,
+        "delta_125_2": 0.9471516027721627,
+        "delta_125_3": 0.9751301426342865,
+        "depth_scale": 1.0929849473648372,
+        "fps": 25.242112729320226,
+        "peak_vram_gib": 36.78076725739699,
+        "rpe_rot_deg": 1.5251858830829736,
+        "rpe_trans": 0.03050346600789651,
+        "sim3_scale": 0.6844615921399828
+      },
+      "per_sequence": [
+        {
+          "seq": "test/ani12_new_f",
+          "T": 1321,
+          "oom": false,
+          "peak_vram_gib": 22.55097532272339,
+          "fps": 24.858248364087853,
+          "num_chunks": 1,
+          "ate_rmse": 1.533100032134153,
+          "rpe_trans": 0.03797769435597895,
+          "rpe_rot_deg": 0.7060591145516416,
+          "sim3_scale": 1.435713386541276,
+          "abs_rel": 0.22281031961203165,
+          "delta_125": 0.5799287936020162,
+          "delta_125_2": 0.8486325204186485,
+          "delta_125_3": 0.9622855682737534,
+          "depth_scale": 1.1519245976771655,
+          "seconds": 53.141314731910825,
+          "input_sha256": "b3cfab3b9da3acbe1656b6341f8f38756b2ce60d46aa131620891f7d1c074f0a",
+          "gt_sha256": "36de2631e8e28e73d698f39dff9676b4229120e73eabb105d87bf49407b5481b",
+          "input_hw": [
+            288,
+            512
+          ]
+        },
+        {
+          "seq": "test/ani14_new_",
+          "T": 1753,
+          "oom": false,
+          "peak_vram_gib": 28.88033628463745,
+          "fps": 25.63270918381236,
+          "num_chunks": 1,
+          "ate_rmse": 2.8562561126420203,
+          "rpe_trans": 0.02659205298016007,
+          "rpe_rot_deg": 0.6721479873739744,
+          "sim3_scale": 1.1246487910701297,
+          "abs_rel": 0.16259346022884696,
+          "delta_125": 0.7297321408989396,
+          "delta_125_2": 0.9772983957164934,
+          "delta_125_3": 0.9937997172200854,
+          "depth_scale": 1.0301266727724392,
+          "seconds": 68.38918147236109,
+          "input_sha256": "8731f7fde78e831b2b2637bd87d76ed38c00f2c969232cb4e1862f8e3b122bfd",
+          "gt_sha256": "29d1dc585461e641511d7e6ac6dceea8969702a6995ec0f73363f85530fb07d6",
+          "input_hw": [
+            288,
+            512
+          ]
+        },
+        {
+          "seq": "test/ani2",
+          "T": 1451,
+          "oom": false,
+          "peak_vram_gib": 24.455644130706787,
+          "fps": 24.63481972481647,
+          "num_chunks": 1,
+          "ate_rmse": 0.5205763352751087,
+          "rpe_trans": 0.026640070642398997,
+          "rpe_rot_deg": 0.6942717966908273,
+          "sim3_scale": 1.2354479364317101,
+          "abs_rel": 0.23973052011394752,
+          "delta_125": 0.6638944661213871,
+          "delta_125_2": 0.8538937676688468,
+          "delta_125_3": 0.9184359311463557,
+          "depth_scale": 1.1700251411466516,
+          "seconds": 58.900370134972036,
+          "input_sha256": "8386408a2e399e6b9b23205e5bd8bc42ba43f42284d70d3a15cc9797ebe6ba90",
+          "gt_sha256": "959fc12a6cc3182e1c1e2b94c09d73ec20d48bfc387b8b8941e4cf19a94f76ff",
+          "input_hw": [
+            288,
+            512
+          ]
+        },
+        {
+          "seq": "test/anima5_s",
+          "T": 1171,
+          "oom": false,
+          "peak_vram_gib": 20.353280544281006,
+          "fps": 26.452519222586524,
+          "num_chunks": 1,
+          "ate_rmse": 1.4958589342164026,
+          "rpe_trans": 0.10482937422017503,
+          "rpe_rot_deg": 1.5357897308864112,
+          "sim3_scale": 2.3015994807152493,
+          "abs_rel": 0.14356747006420267,
+          "delta_125": 0.8358525947231441,
+          "delta_125_2": 0.9797635833674211,
+          "delta_125_3": 0.9906085878563811,
+          "depth_scale": 1.25380923002107,
+          "seconds": 44.26799542782828,
+          "input_sha256": "27d40b68091b8c92b6679b96528df0a5b842108ecfd4d8b8e61ce590d8005ac1",
+          "gt_sha256": "1c70a27c15fba72b96a74ac92278fdee1e641373169701b1059c9b9ca6a69819",
+          "input_hw": [
+            288,
+            512
+          ]
+        },
+        {
+          "seq": "test/cab_e_3rd",
+          "T": 2999,
+          "oom": false,
+          "peak_vram_gib": 47.13585424423218,
+          "fps": 24.25894454859138,
+          "num_chunks": 1,
+          "ate_rmse": 2.936666143672711,
+          "rpe_trans": 0.02418669939155349,
+          "rpe_rot_deg": 4.53372752452564,
+          "sim3_scale": 0.5277651699723316,
+          "abs_rel": 0.1476204621112362,
+          "delta_125": 0.8083071647032785,
+          "delta_125_2": 0.9187056698919572,
+          "delta_125_3": 0.952467385450512,
+          "depth_scale": 1.2038625696629899,
+          "seconds": 123.62450452009216,
+          "input_sha256": "107a4761bbfe980de7e8489a6cd879d5dbac0bbc49c0f9f5651cdb1360ff2eb4",
+          "gt_sha256": "6c19f530428de64dbfcc73727205f8fee6f3cc6edf5d7f0fbc9987f8596f7603",
+          "input_hw": [
+            288,
+            512
+          ]
+        },
+        {
+          "seq": "test/dancingroom1_3rd",
+          "T": 4325,
+          "oom": false,
+          "peak_vram_gib": 66.56347608566284,
+          "fps": 25.064485978352476,
+          "num_chunks": 1,
+          "ate_rmse": 9.263538934536341e-05,
+          "rpe_trans": 1.298397001358353e-05,
+          "rpe_rot_deg": 0.07510116971412682,
+          "sim3_scale": 0.001,
+          "abs_rel": 0.0707065105670063,
+          "delta_125": 0.9798359603002985,
+          "delta_125_2": 0.9936182150359304,
+          "delta_125_3": 0.9979507299533272,
+          "depth_scale": 1.211322938324904,
+          "seconds": 172.55490512493998,
+          "input_sha256": "559245b4fafe378015d74ea03c2c26d96caa41db1c36a2c07875c17b3784db66",
+          "gt_sha256": "8c86c54f6191dd66a52d22d0f976cc7f9e8c9d8df3183c8bc5297c01264470c6",
+          "input_hw": [
+            288,
+            512
+          ]
+        },
+        {
+          "seq": "test/dancingroom1_3rd1",
+          "T": 3610,
+          "oom": false,
+          "peak_vram_gib": 56.08779764175415,
+          "fps": 24.01922784057008,
+          "num_chunks": 1,
+          "ate_rmse": 3.8498420277520813,
+          "rpe_trans": 0.0238427316407356,
+          "rpe_rot_deg": 3.9816548024650995,
+          "sim3_scale": 0.1412060720420984,
+          "abs_rel": 0.12801550385650232,
+          "delta_125": 0.8994994419612993,
+          "delta_125_2": 0.9809678286960516,
+          "delta_125_3": 0.9917485019134973,
+          "depth_scale": 0.9404671233689738,
+          "seconds": 150.29625531518832,
+          "input_sha256": "2d7c0b552b1df70778aa8b704d6c7de87453a13891ffb1fa668d3cd46c49ed0b",
+          "gt_sha256": "d66f6f9cda6884622055af6085493ca6c8b120a3627e93217b644146d516149d",
+          "input_hw": [
+            288,
+            512
+          ]
+        },
+        {
+          "seq": "test/dancingroom1_3rd2",
+          "T": 3200,
+          "oom": false,
+          "peak_vram_gib": 50.08076524734497,
+          "fps": 24.481885838238743,
+          "num_chunks": 1,
+          "ate_rmse": 3.6249808745604657,
+          "rpe_trans": 0.03543984318271032,
+          "rpe_rot_deg": 0.9509385539662952,
+          "sim3_scale": 0.269637076553146,
+          "abs_rel": 0.13012627675139507,
+          "delta_125": 0.8700994382212454,
+          "delta_125_2": 0.9728652420133551,
+          "delta_125_3": 0.995374052271017,
+          "depth_scale": 1.0123047131562717,
+          "seconds": 130.7088849749416,
+          "input_sha256": "a0fea8fe4fb5b848b2952b587f7c96bd0dc70120c41ce99ea54e27ae3d1ec5f3",
+          "gt_sha256": "ea9949202a0e4ba927bdd6d75864d3620ca94650ecab64066a56f4bca6f26efc",
+          "input_hw": [
+            288,
+            512
+          ]
+        },
+        {
+          "seq": "test/dancingroom3_3rd",
+          "T": 1200,
+          "oom": false,
+          "peak_vram_gib": 20.778168201446533,
+          "fps": 25.874985411348483,
+          "num_chunks": 1,
+          "ate_rmse": 2.055075030057269,
+          "rpe_trans": 0.04184424890837336,
+          "rpe_rot_deg": 0.692134892317953,
+          "sim3_scale": 0.656848521429551,
+          "abs_rel": 0.1069455840218986,
+          "delta_125": 0.8960657102433949,
+          "delta_125_2": 0.9817328391172961,
+          "delta_125_3": 0.9945417375643955,
+          "depth_scale": 1.1175470491937185,
+          "seconds": 46.37683774204925,
+          "input_sha256": "1c7eed158134e3a0c5551dfee20e1bf9cb933fc8f0e8de472894651df4732dd2",
+          "gt_sha256": "7d39ff35437fb144ab9d6c5c679af902ce0ba90ccf906c598a79cae191b95ae4",
+          "input_hw": [
+            288,
+            512
+          ]
+        },
+        {
+          "seq": "test/egobody_egocentric",
+          "T": 1149,
+          "oom": false,
+          "peak_vram_gib": 20.030951976776123,
+          "fps": 27.491430441038897,
+          "num_chunks": 1,
+          "ate_rmse": 0.25835261896678663,
+          "rpe_trans": 0.006518470018967803,
+          "rpe_rot_deg": 0.722567594162263,
+          "sim3_scale": 0.15750996639073778,
+          "abs_rel": 0.1220063596480309,
+          "delta_125": 0.9758911603056719,
+          "delta_125_2": 0.9980886987192871,
+          "delta_125_3": 0.9996450765846832,
+          "depth_scale": 1.021461358431419,
+          "seconds": 41.79484230419621,
+          "input_sha256": "4d4cbc42f2117c07eaed9d91465cc2e802c0d3d61de097a74368bf1e195d8e2f",
+          "gt_sha256": "31a689d9e99e17852add33204079f04abf230e9875ac0df0ae3bda6c26449900",
+          "input_hw": [
+            288,
+            512
+          ]
+        },
+        {
+          "seq": "test/seminar_g110_0315_3rd",
+          "T": 2540,
+          "oom": false,
+          "peak_vram_gib": 40.410908222198486,
+          "fps": 24.807525175629653,
+          "num_chunks": 1,
+          "ate_rmse": 1.9913056287627542,
+          "rpe_trans": 0.03522539756783862,
+          "rpe_rot_deg": 2.958670341089229,
+          "sim3_scale": 0.6492765558223397,
+          "abs_rel": 0.15695099937237952,
+          "delta_125": 0.81653060019417,
+          "delta_125_2": 0.9063074055567037,
+          "delta_125_3": 0.932732417488239,
+          "depth_scale": 1.2045728916821052,
+          "seconds": 102.38828670000657,
+          "input_sha256": "76d3b9448b43fd8b561954f1a4e9b5890b7731de86ed91e215a62715bd3dd4f2",
+          "gt_sha256": "ac4e4a56d63e71227f3eb54b4584a988eb9bf3d02c28c3678a53521aab03e173",
+          "input_hw": [
+            288,
+            512
+          ]
+        },
+        {
+          "seq": "test/seminar_g110_0315_ego1",
+          "T": 2540,
+          "oom": false,
+          "peak_vram_gib": 40.410908222198486,
+          "fps": 24.60931494886653,
+          "num_chunks": 1,
+          "ate_rmse": 0.36665486923456164,
+          "rpe_trans": 0.012406810799206133,
+          "rpe_rot_deg": 1.4873033301832792,
+          "sim3_scale": 0.11186903100912156,
+          "abs_rel": 0.1887088747148078,
+          "delta_125": 0.6920034282753224,
+          "delta_125_2": 0.9687812769908256,
+          "delta_125_3": 0.9888525382773957,
+          "depth_scale": 1.0107956505655837,
+          "seconds": 103.21295027015731,
+          "input_sha256": "7c9bacae9842a568e93ce5dc6c7eb0529dea1338d27a373711ae4b3078612d48",
+          "gt_sha256": "5b5b5fa32bcd121aab627e3aec97a65c4a29793bced9f59935734ff64e691dae",
+          "input_hw": [
+            288,
+            512
+          ]
+        },
+        {
+          "seq": "test/seminar_g110_0315_ego2",
+          "T": 2540,
+          "oom": false,
+          "peak_vram_gib": 40.410908222198486,
+          "fps": 25.96136880322347,
+          "num_chunks": 1,
+          "ate_rmse": 0.570492106738487,
+          "rpe_trans": 0.021028680424542624,
+          "rpe_rot_deg": 0.817049642151919,
+          "sim3_scale": 0.2854787098420842,
+          "abs_rel": 0.24586226728945842,
+          "delta_125": 0.7977368654250484,
+          "delta_125_2": 0.9323153928452999,
+          "delta_125_3": 0.9582496102460812,
+          "depth_scale": 0.8805843797395938,
+          "seconds": 97.83767640497535,
+          "input_sha256": "1ca2bcbe9c8099740cf234ed8a54721f0d1abebe36f6a90a9925f7879cbcf906",
+          "gt_sha256": "b53b79468ca52832447d20a24443043a345f407193bce7f014941ec11b68d93e",
+          "input_hw": [
+            288,
+            512
+          ]
+        }
+      ]
     }
   ],
   "failed_jobs": [
@@ -23890,23 +24265,13 @@
   ],
   "active_job": {
     "group": "pointodyssey_test",
-    "method": "cut3r",
-    "gpu": 0,
-    "started_utc": "2026-11-30T22:20:42+00:00",
+    "method": "page4d",
+    "gpu": 1,
+    "started_utc": "2026-11-30T22:57:28+00:00",
     "priority": "P1",
     "code_revision": "9eaf86e117e7e13bcf324382b7856ad3fba911ab",
-    "attempted_scenes": 12,
-    "total_scenes": 13,
-    "latest_scene": {
-      "seq": "test/seminar_g110_0315_ego1",
-      "T": 2540,
-      "oom": false,
-      "fps": 24.60931494886653,
-      "seconds": 103.21295027015731,
-      "ate_rmse": 0.36665486923456164,
-      "abs_rel": 0.1887088747148078,
-      "peak_vram_gib": 40.410908222198486
-    }
+    "attempted_scenes": 0,
+    "total_scenes": 13
   },
   "queue_progress": {
     "P0": {
@@ -23915,7 +24280,7 @@
     },
     "P1": {
       "total": 9,
-      "complete": 4
+      "complete": 5
     },
     "P2": {
       "total": 8,
