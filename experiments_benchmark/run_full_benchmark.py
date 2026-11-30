@@ -9,6 +9,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
+import subprocess
 import tempfile
 import time
 
@@ -93,7 +94,8 @@ def score_sample(sample, infer, config, native, pass_queries, scratch):
                 output = infer(sample.rgb_tensor, args_xy, args_t)
         torch.cuda.synchronize()
     except torch.OutOfMemoryError:
-        return {"oom": True, "seconds": time.monotonic() - start}
+        return {"oom": True, "seconds": time.monotonic() - start,
+                "peak_vram_gib": torch.cuda.max_memory_allocated() / 2**30}
     elapsed = time.monotonic() - start
     if native:
         metrics = evaluate_sample(sample, output, config)
@@ -104,6 +106,7 @@ def score_sample(sample, infer, config, native, pass_queries, scratch):
             np.savez(prediction, **output, fps=len(sample.rgb_tensor) / max(elapsed, 1e-6),
                      peak_vram_gib=torch.cuda.max_memory_allocated() / 2**30, oom=False)
             metrics, _ = evaluate_external_sequence(sample, prediction, config)
+        metrics.update({key: output[key] for key in ("cache_eviction_calls", "cache_tokens_removed") if key in output})
     return {**metrics, "seconds": elapsed}
 
 
@@ -163,6 +166,12 @@ def run(args):
             "config_sha256": config_sha,
             "method": args.method, "dataset": dataset_name, "split": split, "protocol": protocol,
             "gpu": torch.cuda.get_device_name(), "torch": torch.__version__}
+    repo = Path(__file__).resolve().parents[1]
+    revision = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True
+    ) if (repo / ".git").exists() else None
+    if revision is not None and revision.returncode == 0:
+        plan["source_revision"] = revision.stdout.strip()
     if args.tracker_window_on_gpu:
         source = args.pi4_source or args.asset_root / "sources/pi4"
         head = source / "pi4/models/heads/tracking.py"
@@ -174,7 +183,9 @@ def run(args):
             raise ValueError("Existing output uses a different run plan")
     else:
         write_json(plan_path, plan)
-    archive = matched_original(args.reuse_report, dataset_name, split, args.method, protocol)
+    archive = {} if args.tracker_window_on_gpu else matched_original(
+        args.reuse_report, dataset_name, split, args.method, protocol
+    )
     infer = None
     rows = []
     for i, name in enumerate(names):
@@ -192,9 +203,6 @@ def run(args):
             prior = archive.get(name)
             if prior and all(prior.get(k) == v for k, v in identity.items()):
                 row = {**prior, "reused_matched_scene": True}
-                if args.tracker_window_on_gpu:
-                    for key in ("fps", "peak_vram_gib", "seconds"):
-                        row.pop(key, None)
             else:
                 if infer is None:
                     if native:

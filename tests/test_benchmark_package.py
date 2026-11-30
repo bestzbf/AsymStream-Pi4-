@@ -108,6 +108,43 @@ def test_eval_external_predictions_pose_depth_and_tracks(tmp_path: Path) -> None
     assert metrics["mte_2d"] < 1e-3
 
 
+def test_pointodyssey_camera_tracks_use_predicted_frame_zero(tmp_path: Path) -> None:
+    from matched_baseline_adapters import project_camera_tracks
+
+    poses = np.repeat(np.eye(4, dtype=np.float32)[None], 3, axis=0)
+    poses[:, 0, 3] = [10, 11, 12]
+    camera_tracks = np.array([[[0, 0, 2], [1, 0, 2], [2, 0, 2]]], dtype=np.float32)
+    world_tracks = camera_tracks.copy()
+    world_tracks[0, :, 0] += [0, 1, 2]
+    K = np.broadcast_to([[8, 0, 16], [0, 8, 12], [0, 0, 1]], (3, 3, 3))
+    pixels = project_camera_tracks(camera_tracks, K)
+    np.testing.assert_allclose(pixels, [[[16, 12], [20, 12], [24, 12]]])
+    visibility = np.ones((1, 3), dtype=bool)
+    sample = SequenceSample(
+        seq_name="test/scene",
+        dataset_name="pointodyssey",
+        rgb_tensor=torch.zeros((3, 3, 32, 32), dtype=torch.float32),
+        orig_hw=(32, 32),
+        scale_xy=(1.0, 1.0),
+        gt_tracks_2d=pixels,
+        gt_tracks_3d=world_tracks,
+        gt_visibs=visibility,
+        gt_valids=visibility,
+        query_frames=np.array([0]),
+    )
+    path = tmp_path / "pred.npz"
+    outputs = dict(tracks_3d=camera_tracks, camera_poses=poses,
+                   tracks_coord_frame="camera", visibility=visibility)
+    np.savez(path, **outputs)
+    metrics, _ = evaluate_external_sequence(sample, path, ExperimentConfig())
+    assert metrics["aj_3d"] == 1
+    assert "mte_2d" not in metrics
+
+    np.savez(path, **outputs, tracks_2d=pixels)
+    metrics, _ = evaluate_external_sequence(sample, path, ExperimentConfig())
+    assert metrics["mte_2d"] == 0
+
+
 def test_merge_multi_server_tables(tmp_path: Path) -> None:
     d1 = tmp_path / "srv1" / "bonn"
     d2 = tmp_path / "srv2" / "bonn"

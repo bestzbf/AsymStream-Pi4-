@@ -1,5 +1,6 @@
 """RGB-only adapters for the project benchmark's pose, depth and track contracts."""
 
+from functools import partial
 from pathlib import Path
 import sys
 
@@ -21,6 +22,16 @@ def pose_depth(poses, depth, hw):
     if depth.shape[-2:] != hw:
         depth = F.interpolate(depth[:, None], size=hw, mode="bilinear", align_corners=False)[:, 0]
     return dict(camera_poses=poses.float().cpu().numpy(), depths=depth.cpu().numpy())
+
+
+def project_camera_tracks(tracks, intrinsics):
+    """Project [N,T,3] camera tracks onto the prepared input image grid."""
+    homogeneous = np.einsum("tij,ntj->nti", intrinsics, tracks)
+    z = homogeneous[..., 2:3]
+    xy = np.full(tracks.shape[:-1] + (2,), np.nan, dtype=np.float32)
+    valid = np.isfinite(homogeneous).all(axis=-1, keepdims=True) & (z > 0)
+    np.divide(homogeneous[..., :2], z, out=xy, where=valid)
+    return xy
 
 
 def pi4_joint(root, _):
@@ -67,6 +78,7 @@ def omega_tracker(which):
             camera = world_to_camera_tracks(world, out.predicted_c2w[0]).astype(np.float32)
             visibility = np.asarray(out.metadata["query_view_visibility"], dtype=bool).T
             return dict(
+                tracks_2d=project_camera_tracks(camera, geo.K[0]),
                 tracks_3d=camera,
                 visibility=visibility,
                 camera_poses=np.asarray(out.predicted_c2w[0], dtype=np.float32),
@@ -83,6 +95,13 @@ def patch14_rgb(rgb):
     return F.interpolate(rgb.cuda(), size=hw, mode="bilinear", align_corners=False)
 
 
+def record_cache_eviction(evict, counts, key, value, budget, anchor_tokens):
+    pruned = evict(key, value, budget, anchor_tokens)
+    counts["cache_eviction_calls"] += 1
+    counts["cache_tokens_removed"] += key.shape[-2] - pruned[0].shape[-2]
+    return pruned
+
+
 def streaming_vggt(which):
     def build(root, _):
         sys.path.insert(0, str(root / "sources" / which / "src"))
@@ -95,8 +114,18 @@ def streaming_vggt(which):
         model.load_state_dict(state, strict=True)
         del state
         model.cuda().eval()
+        cache_counts = {}
+        if which == "infinitevggt":
+            for block in model.aggregator.global_blocks:
+                attn = block.attn
+                attn.eviction = partial(record_cache_eviction, attn.eviction, cache_counts)
 
         def infer(rgb, query_xy, query_t):
+            if which == "infinitevggt":
+                cache_counts.update(cache_eviction_calls=0, cache_tokens_removed=0)
+                model.aggregator.last_scores.zero_()
+                for block in model.aggregator.global_blocks:
+                    block.attn._reset_cache_state()
             images = patch14_rgb(rgb)
             frames = [{"img": frame.unsqueeze(0)} for frame in images]
             with torch.autocast("cuda", dtype=torch.bfloat16):
@@ -104,7 +133,7 @@ def streaming_vggt(which):
             enc = torch.stack([x["camera_pose"].float() for x in out.ress], dim=1)
             extrinsics, _ = pose_encoding_to_extri_intri(enc, images.shape[-2:])
             depth = torch.cat([x["depth"].float() for x in out.ress], dim=0)[..., 0]
-            return pose_depth(stack_c2w(extrinsics)[0], depth, rgb.shape[-2:])
+            return pose_depth(stack_c2w(extrinsics)[0], depth, rgb.shape[-2:]) | cache_counts
 
         return infer, f"{which} official causal inference; same StreamVGGT release weights"
 
@@ -270,8 +299,10 @@ def spatialtracker(root, library):
             before = np.arange(frames)[:, None] < query_t[None]
             camera = np.where(before[..., None], backwards[::-1], camera)
             vis = np.where(before, backwards_vis[::-1], vis)
+        camera = camera.transpose(1, 0, 2)
         return dict(
-            tracks_3d=camera.transpose(1, 0, 2),
+            tracks_2d=project_camera_tracks(camera, geo.K[0]),
+            tracks_3d=camera,
             visibility=vis.T > .5,
             camera_poses=np.asarray(geo.c2w[0], dtype=np.float32),
             tracks_coord_frame="camera",

@@ -21,6 +21,7 @@ if str(ROOT / "scripts") not in sys.path:
 
 from asymstream_pi4.config import ExperimentConfig
 from asymstream_pi4.datasets import SequenceSample
+from asymstream_pi4.pipelines.base import canonicalize_world_to_frame0
 from asymstream_pi4.evaluation import (
     camera_to_world_tracks,
     compute_pointodyssey_metrics,
@@ -108,6 +109,8 @@ def _resolve_tracks_coord_frame(
             raise ValueError(
                 "Cannot convert camera-frame tracks_3d to PointOdyssey world coordinates without camera poses."
             )
+        if dataset_name == "pointodyssey":
+            pred_poses, _, _, _ = canonicalize_world_to_frame0(pred_poses)
         return camera_to_world_tracks(tr3d, pred_poses).astype(np.float32)
     return tr3d
 
@@ -187,7 +190,7 @@ def evaluate_external_sequence(
                         tr2d[..., 0] *= w / pw
                         tr2d[..., 1] *= h / ph
             else:
-                tr2d = np.zeros((n_q, t_len, 2), dtype=np.float32)
+                tr2d = None
 
             src_frame = tracks_frame.strip().lower()
             if src_frame == "auto" and "tracks_coord_frame" in data:
