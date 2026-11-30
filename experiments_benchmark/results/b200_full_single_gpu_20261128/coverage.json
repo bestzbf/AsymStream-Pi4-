@@ -23895,17 +23895,17 @@
     "started_utc": "2026-11-30T22:20:42+00:00",
     "priority": "P1",
     "code_revision": "9eaf86e117e7e13bcf324382b7856ad3fba911ab",
-    "attempted_scenes": 5,
+    "attempted_scenes": 6,
     "total_scenes": 13,
     "latest_scene": {
-      "seq": "test/cab_e_3rd",
-      "T": 2999,
+      "seq": "test/dancingroom1_3rd",
+      "T": 4325,
       "oom": false,
-      "fps": 24.25894454859138,
-      "seconds": 123.62450452009216,
-      "ate_rmse": 2.936666143672711,
-      "abs_rel": 0.1476204621112362,
-      "peak_vram_gib": 47.13585424423218
+      "fps": 25.064485978352476,
+      "seconds": 172.55490512493998,
+      "ate_rmse": 9.263538934536341e-05,
+      "abs_rel": 0.0707065105670063,
+      "peak_vram_gib": 66.56347608566284
     }
   },
   "queue_progress": {
