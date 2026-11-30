@@ -22444,16 +22444,16 @@
     "started_utc": "2026-11-30T11:38:07+00:00",
     "priority": "P1",
     "code_revision": "9eaf86e117e7e13bcf324382b7856ad3fba911ab",
-    "attempted_scenes": 11,
+    "attempted_scenes": 12,
     "total_scenes": 13,
     "latest_scene": {
-      "seq": "test/seminar_g110_0315_3rd",
+      "seq": "test/seminar_g110_0315_ego1",
       "T": 2540,
       "oom": false,
-      "fps": 4.9813675523062,
-      "seconds": 509.90013752831146,
-      "ate_rmse": 0.036353549309352834,
-      "abs_rel": 0.019440734561669434,
+      "fps": 4.984292511461999,
+      "seconds": 509.60091009084135,
+      "ate_rmse": 0.013483125371283254,
+      "abs_rel": 0.01628507925057179,
       "peak_vram_gib": 87.55225658416748
     }
   },
