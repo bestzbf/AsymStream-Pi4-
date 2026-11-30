@@ -19670,33 +19670,131 @@
           ]
         }
       ]
+    },
+    {
+      "group": "tum_dynamics",
+      "schema": "asymstream-full-scene-eval-v1",
+      "manifest_sha256": "f89984c548bd7a0699fe104a2a38f6641845e3002365b2c607c5db4a83eaf3c0",
+      "config_sha256": "652d31c81245e2fd455099364d5ac958182d94cadff3e34b484319b0c3089a14",
+      "method": "page4d",
+      "dataset": "tum_dynamics",
+      "split": "test",
+      "protocol": {
+        "rgb_long_edge": 512,
+        "all_frames": true,
+        "pose_alignment": "sim3_full_seq",
+        "depth_alignment": "scale_only_seq",
+        "tapvid_query_mode": "query_first",
+        "tapvid_alignment": "median",
+        "tapvid_coordinate_frame": "camera"
+      },
+      "gpu": "NVIDIA B200",
+      "torch": "2.11.0+cu128",
+      "source_revision": "9eaf86e117e7e13bcf324382b7856ad3fba911ab",
+      "source_scope": {
+        "dataset": "tum_dynamics",
+        "split": "test",
+        "sequences": [
+          "rgbd_dataset_freiburg3_walking_halfsphere",
+          "rgbd_dataset_freiburg3_walking_rpy",
+          "rgbd_dataset_freiburg3_walking_static",
+          "rgbd_dataset_freiburg3_walking_xyz"
+        ],
+        "num_sequences": 4,
+        "sources": [
+          "Previously staged official TUM RGB-D dynamics"
+        ]
+      },
+      "num_sequences": 4,
+      "num_scored": 1,
+      "num_oom": 3,
+      "total_frames": 3571,
+      "means": {
+        "abs_rel": 0.03743397348626764,
+        "ate_rmse": 0.01647201819968019,
+        "delta_125": 0.9757256444962311,
+        "delta_125_2": 0.9906025009952295,
+        "delta_125_3": 0.9944775838971593,
+        "depth_scale": 3.3838596999368424,
+        "fps": 4.672391125978509,
+        "peak_vram_gib": 167.32332468032837,
+        "rpe_rot_deg": 0.1669725533038053,
+        "rpe_trans": 0.004922422396179693,
+        "sim3_scale": 3.105624253318508
+      },
+      "per_sequence": [
+        {
+          "oom": true,
+          "seconds": 218.8675934500061,
+          "peak_vram_gib": 176.03979873657227,
+          "seq": "rgbd_dataset_freiburg3_walking_halfsphere",
+          "T": 1065,
+          "input_sha256": "e115a482ebbca514c97426d27fd226aba68e9f060d124e91432aeb950fab5bbf",
+          "gt_sha256": "da190bf412468038807c9f19d67af74027edb3fedfafa9f55e070a7bc639957d",
+          "input_hw": [
+            384,
+            512
+          ]
+        },
+        {
+          "oom": true,
+          "seconds": 193.8601959082298,
+          "peak_vram_gib": 175.40406036376953,
+          "seq": "rgbd_dataset_freiburg3_walking_rpy",
+          "T": 907,
+          "input_sha256": "371dfa5d6c2dc45c1a91ff5eb85c177bc22f955f751a0fe80b57790f980544ec",
+          "gt_sha256": "d66cb563e2ac9094fe98dd00b66b5b69f4dbc1fef81365c304220a0ad93a4ef6",
+          "input_hw": [
+            384,
+            512
+          ]
+        },
+        {
+          "seq": "rgbd_dataset_freiburg3_walking_static",
+          "T": 741,
+          "oom": false,
+          "peak_vram_gib": 167.32332468032837,
+          "fps": 4.672391125978509,
+          "num_chunks": 1,
+          "ate_rmse": 0.01647201819968019,
+          "rpe_trans": 0.004922422396179693,
+          "rpe_rot_deg": 0.1669725533038053,
+          "sim3_scale": 3.105624253318508,
+          "abs_rel": 0.03743397348626764,
+          "delta_125": 0.9757256444962311,
+          "delta_125_2": 0.9906025009952295,
+          "delta_125_3": 0.9944775838971593,
+          "depth_scale": 3.3838596999368424,
+          "seconds": 158.59117527212948,
+          "input_sha256": "8e64d6f57dc1e3d89a9891eed27237724736d437884db9fb9adb7606d7d5256e",
+          "gt_sha256": "2fd4e498c416e33874b3f07eb468004d39b24e74cce8077c379ed57a47cb0027",
+          "input_hw": [
+            384,
+            512
+          ]
+        },
+        {
+          "oom": true,
+          "seconds": 182.1500238738954,
+          "peak_vram_gib": 176.08759927749634,
+          "seq": "rgbd_dataset_freiburg3_walking_xyz",
+          "T": 858,
+          "input_sha256": "85aaee1a0a13d1dcd75dd1628b1265e99ad5daea13690359b3d8225449c33c75",
+          "gt_sha256": "760e64eaf11850093a2fe03b7bdd0dc05a1d42806756d27a75d35d405678e526",
+          "input_hw": [
+            384,
+            512
+          ]
+        }
+      ]
     }
   ],
   "failed_jobs": [],
-  "active_job": {
-    "group": "tum_dynamics",
-    "method": "page4d",
-    "gpu": 1,
-    "started_utc": "2026-11-30T03:56:34+00:00",
-    "priority": "P0",
-    "code_revision": "9eaf86e117e7e13bcf324382b7856ad3fba911ab",
-    "attempted_scenes": 3,
-    "total_scenes": 4,
-    "latest_scene": {
-      "seq": "rgbd_dataset_freiburg3_walking_static",
-      "T": 741,
-      "oom": false,
-      "fps": 4.672391125978509,
-      "seconds": 158.59117527212948,
-      "ate_rmse": 0.01647201819968019,
-      "abs_rel": 0.03743397348626764,
-      "peak_vram_gib": 167.32332468032837
-    }
-  },
+  "active_job": null,
   "queue_progress": {
     "P0": {
       "total": 21,
-      "complete": 5
+      "complete": 6
     },
     "P1": {
       "total": 9,
