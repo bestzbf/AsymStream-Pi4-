@@ -21302,17 +21302,17 @@
     "started_utc": "2026-11-30T06:28:23+00:00",
     "priority": "P0",
     "code_revision": "9eaf86e117e7e13bcf324382b7856ad3fba911ab",
-    "attempted_scenes": 6,
+    "attempted_scenes": 7,
     "total_scenes": 8,
     "latest_scene": {
-      "seq": "rgbd_bonn_moving_nonobstructing_box",
-      "T": 778,
+      "seq": "rgbd_bonn_person_tracking",
+      "T": 580,
       "oom": false,
-      "fps": 4.455128470618147,
-      "seconds": 174.6302054207772,
-      "ate_rmse": 0.06217341339319655,
-      "abs_rel": 0.02842955580645537,
-      "peak_vram_gib": 175.3604679107666
+      "fps": 5.865843315336448,
+      "seconds": 98.87751322705299,
+      "ate_rmse": 0.3870283164713937,
+      "abs_rel": 0.03092362353534384,
+      "peak_vram_gib": 132.3508915901184
     }
   },
   "queue_progress": {

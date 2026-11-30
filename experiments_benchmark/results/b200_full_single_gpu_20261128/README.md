@@ -49,9 +49,9 @@ Tier‑1 的单卡跟踪任务可用显存常驻缓冲区。B200 实测和复现
 
 单卡补评进度为 P0 11/21 · P1 0/9 · P2 0/8。
 
-当前单卡运行项为 `bonn`，方法 `page4d`，使用 B200 GPU 0，已处理 6/8 个场景。
+当前单卡运行项为 `bonn`，方法 `page4d`，使用 B200 GPU 0，已处理 7/8 个场景。
 
-最新单场景结果为 `rgbd_bonn_moving_nonobstructing_box`（778 帧，ATE RMSE 0.0622，AbsRel 0.0284，FPS 4.46）。
+最新单场景结果为 `rgbd_bonn_person_tracking`（580 帧，ATE RMSE 0.3870，AbsRel 0.0309，FPS 5.87）。
 
 旧版 ADT 归档 6 段，平均 69.9 分钟每段。同场景 AJ-3D 为 25.36% / 71.10%，APD-3D 为 63.06% / 83.30%，OA 为 52.92% / 93.50%（旧 Tier-1 / VGGT-Ω + TAPIP3D）。加速版独立计分。
 
