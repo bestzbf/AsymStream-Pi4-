@@ -22444,17 +22444,17 @@
     "started_utc": "2026-11-30T11:38:07+00:00",
     "priority": "P1",
     "code_revision": "9eaf86e117e7e13bcf324382b7856ad3fba911ab",
-    "attempted_scenes": 10,
+    "attempted_scenes": 11,
     "total_scenes": 13,
     "latest_scene": {
-      "seq": "test/egobody_egocentric",
-      "T": 1149,
+      "seq": "test/seminar_g110_0315_3rd",
+      "T": 2540,
       "oom": false,
-      "fps": 8.552680690095906,
-      "seconds": 134.34384395182133,
-      "ate_rmse": 0.01992343468703532,
-      "abs_rel": 0.018491706999883385,
-      "peak_vram_gib": 40.63046836853027
+      "fps": 4.9813675523062,
+      "seconds": 509.90013752831146,
+      "ate_rmse": 0.036353549309352834,
+      "abs_rel": 0.019440734561669434,
+      "peak_vram_gib": 87.55225658416748
     }
   },
   "queue_progress": {
