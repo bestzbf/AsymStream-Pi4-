@@ -37,21 +37,39 @@ Tier‑1 的单卡跟踪任务可用显存常驻缓冲区。B200 实测和复现
 
 | 全量清单 | 已核验场景数 |
 | --- | ---: |
-| sintel | 准备中 |
+| sintel | 21 |
 | tum_dynamics | 4 |
-| bonn | 准备中 |
-| tum_long | 准备中 |
+| bonn | 8 |
+| tum_long | 2 |
 | pointodyssey_sample | 2 |
 | pointodyssey_test | 13 |
 | tapvid3d_pstudio | 156 |
 | tapvid3d_adt | 156 |
 | tapvid3d_drivetrack | 56 |
 
-当前单卡运行项为 `pointodyssey_sample`，方法 `asymstream-tier1`，使用 B200 GPU 2，已处理 0/2 个场景。
+当前单卡运行项为 `tapvid3d_adt`，方法 `asymstream-tier1`，使用 B200 GPU 1，已处理 4/156 个场景。
+
+最新单场景结果为 `adt/Apartment_release_clean_seq136_2.npz`（300 帧，AJ‑3D 30.96%，APD‑3D 65.39%，FPS 0.07）。
 
 | 数据 | 方法 | 已计分 / 场景数 | OOM | ATE RMSE ↓ | AbsRel ↓ | AJ‑3D ↑ | APD‑3D ↑ |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| sintel | asymstream-tier1 | 21/21 | 0 | 0.0867 | 0.2246 | — | — |
 | tum_dynamics | asymstream-tier1 | 4/4 | 0 | 0.0599 | 0.0666 | — | — |
+| bonn | asymstream-tier1 | 8/8 | 0 | 0.1662 | 0.0805 | — | — |
+| tum_long | asymstream-tier1 | 2/2 | 0 | 0.0822 | 0.0448 | — | — |
+| pointodyssey_sample | asymstream-tier1 | 2/2 | 0 | 0.1534 | 0.0527 | 49.58% | 82.00% |
+| sintel | pi4-joint | 21/21 | 0 | 0.0218 | 0.1995 | — | — |
+| sintel | lingbot-map-v2-causal | 21/21 | 0 | 0.0518 | 0.4538 | — | — |
+| sintel | infinitevggt | 21/21 | 0 | 0.1704 | 0.2904 | — | — |
+| sintel | streamvggt | 21/21 | 0 | 0.1704 | 0.2904 | — | — |
+| sintel | cut3r | 21/21 | 0 | 0.1528 | 0.6888 | — | — |
+| sintel | page4d | 21/21 | 0 | 0.1014 | 0.2253 | — | — |
+| sintel | monst3r | 21/21 | 0 | 0.1056 | 0.4161 | — | — |
+| pointodyssey_test | asymstream-tier1 | 13/13 | 0 | 0.1489 | 0.0627 | 51.03% | 77.43% |
+| tapvid3d_pstudio | omega-tapip3d | 156/156 | 0 | — | — | 72.22% | 86.22% |
+| tapvid3d_adt | omega-tapip3d | 156/156 | 0 | — | — | 72.67% | 82.59% |
+| tapvid3d_drivetrack | omega-tapip3d | 56/56 | 0 | — | — | 77.79% | 86.45% |
+| tapvid3d_pstudio | asymstream-tier1 | 156/156 | 0 | — | — | 73.25% | 87.40% |
 
 | 运行采样 | 秒数 | 平均功耗 | 峰值功耗 | 平均 SM 利用率 |
 | --- | ---: | ---: | ---: | ---: |
