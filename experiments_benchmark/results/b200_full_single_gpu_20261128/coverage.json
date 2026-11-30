@@ -19530,17 +19530,17 @@
     "started_utc": "2026-11-30T03:51:38+00:00",
     "priority": "P0",
     "code_revision": "9eaf86e117e7e13bcf324382b7856ad3fba911ab",
-    "attempted_scenes": 2,
+    "attempted_scenes": 3,
     "total_scenes": 4,
     "latest_scene": {
-      "seq": "rgbd_dataset_freiburg3_walking_rpy",
-      "T": 907,
+      "seq": "rgbd_dataset_freiburg3_walking_static",
+      "T": 741,
       "oom": false,
-      "fps": 24.857967248236776,
-      "seconds": 36.48729564016685,
-      "ate_rmse": 0.17235455672687575,
-      "abs_rel": 0.19847339901004488,
-      "peak_vram_gib": 19.882178783416748
+      "fps": 25.738835627197393,
+      "seconds": 28.789181093219668,
+      "ate_rmse": 0.024496003480288887,
+      "abs_rel": 0.1332616310297493,
+      "peak_vram_gib": 16.842153072357178
     }
   },
   "queue_progress": {
