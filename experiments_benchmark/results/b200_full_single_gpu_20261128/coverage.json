@@ -23597,17 +23597,14 @@
     "started_utc": "2026-11-30T16:03:53+00:00",
     "priority": "P1",
     "code_revision": "9eaf86e117e7e13bcf324382b7856ad3fba911ab",
-    "attempted_scenes": 10,
+    "attempted_scenes": 11,
     "total_scenes": 13,
     "latest_scene": {
-      "seq": "test/egobody_egocentric",
-      "T": 1149,
-      "oom": false,
-      "fps": 1.4496861964445071,
-      "seconds": 792.5853214426897,
-      "ate_rmse": 0.12517609366718407,
-      "abs_rel": 0.08924954344013022,
-      "peak_vram_gib": 109.04486322402954
+      "seq": "test/seminar_g110_0315_3rd",
+      "T": 2540,
+      "oom": true,
+      "seconds": 2203.4791454342194,
+      "peak_vram_gib": 171.63297700881958
     }
   },
   "queue_progress": {
