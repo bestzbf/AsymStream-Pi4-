@@ -24270,14 +24270,14 @@
     "started_utc": "2026-11-30T22:57:28+00:00",
     "priority": "P1",
     "code_revision": "9eaf86e117e7e13bcf324382b7856ad3fba911ab",
-    "attempted_scenes": 2,
+    "attempted_scenes": 3,
     "total_scenes": 13,
     "latest_scene": {
-      "seq": "test/ani14_new_",
-      "T": 1753,
+      "seq": "test/ani2",
+      "T": 1451,
       "oom": true,
-      "seconds": 260.7780854506418,
-      "peak_vram_gib": 176.88348579406738
+      "seconds": 224.0689869648777,
+      "peak_vram_gib": 173.52148485183716
     }
   },
   "queue_progress": {
