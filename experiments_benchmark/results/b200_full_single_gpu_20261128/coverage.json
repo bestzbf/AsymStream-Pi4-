@@ -18919,16 +18919,16 @@
     "method": "pi4-joint",
     "gpu": 0,
     "started_utc": "2026-11-30T02:33:53+00:00",
-    "attempted_scenes": 1,
+    "attempted_scenes": 2,
     "total_scenes": 4,
     "latest_scene": {
-      "seq": "rgbd_dataset_freiburg3_walking_halfsphere",
-      "T": 1065,
+      "seq": "rgbd_dataset_freiburg3_walking_rpy",
+      "T": 907,
       "oom": false,
-      "fps": 5.388682013008055,
-      "seconds": 197.63645311212167,
-      "ate_rmse": 0.0192737443788613,
-      "abs_rel": 0.06306139115332213
+      "fps": 6.6042127112232825,
+      "seconds": 137.33658191515133,
+      "ate_rmse": 0.03034970348502613,
+      "abs_rel": 0.0764602105932619
     }
   },
   "runtime_telemetry": {
