@@ -47,11 +47,9 @@ Tier‑1 的单卡跟踪任务可用显存常驻缓冲区。B200 实测和复现
 | tapvid3d_adt | 156 |
 | tapvid3d_drivetrack | 56 |
 
-单卡补评进度为 P0 1/21 · P1 0/9 · P2 0/8。
+单卡补评进度为 P0 2/21 · P1 0/9 · P2 0/8。
 
-当前单卡运行项为 `tum_dynamics`，方法 `lingbot-map-v2-causal`，使用 B200 GPU 1，已处理 3/4 个场景。
-
-最新单场景结果为 `rgbd_dataset_freiburg3_walking_static`（741 帧，ATE RMSE 0.0072，AbsRel 0.2816，FPS 17.19）。
+当前单卡运行项为 `tum_dynamics`，方法 `infinitevggt`，使用 B200 GPU 0，已处理 0/4 个场景。
 
 旧版 ADT 归档 6 段，平均 69.9 分钟每段。同场景 AJ-3D 为 25.36% / 71.10%，APD-3D 为 63.06% / 83.30%，OA 为 52.92% / 93.50%（旧 Tier-1 / VGGT-Ω + TAPIP3D）。加速版独立计分。
 
@@ -75,6 +73,7 @@ Tier‑1 的单卡跟踪任务可用显存常驻缓冲区。B200 实测和复现
 | tapvid3d_drivetrack | omega-tapip3d | 56/56 | 0 | 19.6 | — | — | — | 77.79% | 86.45% |
 | tapvid3d_pstudio | asymstream-tier1 | 156/156 | 0 | 4.9 | — | — | — | 73.25% | 87.40% |
 | tum_dynamics | pi4-joint | 4/4 | 0 | 49.7 | — | 0.0172 | 0.0592 | — | — |
+| tum_dynamics | lingbot-map-v2-causal | 4/4 | 0 | 11.2 | — | 0.0250 | 0.2899 | — | — |
 
 | 运行采样 | 秒数 | 平均功耗 | 峰值功耗 | 平均 SM 利用率 |
 | --- | ---: | ---: | ---: | ---: |
