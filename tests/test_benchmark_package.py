@@ -269,3 +269,70 @@ def test_tapvid3d_moving_camera_coordinate_conversion(tmp_path: Path) -> None:
     assert np.allclose(camera_to_world_tracks(tracks_cam_gt, c2w_f32), tracks_world, atol=1e-4)
     m_po, _ = evaluate_external_sequence(po_sample, npz_cam, ExperimentConfig(), tracks_frame="camera")
     assert m_po["aj_3d"] > 0.99
+
+
+def test_b200_external_priority_queue_and_pointodyssey_validation() -> None:
+    from matched_baseline_adapters import ADAPTERS
+    from run_matched_baseline import validate_prediction
+
+    res_dir = EB_DIR / "results" / "b200_full_single_gpu_20261128"
+    queue_cfg = json.loads((res_dir / "jobs_external_priority.json").read_text(encoding="utf-8"))
+    coverage = json.loads((res_dir / "coverage.json").read_text(encoding="utf-8"))
+    scopes = coverage["scopes"]
+
+    jobs = queue_cfg["jobs"]
+    assert len(jobs) > 0
+    seen_pairs = set()
+    p0_groups = set()
+    p1_methods = set()
+    for job in jobs:
+        prio = job["priority"]
+        group = job["group"]
+        method = job["method"]
+        assert prio in {"P0", "P1", "P2"}
+        assert group in scopes
+        assert method in ADAPTERS
+        pair = (group, method)
+        assert pair not in seen_pairs
+        seen_pairs.add(pair)
+        if prio == "P0":
+            p0_groups.add(group)
+        elif prio == "P1" and group == "pointodyssey_test":
+            p1_methods.add(method)
+
+    assert p0_groups == {"tum_dynamics", "bonn", "tum_long"}
+    assert {"pi4-joint", "lingbot-map-v2-causal", "infinitevggt", "streamvggt", "cut3r", "page4d", "omega-tapip3d"}.issubset(p1_methods)
+
+    # Validate PointOdyssey acceptance of (a) Pose+Depth-only and (b) Camera-frame Tracker outputs
+    t_len, h, w, n_q = 6, 16, 16, 4
+    c2w = np.repeat(np.eye(4, dtype=np.float32)[None], t_len, axis=0)
+    po_sample = SequenceSample(
+        seq_name="test/seq0",
+        dataset_name="pointodyssey",
+        rgb_tensor=torch.zeros((t_len, 3, h, w), dtype=torch.float32),
+        orig_hw=(h, w),
+        scale_xy=(1.0, 1.0),
+        gt_poses_c2w=c2w,
+        gt_depths=np.ones((t_len, h, w), dtype=np.float32),
+        query_points_2d=np.zeros((n_q, 2), dtype=np.float32),
+        query_frames=np.zeros(n_q, dtype=np.int64),
+        gt_tracks_2d=np.zeros((n_q, t_len, 2), dtype=np.float32),
+        gt_tracks_3d=np.ones((n_q, t_len, 3), dtype=np.float32),
+        gt_visibs=np.ones((n_q, t_len), dtype=bool),
+        gt_valids=np.ones((n_q, t_len), dtype=bool),
+    )
+    validate_prediction(
+        po_sample,
+        {"camera_poses": c2w, "depths": np.ones((t_len, h, w), dtype=np.float32)},
+    )
+    validate_prediction(
+        po_sample,
+        {
+            "tracks_3d": np.ones((n_q, t_len, 3), dtype=np.float32),
+            "visibility": np.ones((n_q, t_len), dtype=bool),
+            "camera_poses": c2w,
+            "tracks_coord_frame": "camera",
+        },
+    )
+    with pytest.raises(ValueError, match="pose\\+depth or 3D tracking"):
+        validate_prediction(po_sample, {})

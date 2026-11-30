@@ -66,7 +66,12 @@ def omega_tracker(which):
             world = np.asarray(out.tracks_world).transpose(1, 0, 2)
             camera = world_to_camera_tracks(world, out.predicted_c2w[0]).astype(np.float32)
             visibility = np.asarray(out.metadata["query_view_visibility"], dtype=bool).T
-            return dict(tracks_3d=camera, visibility=visibility, tracks_coord_frame="camera")
+            return dict(
+                tracks_3d=camera,
+                visibility=visibility,
+                camera_poses=np.asarray(out.predicted_c2w[0], dtype=np.float32),
+                tracks_coord_frame="camera",
+            )
 
         return infer, f"VGGT-Omega-1B-512 full-clip predicted geometry + {which} native tracking"
 
@@ -265,7 +270,12 @@ def spatialtracker(root, library):
             before = np.arange(frames)[:, None] < query_t[None]
             camera = np.where(before[..., None], backwards[::-1], camera)
             vis = np.where(before, backwards_vis[::-1], vis)
-        return dict(tracks_3d=camera.transpose(1, 0, 2), visibility=vis.T > .5, tracks_coord_frame="camera")
+        return dict(
+            tracks_3d=camera.transpose(1, 0, 2),
+            visibility=vis.T > .5,
+            camera_poses=np.asarray(geo.c2w[0], dtype=np.float32),
+            tracks_coord_frame="camera",
+        )
 
     return infer, "VGGT-Omega-1B-512 predicted geometry + SpatialTrackerV2 Offline, bidirectional"
 

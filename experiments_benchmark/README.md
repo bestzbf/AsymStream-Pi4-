@@ -18,6 +18,7 @@ This directory packages everything required to:
 * `merge_multi_server_tables.py` — Merges multi-server result directories into unified Markdown / LaTeX / JSON tables.
 * `RESULTS_SUMMARY.md` — Verified RTX 3090 baseline & ablation results snapshot.
 * `EXTERNAL_BASELINES.md` — External SOTA baseline list, capability matrix, and exact `.npz` export guide.
+* `B200_EXTERNAL_PLAN.md` — Prioritized B200 single-GPU queue (`P0`/`P1`/`P2` + [`run_b200_external_queue.sh`](run_b200_external_queue.sh)) for `TUM/Bonn/TUM-Long`, `PointOdyssey test`, and remaining `TAPVid-3D` external baselines.
 * `DATASETS_AND_PROTOCOLS.md` — Dataset specifications, exact metrics, and alignment rules.
 
 ---

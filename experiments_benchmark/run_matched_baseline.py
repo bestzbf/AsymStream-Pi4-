@@ -42,36 +42,62 @@ def digest(tensor, *others):
     return h.hexdigest()
 
 
-def validate_prediction(sample, prediction):
+def _validate_pose_depth(sample, prediction):
     frames, _, height, width = sample.rgb_tensor.shape
-    if sample.dataset_name.startswith("tapvid3d"):
-        n = len(sample.query_frames)
-        tracks, visibility = prediction["tracks_3d"], prediction["visibility"]
-        if tracks.shape != (n, frames, 3) or visibility.shape != (n, frames):
-            raise ValueError("Prediction does not cover all requested queries and frames")
-        if visibility.dtype != np.bool_:
-            raise ValueError("The tracker must export native boolean visibility")
-        if prediction.get("tracks_coord_frame") != "camera":
+    pose, depth = prediction["camera_poses"], prediction["depths"]
+    if sample.gt_depths is None or sample.gt_poses_c2w is None:
+        raise ValueError("The declared pose and depth evaluation requires both ground truths")
+    if pose.shape != (frames, 4, 4) or depth.shape != (frames, height, width):
+        raise ValueError("Prediction grid or timestamps differ from the prepared benchmark")
+    np.testing.assert_allclose(pose[:, 3], np.tile([0, 0, 0, 1], (frames, 1)), atol=1e-5)
+    rotation = pose[:, :3, :3].astype(np.float64)
+    if not np.isfinite(pose).all() or not np.isfinite(depth).all():
+        raise ValueError("Nonfinite pose or depth prediction")
+    np.testing.assert_allclose(
+        rotation @ rotation.transpose(0, 2, 1),
+        np.broadcast_to(np.eye(3), rotation.shape),
+        atol=2e-3,
+    )
+    if (np.linalg.det(rotation) <= 0).any() or not (depth > 0).any():
+        raise ValueError("Invalid camera rotation or empty positive depth")
+
+
+def _validate_tracks(sample, prediction, require_camera_frame: bool):
+    frames = sample.rgb_tensor.shape[0]
+    n = len(sample.query_frames)
+    tracks, visibility = prediction["tracks_3d"], prediction["visibility"]
+    if tracks.shape != (n, frames, 3) or visibility.shape != (n, frames):
+        raise ValueError("Prediction does not cover all requested queries and frames")
+    if visibility.dtype != np.bool_:
+        raise ValueError("The tracker must export native boolean visibility")
+    frame_name = prediction.get("tracks_coord_frame")
+    if require_camera_frame:
+        if frame_name != "camera":
             raise ValueError("TAPVid-3D prediction must be in per-frame camera coordinates")
-        if sample.gt_tracks_3d.shape != tracks.shape or sample.gt_visibs.shape != visibility.shape:
-            raise ValueError("Invalid TAPVid-3D annotation layout")
-        # The TAPVid scorer handles unavailable coordinates as localization misses.
-        if not np.issubdtype(tracks.dtype, np.floating):
-            raise ValueError("TAPVid-3D coordinates must be floating point")
+    elif frame_name not in ("world", "camera"):
+        raise ValueError("PointOdyssey tracker prediction must specify tracks_coord_frame ('world' or 'camera')")
+    elif frame_name == "camera" and "camera_poses" not in prediction:
+        raise ValueError("PointOdyssey camera-frame tracker prediction requires camera_poses")
+    if sample.gt_tracks_3d.shape != tracks.shape or sample.gt_visibs.shape != visibility.shape:
+        raise ValueError("Invalid 3D tracking annotation layout")
+    if not np.issubdtype(tracks.dtype, np.floating):
+        raise ValueError("3D track coordinates must be floating point")
+
+
+def validate_prediction(sample, prediction):
+    if sample.dataset_name.startswith("tapvid3d"):
+        _validate_tracks(sample, prediction, require_camera_frame=True)
+    elif sample.dataset_name == "pointodyssey":
+        has_geo = "camera_poses" in prediction and "depths" in prediction
+        has_trk = "tracks_3d" in prediction and "visibility" in prediction
+        if not has_geo and not has_trk:
+            raise ValueError("PointOdyssey prediction must provide pose+depth or 3D tracking outputs")
+        if has_geo:
+            _validate_pose_depth(sample, prediction)
+        if has_trk:
+            _validate_tracks(sample, prediction, require_camera_frame=False)
     else:
-        pose, depth = prediction["camera_poses"], prediction["depths"]
-        if sample.gt_depths is None or sample.gt_poses_c2w is None:
-            raise ValueError("The declared pose and depth evaluation requires both ground truths")
-        if pose.shape != (frames, 4, 4) or depth.shape != (frames, height, width):
-            raise ValueError("Prediction grid or timestamps differ from the prepared benchmark")
-        np.testing.assert_allclose(pose[:, 3], np.tile([0, 0, 0, 1], (frames, 1)), atol=1e-5)
-        rotation = pose[:, :3, :3].astype(np.float64)
-        if not np.isfinite(pose).all() or not np.isfinite(depth).all():
-            raise ValueError("Nonfinite pose or depth prediction")
-        np.testing.assert_allclose(rotation @ rotation.transpose(0, 2, 1), np.broadcast_to(np.eye(3), rotation.shape),
-                                   atol=2e-3)
-        if (np.linalg.det(rotation) <= 0).any() or not (depth > 0).any():
-            raise ValueError("Invalid camera rotation or empty positive depth")
+        _validate_pose_depth(sample, prediction)
 
 
 def main():
@@ -86,9 +112,12 @@ def main():
     parser.add_argument("--split", default="test")
     args = parser.parse_args()
     tracking = args.dataset.startswith("tapvid3d")
+    is_pointodyssey = args.dataset == "pointodyssey"
     tracker = args.method.startswith("omega-")
-    if (tracker and not tracking) or (tracking and not tracker and args.method != "asymstream-tier1"):
-        parser.error("Select a compatible pose/depth or TAPVid-3D tracker adapter")
+    if (tracker and not (tracking or is_pointodyssey)) or (
+        tracking and not tracker and args.method != "asymstream-tier1"
+    ):
+        parser.error("Select a compatible pose/depth or tracking adapter for this dataset")
     if len(set(args.sequence)) != len(args.sequence):
         parser.error("Sequence IDs must be distinct")
     if not torch.cuda.is_available() or torch.cuda.device_count() != 1:
@@ -113,8 +142,9 @@ def main():
         torch.cuda.reset_peak_memory_stats()
         start = time.monotonic()
         with torch.no_grad():
-            query_xy = sample.query_points_2d if tracking else None
-            query_t = sample.query_frames if tracking else None
+            pass_queries = tracking or (is_pointodyssey and tracker)
+            query_xy = sample.query_points_2d if pass_queries else None
+            query_t = sample.query_frames if pass_queries else None
             prediction = predictor(sample.rgb_tensor, query_xy, query_t)
         torch.cuda.synchronize()
         seconds = time.monotonic() - start

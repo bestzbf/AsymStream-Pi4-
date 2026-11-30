@@ -78,7 +78,7 @@ def sample_identity(sample):
     }
 
 
-def score_sample(sample, infer, config, native, tapvid, scratch):
+def score_sample(sample, infer, config, native, pass_queries, scratch):
     torch.cuda.reset_peak_memory_stats()
     torch.cuda.synchronize()
     start = time.monotonic()
@@ -88,8 +88,8 @@ def score_sample(sample, infer, config, native, tapvid, scratch):
                 output = infer(sample.rgb_tensor, query_points_2d=sample.query_points_2d,
                                query_frames=sample.query_frames)
             else:
-                args_xy = sample.query_points_2d if tapvid else None
-                args_t = sample.query_frames if tapvid else None
+                args_xy = sample.query_points_2d if pass_queries else None
+                args_t = sample.query_frames if pass_queries else None
                 output = infer(sample.rgb_tensor, args_xy, args_t)
         torch.cuda.synchronize()
     except torch.OutOfMemoryError:
@@ -125,13 +125,16 @@ def run(args):
     if not args.verify_scope and (not torch.cuda.is_available() or torch.cuda.device_count() != 1):
         raise ValueError("Expose exactly one GPU with CUDA_VISIBLE_DEVICES")
     tapvid = dataset_name.startswith("tapvid3d_")
-    native = dataset_name == "pointodyssey"
+    is_pointodyssey = dataset_name == "pointodyssey"
+    is_tracker = args.method.startswith("omega-")
+    native = is_pointodyssey and args.method == "asymstream-tier1"
     if args.method != "asymstream-tier1" and (args.pi4_source or args.tracker_window_on_gpu):
         raise ValueError("The Pi4 tracking storage options are scoped to Tier-1")
-    if args.method.startswith("omega-") and not tapvid:
-        raise ValueError("The VGGT-Ω tracker adapters here implement the TAPVid-3D protocol")
-    if (tapvid or native) and not (args.method == "asymstream-tier1" or args.method.startswith("omega-")):
-        raise ValueError("Select a method with the dataset's track and visibility outputs")
+    if is_tracker and not (tapvid or is_pointodyssey):
+        raise ValueError("The VGGT-Ω tracker adapters require TAPVid-3D or PointOdyssey")
+    if tapvid and not (args.method == "asymstream-tier1" or is_tracker):
+        raise ValueError("Select a method with TAPVid-3D track and visibility outputs")
+    pass_queries = tapvid or (is_pointodyssey and is_tracker)
     torch.set_num_threads(4)
     torch.manual_seed(0)
     torch.backends.cuda.enable_cudnn_sdp(False)
@@ -175,7 +178,7 @@ def run(args):
     infer = None
     rows = []
     for i, name in enumerate(names):
-        loader_name = f"{split}/{name}" if native else name
+        loader_name = f"{split}/{name}" if is_pointodyssey else name
         row_path = args.output / f"{i:05d}.json"
         if row_path.exists():
             row = json.loads(row_path.read_text())
@@ -206,7 +209,7 @@ def run(args):
                         )
                     else:
                         infer, _ = ADAPTERS[args.method](args.asset_root.resolve(), args.mvmc_root)
-                score = score_sample(sample, infer, config, native, tapvid, args.output)
+                score = score_sample(sample, infer, config, native, pass_queries, args.output)
                 row = cleaned(score | identity)
             write_json(row_path, row)
             print(f"{args.method} {dataset_name}/{split} {i + 1}/{len(names)} {name} "
