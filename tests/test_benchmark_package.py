@@ -336,3 +336,52 @@ def test_b200_external_priority_queue_and_pointodyssey_validation() -> None:
     )
     with pytest.raises(ValueError, match="pose\\+depth or 3D tracking"):
         validate_prediction(po_sample, {})
+
+
+def test_b200_sync_and_zero_duplication_contract(tmp_path: Path) -> None:
+    from sync_b200_coverage_to_outputs import sync_coverage
+
+    res_dir = EB_DIR / "results" / "b200_full_single_gpu_20261128"
+    cov_path = res_dir / "coverage.json"
+    cov = json.loads(cov_path.read_text(encoding="utf-8"))
+    queue_cfg = json.loads((res_dir / "jobs_external_priority.json").read_text(encoding="utf-8"))
+
+    completed_pairs = {
+        (r["group"], r["method"])
+        for r in cov.get("results", [])
+        if int(r.get("num_sequences", 0)) > 0
+        and int(r.get("num_scored", 0)) + int(r.get("num_oom", 0)) == int(r["num_sequences"])
+    }
+    queued_pairs = {(j["group"], j["method"]) for j in queue_cfg["jobs"]}
+    # Strict zero-duplication: B200 queue must never repeat a completed B200 run
+    assert completed_pairs.isdisjoint(queued_pairs)
+    # B200 queue never runs Tier-1 on datasets owned/covered by local RTX 3090 or already finished B200
+    for j in queue_cfg["jobs"]:
+        if j["method"] == "asymstream-tier1":
+            assert j["group"] in {"tapvid3d_adt", "tapvid3d_drivetrack"}
+
+    # Sync preserves pre-existing local RTX 3090 native JSONs while seeding missing PStudio/Sintel/TUM-Long
+    native_dir = tmp_path / "outputs"
+    ext_dir = tmp_path / "outputs_external"
+    local_po = native_dir / "pointodyssey" / "row5_asymstream_tier1_pointodyssey_test_results.json"
+    local_po.parent.mkdir(parents=True)
+    sentinel = {
+        "summary": [{"method": "row5_asymstream_tier1", "dataset": "pointodyssey", "split": "test", "sentinel": 1.0}],
+        "per_sequence": {f"test/s{i}": {} for i in range(13)},
+    }
+    local_po.write_text(json.dumps(sentinel), encoding="utf-8")
+
+    events = sync_coverage(cov_path, native_dir, ext_dir)
+    assert any(act == "skip_existing_native" and p == local_po for act, p, _ in events)
+    assert json.loads(local_po.read_text(encoding="utf-8"))["summary"][0]["sentinel"] == 1.0
+
+    seeded_pstudio = native_dir / "tapvid3d_pstudio" / "row5_asymstream_tier1_tapvid3d_pstudio_test_results.json"
+    seeded_sintel = native_dir / "sintel" / "row5_asymstream_tier1_sintel_test_results.json"
+    assert seeded_pstudio.is_file() and len(json.loads(seeded_pstudio.read_text())["per_sequence"]) == 156
+    assert seeded_sintel.is_file() and len(json.loads(seeded_sintel.read_text())["per_sequence"]) == 21
+    assert (ext_dir / "sintel" / "lingbot-map-v2-causal_sintel_test_results.json").is_file()
+
+    # Synced external + native JSONs merge cleanly
+    merged = merge_tables([native_dir, ext_dir], tmp_path / "merged")
+    assert "sintel_test_merged" in merged
+    assert "tapvid3d_pstudio_test_merged" in merged

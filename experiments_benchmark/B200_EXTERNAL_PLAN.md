@@ -4,12 +4,25 @@
 
 ---
 
-## 一、已完成项（严禁重复耗卡！）
+## 一、双机严格不重叠分工总表（严禁重复耗卡！）
 
-B200 此前已完成并在 [`coverage.json`](results/b200_full_single_gpu_20261128/coverage.json) 归档了以下 **17 个任务**：
+B200 此前已完成并在 [`coverage.json`](results/b200_full_single_gpu_20261128/coverage.json) 归档了 **17 个任务**：
 * **Sintel（21/21 全 8 方法）**：`asymstream-tier1`, `pi4-joint`, `lingbot-map-v2-causal`, `infinitevggt`, `streamvggt`, `cut3r`, `page4d`, `monst3r`。
 * **AsymStream Tier-1**：`tum_dynamics (4/4)`, `bonn (8/8)`, `tum_long (2/2)`, `pointodyssey_sample (2/2)`, `pointodyssey_test (13/13)`, `tapvid3d_pstudio (156/156)`。
 * **VGGT-Ω + TAPIP3D**：`tapvid3d_pstudio (156/156)`, `tapvid3d_adt (156/156)`, `tapvid3d_drivetrack (56/56)`。
+
+| 数据集 | 本机 RTX 3090（24 GB）独占任务 | B200（180 GB）已完成 | B200 独占待跑队列（[`jobs_external_priority.json`](results/b200_full_single_gpu_20261128/jobs_external_priority.json)） |
+| :--- | :--- | :--- | :--- |
+| **`tum_dynamics (4)`** | `row0–5f` 全系列消融 | `asymstream-tier1` | **P0**：7 个外部 Pose+Depth（`pi4-joint`…`monst3r`） |
+| **`bonn (8)`** | `row2–5f` 全系列消融 | `asymstream-tier1` | **P0**：7 个外部 Pose+Depth（`pi4-joint`…`monst3r`） |
+| **`tum_long (2)`** | 不跑（已由 B200 完成） | `asymstream-tier1` | **P0**：7 个外部 Pose+Depth（`pi4-joint`…`monst3r`） |
+| **`sintel (21)`** | 仅跑新方法 `row5d`（**已同步跳过 `row2`/`row5`**） | **全 8 方法（21/21）** | **0 项（已全部完成）** |
+| **`pointodyssey_test (13)`** | 训练 Stage-2 + `row0–row6c` 我方消融 | `asymstream-tier1` | **P1**：6 个 Pose+Depth + 3 个 3D Tracker |
+| **`tapvid3d_pstudio (156)`** | 仅跑 `row2`/`row5d`/`row6`/`row6b`/`row6c`（**已同步跳过 `row5`**） | `asymstream-tier1`, `omega-tapip3d` | **P2**：`omega-cotracker3`, `omega-spatialtrackerv2` |
+| **`tapvid3d_drivetrack (56)`** | 不跑 | `omega-tapip3d` | **P2**：加速版 `asymstream-tier1`, `cotracker3`, `spatialtrackerv2` |
+| **`tapvid3d_adt (156)`** | 不跑 | `omega-tapip3d` | **P2**：加速版 `asymstream-tier1`, `cotracker3`, `spatialtrackerv2` |
+
+> **零重复同步命令（RTX 3090 侧已执行）**：运行 [`sync_b200_coverage_to_outputs.py`](sync_b200_coverage_to_outputs.py) 后，B200 已完成的 `row5_asymstream_tier1`（`tapvid3d_pstudio` 156/156 与 `sintel` 21/21）会自动写入 `outputs/`（不覆盖 3090 已跑出的 `tum_dynamics`/`bonn`/`pointodyssey`），让 `master_experiment_pipeline.sh` 自动 `[SKIP]`，直接省下 ~28 小时重复评测。
 
 > ⚠️ **先查当前卡在 `tapvid3d_adt` (`asymstream-tier1`) 的旧进程**：  
 > 旧进程跑一条 300 帧视频需要 `~71 分钟 (0.07 FPS)`，156 条会烧掉 4–7 天机时。请先停掉未加速的旧 `adt` 进程，`git pull origin main` 拉取含 **GPU 稀疏先采样 (`287b708`)** + **`--tracker-window-on-gpu`** 的最新代码，**优先跑下面的 P0 和 P1**，最后再续跑 `P2`。
