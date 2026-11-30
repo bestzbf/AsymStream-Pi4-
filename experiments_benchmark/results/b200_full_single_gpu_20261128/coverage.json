@@ -18919,8 +18919,17 @@
     "method": "pi4-joint",
     "gpu": 0,
     "started_utc": "2026-11-30T02:33:53+00:00",
-    "attempted_scenes": 0,
-    "total_scenes": 4
+    "attempted_scenes": 1,
+    "total_scenes": 4,
+    "latest_scene": {
+      "seq": "rgbd_dataset_freiburg3_walking_halfsphere",
+      "T": 1065,
+      "oom": false,
+      "fps": 5.388682013008055,
+      "seconds": 197.63645311212167,
+      "ate_rmse": 0.0192737443788613,
+      "abs_rel": 0.06306139115332213
+    }
   },
   "runtime_telemetry": {
     "geometry": {
