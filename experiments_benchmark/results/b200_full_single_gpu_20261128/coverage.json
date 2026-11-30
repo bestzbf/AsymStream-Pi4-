@@ -18919,17 +18919,17 @@
     "method": "asymstream-tier1",
     "gpu": 1,
     "started_utc": "2026-11-29T19:32:28+00:00",
-    "attempted_scenes": 4,
+    "attempted_scenes": 5,
     "total_scenes": 156,
     "latest_scene": {
-      "seq": "adt/Apartment_release_clean_seq136_2.npz",
+      "seq": "adt/Apartment_release_clean_seq136_5.npz",
       "T": 300,
       "oom": false,
-      "fps": 0.0748128017830756,
-      "seconds": 4010.008886846248,
-      "aj_3d": 0.30957834902859077,
-      "apd_3d": 0.6539447247399205,
-      "oa": 0.6571978618387367
+      "fps": 0.07001849532177974,
+      "seconds": 4284.582218188327,
+      "aj_3d": 0.32217153028244877,
+      "apd_3d": 0.5254859708193041,
+      "oa": 0.6669775353830772
     }
   },
   "runtime_telemetry": {
