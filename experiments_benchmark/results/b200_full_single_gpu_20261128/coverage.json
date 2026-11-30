@@ -21005,17 +21005,17 @@
     "started_utc": "2026-11-30T06:20:14+00:00",
     "priority": "P0",
     "code_revision": "9eaf86e117e7e13bcf324382b7856ad3fba911ab",
-    "attempted_scenes": 4,
+    "attempted_scenes": 5,
     "total_scenes": 8,
     "latest_scene": {
-      "seq": "rgbd_bonn_crowd2",
-      "T": 895,
+      "seq": "rgbd_bonn_crowd3",
+      "T": 854,
       "oom": false,
-      "fps": 21.72096239555347,
-      "seconds": 41.20443577505648,
-      "ate_rmse": 0.08296672801995944,
-      "abs_rel": 0.0734200349889241,
-      "peak_vram_gib": 19.662417888641357
+      "fps": 21.61575801895335,
+      "seconds": 39.508214296773076,
+      "ate_rmse": 0.0826169326570373,
+      "abs_rel": 0.06345514845325165,
+      "peak_vram_gib": 18.91156816482544
     }
   },
   "queue_progress": {
