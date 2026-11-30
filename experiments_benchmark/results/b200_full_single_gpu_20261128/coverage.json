@@ -24270,8 +24270,15 @@
     "started_utc": "2026-11-30T22:57:28+00:00",
     "priority": "P1",
     "code_revision": "9eaf86e117e7e13bcf324382b7856ad3fba911ab",
-    "attempted_scenes": 0,
-    "total_scenes": 13
+    "attempted_scenes": 1,
+    "total_scenes": 13,
+    "latest_scene": {
+      "seq": "test/ani12_new_f",
+      "T": 1321,
+      "oom": true,
+      "seconds": 216.27784841600806,
+      "peak_vram_gib": 174.36387157440186
+    }
   },
   "queue_progress": {
     "P0": {
