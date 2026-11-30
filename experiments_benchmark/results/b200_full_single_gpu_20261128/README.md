@@ -49,9 +49,9 @@ Tier‑1 的单卡跟踪任务可用显存常驻缓冲区。B200 实测和复现
 
 单卡补评进度为 P0 1/21 · P1 0/9 · P2 0/8。
 
-当前单卡运行项为 `tum_dynamics`，方法 `lingbot-map-v2-causal`，使用 B200 GPU 1，已处理 2/4 个场景。
+当前单卡运行项为 `tum_dynamics`，方法 `lingbot-map-v2-causal`，使用 B200 GPU 1，已处理 3/4 个场景。
 
-最新单场景结果为 `rgbd_dataset_freiburg3_walking_rpy`（907 帧，ATE RMSE 0.0298，AbsRel 0.2333，FPS 17.25）。
+最新单场景结果为 `rgbd_dataset_freiburg3_walking_static`（741 帧，ATE RMSE 0.0072，AbsRel 0.2816，FPS 17.19）。
 
 旧版 ADT 归档 6 段，平均 69.9 分钟每段。同场景 AJ-3D 为 25.36% / 71.10%，APD-3D 为 63.06% / 83.30%，OA 为 52.92% / 93.50%（旧 Tier-1 / VGGT-Ω + TAPIP3D）。加速版独立计分。
 
