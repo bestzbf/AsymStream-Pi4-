@@ -1,0 +1,10 @@
+base: row5g_asymstream_pose_gcr.yaml
+name: row6e_asymstream_gcr_ssm_v2
+ssm_refiner:
+  enabled: true
+  use_spatial_n2n: true
+  causal: true
+  use_gated_deltanet: false
+  use_propagated_zbuf: true
+  loss_w_2d: 0.2
+  checkpoint: /home/zbf/Desktop/codecode/checkpoints/tier2_ssm_v2/best.pt

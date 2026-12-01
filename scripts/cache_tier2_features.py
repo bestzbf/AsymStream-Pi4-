@@ -66,9 +66,11 @@ def main() -> None:
     parser.add_argument("--max-frames", type=int, default=None)
     parser.add_argument("--num-real-queries", type=int, default=256)
     parser.add_argument("--overwrite", action="store_true")
+    parser.add_argument("--use-propagated-zbuf", action="store_true")
     args = parser.parse_args()
 
     cfg = load_config(args.config)
+    use_prop_zbuf = bool(args.use_propagated_zbuf or cfg.ssm_refiner.use_propagated_zbuf)
     mf = args.max_frames if args.max_frames is not None else cfg.max_frames
     data_root = Path(args.data_root) if args.data_root is not None else DEFAULT_ROOTS[args.dataset]
 
@@ -148,9 +150,15 @@ def main() -> None:
             dino_o_raw = out.extra.get("dino_cos_origin") if out.extra else None
             dino_r_raw = out.extra.get("dino_cos_refresh") if out.extra else None
             ref3d_raw = out.extra.get("ref_tracks_3d") if out.extra else None
+            orig3d_raw = out.extra.get("origin_tracks_3d") if out.extra else None
+            raw_vis_np = (
+                np.asarray(out.extra["raw_vis"], dtype=np.float32)
+                if (out.extra and "raw_vis" in out.extra)
+                else out.visibility.astype(np.float32)
+            )
 
             dino_o_np = (
-                np.where(np.isfinite(dino_o_raw), dino_o_raw, out.visibility).astype(np.float32)
+                np.where(np.isfinite(dino_o_raw), dino_o_raw, raw_vis_np).astype(np.float32)
                 if dino_o_raw is not None
                 else None
             )
@@ -159,10 +167,23 @@ def main() -> None:
                 if dino_r_raw is not None
                 else None
             )
-            ref3d_np = (
-                np.where(np.isfinite(ref3d_raw), ref3d_raw, raw3d_np).astype(np.float32)
-                if ref3d_raw is not None
-                else None
+            if use_prop_zbuf and orig3d_raw is not None and ref3d_raw is not None:
+                diff_r = np.linalg.norm(
+                    np.nan_to_num(ref3d_raw, nan=0.0) - raw3d_np, axis=-1
+                )
+                use_orig = (diff_r < 1e-4) & np.isfinite(orig3d_raw).all(axis=-1)
+                alt_raw = np.where(use_orig[..., None], orig3d_raw, ref3d_raw)
+                ref3d_np = np.where(np.isfinite(alt_raw), alt_raw, raw3d_np).astype(np.float32)
+            else:
+                ref3d_np = (
+                    np.where(np.isfinite(ref3d_raw), ref3d_raw, raw3d_np).astype(np.float32)
+                    if ref3d_raw is not None
+                    else None
+                )
+            orig3d_np = (
+                np.where(np.isfinite(orig3d_raw), orig3d_raw, raw3d_np).astype(np.float32)
+                if orig3d_raw is not None
+                else raw3d_np
             )
 
             feats_t = build_tier2_refiner_features(
@@ -172,13 +193,14 @@ def main() -> None:
                 local_points=lpts_cpu,
                 mot_conf=mconf_cpu,
                 geo_conf_map=gconf_cpu,
-                vis_prior=vis_cpu,
+                vis_prior=torch.from_numpy(raw_vis_np),
                 seam_flags=seam_cpu,
                 query_frames=qf_cpu,
                 refresh_tracks_3d=(torch.from_numpy(ref3d_np) if ref3d_np is not None else None),
                 dino_cos_origin=(torch.from_numpy(dino_o_np) if dino_o_np is not None else None),
                 dino_cos_refresh=(torch.from_numpy(dino_r_np) if dino_r_np is not None else None),
                 metric_scale=1.0,
+                use_propagated_zbuf=use_prop_zbuf,
             )
             feats_np = feats_t.cpu().numpy()
 
@@ -211,6 +233,54 @@ def main() -> None:
                 valid_out = sample.gt_valids.astype(np.float32)
                 is_sup_flag = np.float32(1.0)
 
+            has_2d_proj = np.float32(0.0)
+            w2c_out = np.repeat(np.eye(4, dtype=np.float32)[None], t_len, axis=0)
+            intr_out = np.repeat(np.eye(3, dtype=np.float32)[None], t_len, axis=0)
+            if (
+                not is_real_selfsup
+                and sample.gt_poses_c2w is not None
+                and sample.intrinsics is not None
+                and sample.gt_tracks_2d is not None
+            ):
+                c2w_gt = np.asarray(sample.gt_poses_c2w[:t_len], dtype=np.float64)
+                intr_raw = np.asarray(sample.intrinsics, dtype=np.float32)
+                intr_gt = (
+                    np.repeat(intr_raw[None], t_len, axis=0)
+                    if intr_raw.ndim == 2
+                    else intr_raw[:t_len]
+                )
+                if (
+                    len(c2w_gt) == t_len
+                    and len(intr_gt) == t_len
+                    and np.isfinite(c2w_gt).all()
+                    and np.isfinite(intr_gt).all()
+                ):
+                    w2c_cand = np.linalg.inv(c2w_gt)
+                    # Self-check GT 3D -> 2D reprojection consistency before enabling loss_2d
+                    p_cam_chk = (
+                        np.einsum("tij,ntj->nti", w2c_cand[:, :3, :3], gt_3d_out.astype(np.float64))
+                        + w2c_cand[:, :3, 3][None, :, :]
+                    )
+                    m_chk = (
+                        (gt_vis_out > 0.5)
+                        & (valid_out > 0.5)
+                        & np.isfinite(p_cam_chk).all(axis=-1)
+                        & (p_cam_chk[..., 2] > 0.1)
+                        & np.isfinite(gt_2d_out).all(axis=-1)
+                    )
+                    if int(m_chk.sum()) >= 16:
+                        uv_h = np.einsum(
+                            "tij,ntj->nti",
+                            intr_gt.astype(np.float64),
+                            p_cam_chk / np.maximum(p_cam_chk[..., 2:3], 0.1),
+                        )
+                        err_px = np.linalg.norm(uv_h[..., :2][m_chk] - gt_2d_out[m_chk], axis=-1)
+                        med_err = float(np.median(err_px))
+                        if np.isfinite(med_err) and med_err < 2.0:
+                            w2c_out = w2c_cand.astype(np.float32)
+                            intr_out = intr_gt.astype(np.float32)
+                            has_2d_proj = np.float32(1.0)
+
             import hashlib as _hl, json as _js
             cfg_sha = _hl.sha256(_js.dumps(cfg.to_dict(), sort_keys=True, default=str).encode("utf-8")).hexdigest()
             np.savez_compressed(
@@ -218,12 +288,18 @@ def main() -> None:
                 features=feats_np.astype(np.float16),
                 raw_3d=raw3d_np,
                 ref_3d=(ref3d_np if ref3d_np is not None else raw3d_np),
+                origin_3d=orig3d_np,
+                raw_vis=raw_vis_np,
                 gt_3d=gt_3d_out,
                 gt_2d=gt_2d_out,
                 gt_vis=gt_vis_out,
                 valid=valid_out,
                 seam_mask=seam_mask,
+                camera_poses_w2c=w2c_out,
+                intrinsics=intr_out,
+                has_2d_proj=has_2d_proj,
                 is_supervised=is_sup_flag,
+                use_propagated_zbuf=np.float32(1.0 if use_prop_zbuf else 0.0),
                 source_config_name=np.array(str(cfg.name)),
                 source_config_sha256=np.array(cfg_sha),
             )

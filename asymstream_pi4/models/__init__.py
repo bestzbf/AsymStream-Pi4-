@@ -7,6 +7,7 @@ from .ssm_refiner import (
     Spatial3DNeighborhoodCoupler,
     Tier2RefinerLoss,
     build_tier2_refiner_features,
+    compute_propagated_zbuffer_depth_diff,
     compute_zbuffer_depth_diff,
     parallel_associative_scan,
 )
@@ -18,6 +19,7 @@ __all__ = [
     "Spatial3DNeighborhoodCoupler",
     "Tier2RefinerLoss",
     "build_tier2_refiner_features",
+    "compute_propagated_zbuffer_depth_diff",
     "compute_zbuffer_depth_diff",
     "parallel_associative_scan",
 ]

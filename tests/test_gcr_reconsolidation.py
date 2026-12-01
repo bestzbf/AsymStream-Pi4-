@@ -199,3 +199,78 @@ def test_row5g_pose_gcr_and_single_chunk_fast_path():
     s_bad, _, res_bad = AsymStreamPi4Pipeline._verify_pose_gcr_keyframe(tgt_bad, cur_loc, dm, cm, cm)
     assert s_ok is not None and abs(s_ok - 1.25) < 1e-4 and sr_ok == 1.0 and res_ok < 1e-4
     assert s_bad is not None and res_bad > 0.50
+
+
+def test_gcr_cross_frame_verifier_rejects_5deg_yaw_with_clean_local_pts():
+    h, w = 64, 64
+    fx, fy, cx, cy = 64.0, 64.0, (w - 1) * 0.5, (h - 1) * 0.5
+    ys, xs = np.meshgrid(np.arange(h, dtype=np.float64), np.arange(w, dtype=np.float64), indexing="ij")
+    rays = np.stack([(xs - cx) / fx, (ys - cy) / fy, np.ones_like(xs)], axis=-1)
+
+    # Render exact camera-frame pointmaps of a strongly sloped static plane n^T P_w = d
+    plane_n = np.array([-1.4, 0.3, 1.0], dtype=np.float64)
+    plane_d = 4.0
+
+    def render_plane(pose_c2w: np.ndarray) -> np.ndarray:
+        r_mat = pose_c2w[:3, :3]
+        t_vec = pose_c2w[:3, 3]
+        world_dirs = np.einsum("ij,hwj->hwi", r_mat, rays)
+        denom = np.einsum("i,hwi->hw", plane_n, world_dirs)
+        s = (plane_d - float(np.dot(plane_n, t_vec))) / np.maximum(denom, 1e-6)
+        return (rays * s[..., None]).astype(np.float32)
+
+    pose_a = np.eye(4, dtype=np.float64)
+    pose_b_true = np.eye(4, dtype=np.float64)
+    pose_b_true[:3, 3] = np.array([0.20, 0.0, 0.0])
+
+    # 5 deg yaw bias on pose_b while keeping local_b clean and unchanged
+    theta = np.deg2rad(5.0)
+    r_yaw = np.array(
+        [[np.cos(theta), 0.0, np.sin(theta)], [0.0, 1.0, 0.0], [-np.sin(theta), 0.0, np.cos(theta)]],
+        dtype=np.float64,
+    )
+    pose_b_yaw5 = pose_b_true.copy()
+    pose_b_yaw5[:3, :3] = r_yaw
+
+    local_a = render_plane(pose_a)
+    local_b = render_plane(pose_b_true)
+    dyn = np.zeros((h, w), dtype=np.float32)
+    conf = np.ones((h, w), dtype=np.float32)
+
+    # Single-frame local verifier cannot see a global yaw error when local_b is clean
+    s_loc, _, res_loc = AsymStreamPi4Pipeline._verify_pose_gcr_keyframe(local_b, local_b, dyn, conf, conf)
+    assert s_loc is not None and res_loc < 1e-6
+
+    # Synthetic L2-normalized world-anchored DINOv3 patch sampler
+    def make_world_dino_sampler(pose_c2w: np.ndarray, local_pts: np.ndarray):
+        def _sample(xy: np.ndarray) -> torch.Tensor:
+            ux = np.clip(np.round(xy[:, 0]).astype(np.int64), 0, w - 1)
+            vy = np.clip(np.round(xy[:, 1]).astype(np.int64), 0, h - 1)
+            p_cam = local_pts[vy, ux].astype(np.float64)
+            p_w = (p_cam @ pose_c2w[:3, :3].T) + pose_c2w[:3, 3]
+            ang_x = p_w[:, 0] * 4.5
+            ang_y = p_w[:, 1] * 4.5
+            feat = np.stack(
+                [np.sin(ang_x), np.cos(ang_x), np.sin(ang_y), np.cos(ang_y)], axis=-1
+            ).astype(np.float32)
+            feat /= np.maximum(np.linalg.norm(feat, axis=-1, keepdims=True), 1e-6)
+            return torch.from_numpy(feat)
+
+        return _sample
+
+    intr_est = AsymStreamPi4Pipeline._estimate_pinhole_from_local_pts(local_b)
+    assert abs(intr_est[0] - fx) < 1e-2 and abs(intr_est[1] - fy) < 1e-2
+
+    dino_a = make_world_dino_sampler(pose_a, local_a)
+    dino_b = make_world_dino_sampler(pose_b_true, local_b)
+    z_ok, cos_ok, n_ok = AsymStreamPi4Pipeline._verify_cross_frame_static_pair(
+        pose_a, pose_b_true, local_a, local_b, dyn, dyn, conf, conf, intr_est,
+        dino_sampler_a=dino_a, dino_sampler_b=dino_b,
+    )
+    z_bad, cos_bad, n_bad = AsymStreamPi4Pipeline._verify_cross_frame_static_pair(
+        pose_a, pose_b_yaw5, local_a, local_b, dyn, dyn, conf, conf, intr_est,
+        dino_sampler_a=dino_a, dino_sampler_b=dino_b,
+    )
+    assert n_ok >= 32 and z_ok < 0.02 and cos_ok is not None and cos_ok > 0.97
+    assert n_bad >= 16 and z_bad > 0.12 and cos_bad is not None and cos_bad < 0.70
+    assert (z_bad > max(0.20, z_ok * 1.35 + 0.04)) or (cos_bad < cos_ok - 0.08 and cos_bad < 0.72)

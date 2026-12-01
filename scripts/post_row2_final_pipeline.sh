@@ -69,6 +69,12 @@ run_eval_if_needed() {
 
   local cfg_name
   cfg_name=$(basename "${cfg_yaml}" .yaml)
+  local tok
+  for tok in "$@"; do
+    if [[ "${tok}" == name=* ]]; then
+      cfg_name="${tok#name=}"
+    fi
+  done
   local out_json="${ROOT}/outputs/${dataset}/${cfg_name}_${dataset}_${split}_results.json"
 
   if needs_eval "${out_json}" "${min_seqs}"; then
@@ -84,25 +90,6 @@ run_eval_if_needed() {
   else
     log "[SKIP] Already complete (>=${min_seqs} seqs): ${out_json}"
   fi
-}
-
-backup_and_rerun_pointodyssey_tier2() {
-  local cfg_yaml="$1"
-  local ckpt_path="$2"
-  local cfg_name
-  cfg_name=$(basename "${cfg_yaml}" .yaml)
-  local out_json="${ROOT}/outputs/pointodyssey/${cfg_name}_pointodyssey_test_results.json"
-  local bak_json="${ROOT}/outputs/pointodyssey/${cfg_name}_pointodyssey_test_results.pre_o1_visfix.json"
-
-  if [[ ! -f "${ckpt_path}" ]]; then
-    record_failure "Missing checkpoint for ${cfg_name}: ${ckpt_path}"
-    return 0
-  fi
-  if [[ -f "${out_json}" && ! -f "${bak_json}" ]]; then
-    log "[BACKUP] Archiving pre-fix ${out_json} -> ${bak_json}"
-    mv "${out_json}" "${bak_json}"
-  fi
-  run_eval_if_needed "${cfg_yaml}" "pointodyssey" "test" 13 "ssm_refiner.checkpoint=${ckpt_path}"
 }
 
 rebuild_all_tables() {
@@ -141,8 +128,9 @@ specs = [
         "row6d_asymstream_gcr_ssm",
     ]),
     ("ablation_sintel_test", "sintel", "test", [
-        "row2_naive_chunk", "row5_asymstream_tier1", "row5b_asymstream_gcr",
-        "row5d_asymstream_wave1_gcr_2pass", "row5g_asymstream_pose_gcr",
+        "row2_naive_chunk", "row5_asymstream_tier1", "row5_single_chunk",
+        "row5b_asymstream_gcr", "row5d_asymstream_wave1_gcr_2pass",
+        "row5g_asymstream_pose_gcr",
     ]),
 ]
 
@@ -172,12 +160,14 @@ PYEOF
 }
 
 main() {
-  log "=== Upgraded Post-Row2 Final Pipeline Started (waiting for live row2 PStudio to finish) ==="
+  log "=== Controlled Sintel + Row 5g Geometry Verification Pipeline Started (waiting for live row2 PStudio) ==="
   wait_for_gpu_free
-  log "[INFO] Live row2 PStudio finished! Stage 1: Fast Pose-Anchored GCR verification (~20 min)."
+  log "[INFO] Live row2 PStudio finished! Stage 1: Controlled Sintel single-chunk & Row 5g verification (~25 min)."
 
-  # Stage 1 (~20 min): Verify Pose-Anchored GCR + Clean Sim(3) vs pi4-joint & LingBot-Map 2.0
+  # Stage 1 (~25 min): Clean controlled Sintel single-chunk ablation + Row 5g across Sintel/TUM/Bonn
   run_eval_if_needed "${ROOT}/configs/ablations/row2_naive_chunk.yaml" "sintel" "test" 21
+  run_eval_if_needed "${ROOT}/configs/ablations/row5_asymstream_tier1.yaml" "sintel" "test" 21 \
+    "name=row5_single_chunk" "window.single_chunk_if_fits=true"
   run_eval_if_needed "${ROOT}/configs/ablations/row5g_asymstream_pose_gcr.yaml" "sintel" "test" 21
   run_eval_if_needed "${ROOT}/configs/ablations/row5g_asymstream_pose_gcr.yaml" "tum_dynamics" "test" 4
   run_eval_if_needed "${ROOT}/configs/ablations/row5g_asymstream_pose_gcr.yaml" "bonn" "test" 8
@@ -186,28 +176,15 @@ main() {
   fi
   rebuild_all_tables
 
-  # Stage 2 (~10.5h): Full 13-seq PointOdyssey test (Pose + Depth + 3D Tracking)
+  # Stage 2 (~3.5h): Full 13-seq PointOdyssey test for Row 5g (Pose + Depth + 3D Tracking)
+  # Note: Intentionally pauses before old Tier-2 v1 PStudio-156 so RTX 3090 stays free for Tier-2 v2 retraining.
   run_eval_if_needed "${ROOT}/configs/ablations/row5g_asymstream_pose_gcr.yaml" "pointodyssey" "test" 13
   rebuild_all_tables
 
-  run_eval_if_needed "${ROOT}/configs/ablations/row6d_asymstream_gcr_ssm.yaml" "pointodyssey" "test" 13 \
-    "ssm_refiner.checkpoint=${ROOT}/checkpoints/tier2_ssm/best.pt"
-  rebuild_all_tables
-
-  backup_and_rerun_pointodyssey_tier2 \
-    "${ROOT}/configs/ablations/row6_asymstream_tier2.yaml" \
-    "${ROOT}/checkpoints/tier2_ssm/best.pt"
-  rebuild_all_tables
-
-  # Stage 3 (~29h): Single final zero-shot TAPVid-3D PStudio (156 seqs) run of flagship row6d
-  run_eval_if_needed "${ROOT}/configs/ablations/row6d_asymstream_gcr_ssm.yaml" "tapvid3d_pstudio" "test" 150 \
-    "ssm_refiner.checkpoint=${ROOT}/checkpoints/tier2_ssm/best.pt"
-  rebuild_all_tables
-
   if [[ -f "${FAIL_LOG}" ]]; then
-    log "=== Post-Row2 Final Pipeline Completed WITH recorded errors (see ${FAIL_LOG}) ==="
+    log "=== Stage 1+2 Row 5g Verification Completed WITH recorded errors (see ${FAIL_LOG}) ==="
   else
-    log "=== Post-Row2 Final Pipeline Completed Successfully (0 errors) ==="
+    log "=== Stage 1+2 Row 5g Verification Completed Successfully (0 errors) ==="
   fi
 }
 

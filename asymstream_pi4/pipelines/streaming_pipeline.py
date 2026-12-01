@@ -263,6 +263,114 @@ class AsymStreamPi4Pipeline:
         )
         return s_med
 
+    @staticmethod
+    def _estimate_pinhole_from_local_pts(local_pts: np.ndarray) -> Tuple[float, float, float, float]:
+        """Estimate effective (fx, fy, cx, cy) directly from a [H, W, 3] camera-frame pointmap."""
+        h, w = local_pts.shape[:2]
+        cx = (w - 1) * 0.5
+        cy = (h - 1) * 0.5
+        step = max(1, min(h, w) // 32)
+        ys = np.arange(0, h, step, dtype=np.float64)
+        xs = np.arange(0, w, step, dtype=np.float64)
+        uu, vv = np.meshgrid(xs, ys)
+        pts = np.asarray(local_pts[::step, ::step], dtype=np.float64)
+        z = pts[..., 2]
+        fin = np.isfinite(pts).all(axis=-1) & (z > 0.1)
+        f_default = float(max(h, w))
+        f_lo, f_hi = 0.25 * f_default, 4.0 * f_default
+
+        fx = f_default
+        mx = fin & (np.abs(pts[..., 0] / np.maximum(z, 1e-6)) > 0.05) & (np.abs(uu - cx) > 2.0)
+        if int(mx.sum()) >= 16:
+            cand_fx = (uu[mx] - cx) / (pts[mx, 0] / z[mx])
+            cand_fx = cand_fx[np.isfinite(cand_fx) & (cand_fx > f_lo) & (cand_fx < f_hi)]
+            if len(cand_fx) >= 16:
+                fx = float(np.median(cand_fx))
+
+        fy = fx
+        my = fin & (np.abs(pts[..., 1] / np.maximum(z, 1e-6)) > 0.05) & (np.abs(vv - cy) > 2.0)
+        if int(my.sum()) >= 16:
+            cand_fy = (vv[my] - cy) / (pts[my, 1] / z[my])
+            cand_fy = cand_fy[np.isfinite(cand_fy) & (cand_fy > f_lo) & (cand_fy < f_hi)]
+            if len(cand_fy) >= 16:
+                fy = float(np.median(cand_fy))
+        return fx, fy, cx, cy
+
+    @staticmethod
+    def _verify_cross_frame_static_pair(
+        pose_a: np.ndarray,
+        pose_b: np.ndarray,
+        local_a: np.ndarray,
+        local_b: np.ndarray,
+        dyn_a: np.ndarray,
+        dyn_b: np.ndarray,
+        conf_a: np.ndarray,
+        conf_b: np.ndarray,
+        intr_b: Tuple[float, float, float, float],
+        tau_motion: float = 0.35,
+        dino_sampler_a=None,
+        dino_sampler_b=None,
+    ) -> Tuple[float, Optional[float], int]:
+        """Verify relative pose (pose_a -> pose_b) on held-out static 3D-to-2D correspondences.
+
+        Catches world-frame pose errors (e.g. 5 deg yaw bias) even when per-frame local pointmaps
+        are clean, via both projected depth agreement and optional DINOv3 appearance cosine.
+        """
+        h, w = local_a.shape[:2]
+        fx, fy, cx, cy = intr_b
+        step = max(1, min(h, w) // 24)
+        ys = np.arange(step // 2, h, step, dtype=np.int64)
+        xs = np.arange(step // 2, w, step, dtype=np.int64)
+        uu, vv = np.meshgrid(xs, ys)
+        pts_a = np.asarray(local_a[vv, uu], dtype=np.float64).reshape(-1, 3)
+        da = np.asarray(dyn_a[vv, uu], dtype=np.float64).reshape(-1)
+        ca = np.asarray(conf_a[vv, uu], dtype=np.float64).reshape(-1)
+        xy_a = np.stack((uu.reshape(-1), vv.reshape(-1)), axis=-1).astype(np.float32)
+
+        valid_a = np.isfinite(pts_a).all(axis=1) & (pts_a[:, 2] > 0.1) & (da < tau_motion) & (ca > 0.15)
+        if int(valid_a.sum()) < 16:
+            return float("inf"), None, 0
+
+        pts_a_v = pts_a[valid_a]
+        xy_a_v = xy_a[valid_a]
+        t_ba = np.linalg.inv(np.asarray(pose_b, dtype=np.float64)) @ np.asarray(pose_a, dtype=np.float64)
+        pts_in_b = (pts_a_v @ t_ba[:3, :3].T) + t_ba[:3, 3]
+        z_in_b = pts_in_b[:, 2]
+        pos_z = np.isfinite(pts_in_b).all(axis=1) & (z_in_b > 0.1)
+        if int(pos_z.sum()) < 16:
+            return float("inf"), None, 0
+
+        u_b = fx * (pts_in_b[:, 0] / np.maximum(z_in_b, 1e-6)) + cx
+        v_b = fy * (pts_in_b[:, 1] / np.maximum(z_in_b, 1e-6)) + cy
+        in_img = pos_z & (u_b >= 1.0) & (u_b <= w - 2.0) & (v_b >= 1.0) & (v_b <= h - 2.0)
+        if int(in_img.sum()) < 16:
+            return float("inf"), None, 0
+
+        ux = np.round(u_b[in_img]).astype(np.int64)
+        vy = np.round(v_b[in_img]).astype(np.int64)
+        z_obs_b = np.asarray(local_b[vy, ux, 2], dtype=np.float64)
+        db = np.asarray(dyn_b[vy, ux], dtype=np.float64)
+        cb = np.asarray(conf_b[vy, ux], dtype=np.float64)
+        ok_b = np.isfinite(z_obs_b) & (z_obs_b > 0.1) & (db < tau_motion) & (cb > 0.15)
+        n_covis = int(ok_b.sum())
+        if n_covis < 12:
+            return float("inf"), None, n_covis
+
+        z_pred = z_in_b[in_img][ok_b]
+        z_gt_b = z_obs_b[ok_b]
+        rel_z_err = float(np.median(np.abs(z_pred - z_gt_b) / np.maximum(z_gt_b, 0.25)))
+
+        mean_cos: Optional[float] = None
+        if dino_sampler_a is not None and dino_sampler_b is not None:
+            xy_a_ok = xy_a_v[in_img][ok_b]
+            xy_b_ok = np.stack((u_b[in_img][ok_b], v_b[in_img][ok_b]), axis=-1).astype(np.float32)
+            tok_a = dino_sampler_a(xy_a_ok)
+            tok_b = dino_sampler_b(xy_b_ok)
+            if tok_a is not None and tok_b is not None and len(tok_a) == len(tok_b) and len(tok_a) >= 12:
+                mean_cos = float((tok_a * tok_b).sum(dim=-1).mean().item())
+
+        return rel_z_err, mean_cos, n_covis
+
     @torch.inference_mode()
     def _run_bidirectional_gcr(
         self,
@@ -280,6 +388,7 @@ class AsymStreamPi4Pipeline:
         height: int,
         width: int,
         use_static_bank: bool,
+        origin_3d: Optional[np.ndarray] = None,
     ) -> Dict[str, float]:
         """LingBot-Map 2.0-inspired training-free Periodic Bidirectional Context Reconsolidation."""
         if committed_end <= 0 or len(recon_frames) < 2:
@@ -337,14 +446,20 @@ class AsymStreamPi4Pipeline:
             max_res = float(self.cfg.gcr.max_residual)
             max_log_s = float(self.cfg.gcr.max_scale_log_diff)
 
-            # Low-parallax guard: keep local scale unchanged when camera barely translates
+            # Rotation-compensated parallax guard (baseline / scene depth) so pure rotations preserve scale
             valid_kf_pos = [global_poses[f, :3, 3].astype(np.float64) for f in recon_frames if f < committed_end]
             traj_span = (
                 float(max(np.linalg.norm(p - valid_kf_pos[0]) for p in valid_kf_pos))
                 if len(valid_kf_pos) >= 2
                 else 0.0
             )
-            low_parallax = traj_span < 0.05
+            scene_depths = [
+                float(np.nanmedian(global_local_pts[f, ..., 2]))
+                for f in recon_frames[:8]
+                if f < committed_end and np.isfinite(global_local_pts[f, ..., 2]).any()
+            ]
+            med_scene_z = max(float(np.median(scene_depths)) if scene_depths else 1.0, 0.25)
+            low_parallax = (traj_span / med_scene_z) < 0.03
 
             for r_i, f in enumerate(recon_frames):
                 if f >= committed_end:
@@ -372,6 +487,53 @@ class AsymStreamPi4Pipeline:
                 if rel_res > max_res or scale_log_diff > max_log_s:
                     continue
                 s_eff = 1.0 if (low_parallax or static_ratio < 0.12) else float(s_f)
+
+                # Independent cross-frame static pose verification against previous accepted keyframe
+                if accepted_frames:
+                    f_prev = accepted_frames[-1]
+                    p_prev_tgt = accepted_targets[-1]
+                    s_prev = accepted_scales[-1]
+                    intr_b = self._estimate_pinhole_from_local_pts(global_local_pts[f])
+                    dino_a_fn = lambda xy, _fa=f_prev: self.adapter.sample_dino_at_pixels(_fa, xy, (height, width))
+                    dino_b_fn = lambda xy, _fb=f: self.adapter.sample_dino_at_pixels(_fb, xy, (height, width))
+                    z_old, cos_old, n_old = self._verify_cross_frame_static_pair(
+                        global_poses[f_prev],
+                        global_poses[f],
+                        global_local_pts[f_prev],
+                        global_local_pts[f],
+                        global_dyn[f_prev],
+                        global_dyn[f],
+                        global_conf[f_prev],
+                        global_conf[f],
+                        intr_b,
+                        tau_motion=self.cfg.sim3.tau_motion,
+                        dino_sampler_a=dino_a_fn,
+                        dino_sampler_b=dino_b_fn,
+                    )
+                    z_new, cos_new, n_new = self._verify_cross_frame_static_pair(
+                        p_prev_tgt,
+                        target_poses_all[r_i],
+                        global_local_pts[f_prev] * s_prev,
+                        global_local_pts[f] * s_eff,
+                        global_dyn[f_prev],
+                        global_dyn[f],
+                        global_conf[f_prev],
+                        global_conf[f],
+                        intr_b,
+                        tau_motion=self.cfg.sim3.tau_motion,
+                        dino_sampler_a=dino_a_fn,
+                        dino_sampler_b=dino_b_fn,
+                    )
+                    # Reject if proposed pose destroys co-visibility, breaks depth agreement, or breaks DINO alignment
+                    if n_old >= 32 and n_new < max(8, int(0.15 * n_old)):
+                        continue
+                    if n_new >= 16 and np.isfinite(z_new) and np.isfinite(z_old):
+                        if z_new > max(0.20, z_old * 1.35 + 0.04):
+                            continue
+                    if cos_old is not None and cos_new is not None:
+                        if cos_new < cos_old - 0.08 and cos_new < 0.72:
+                            continue
+
                 accepted_frames.append(f)
                 accepted_targets.append(target_poses_all[r_i])
                 accepted_scales.append(s_eff)
@@ -402,6 +564,11 @@ class AsymStreamPi4Pipeline:
                         rfin = np.isfinite(rpts_t).all(axis=-1)
                         if np.any(rfin):
                             ref_3d[rfin, t] = dt.apply_points(rpts_t[rfin]).astype(np.float32)
+                    if origin_3d is not None:
+                        opts_t = origin_3d[:, t]
+                        ofin = np.isfinite(opts_t).all(axis=-1)
+                        if np.any(ofin):
+                            origin_3d[ofin, t] = dt.apply_points(opts_t[ofin]).astype(np.float32)
         else:
             # Gauge-anchor bidirectional reconstruction to Frame 0 / earliest reconsolidated frame
             f0 = recon_frames[0]
@@ -465,6 +632,11 @@ class AsymStreamPi4Pipeline:
                         rfin = np.isfinite(rpts_t).all(axis=-1)
                         if np.any(rfin):
                             ref_3d[rfin, t] = dt.apply_points(rpts_t[rfin]).astype(np.float32)
+                    if origin_3d is not None:
+                        opts_t = origin_3d[:, t]
+                        ofin = np.isfinite(opts_t).all(axis=-1)
+                        if np.any(ofin):
+                            origin_3d[ofin, t] = dt.apply_points(opts_t[ofin]).astype(np.float32)
 
         # Rewrite internal working geometry memory (true GCR state reconsolidation)
         ov_start = max(0, committed_end - self.cfg.window.overlap)
@@ -532,6 +704,7 @@ class AsymStreamPi4Pipeline:
 
         out_2d = np.full((n_q, t_len, 2), np.nan, dtype=np.float32) if has_tracks else None
         out_3d = np.full((n_q, t_len, 3), np.nan, dtype=np.float32) if has_tracks else None
+        origin_3d = np.full((n_q, t_len, 3), np.nan, dtype=np.float32) if has_tracks else None
         out_vis = np.zeros((n_q, t_len), dtype=np.float32) if has_tracks else None
         out_tconf = np.zeros((n_q, t_len), dtype=np.float32) if has_tracks else None
         ref_3d = np.full((n_q, t_len, 3), np.nan, dtype=np.float32) if has_tracks else None
@@ -913,6 +1086,8 @@ class AsymStreamPi4Pipeline:
                         if t_global in new_set or chunk_idx == 0:
                             out_2d[pts_idx, t_global] = s2d[:, l_i]
                             out_3d[pts_idx, t_global] = s3d[:, l_i]
+                            if origin_3d is not None:
+                                origin_3d[pts_idx, t_global] = s3d[:, l_i]
                             out_vis[pts_idx, t_global] = svis[:, l_i]
                             out_tconf[pts_idx, t_global] = sconf[:, l_i]
 
@@ -1204,6 +1379,7 @@ class AsymStreamPi4Pipeline:
                         height=h,
                         width=w,
                         use_static_bank=use_static_bank,
+                        origin_3d=origin_3d,
                     )
                     if gcr_res.get("applied", 0.0) > 0.5:
                         last_gcr_chunk = chunk_idx
@@ -1240,6 +1416,7 @@ class AsymStreamPi4Pipeline:
                 height=h,
                 width=w,
                 use_static_bank=use_static_bank,
+                origin_3d=origin_3d,
             )
             if gcr_res.get("applied", 0.0) > 0.5:
                 gcr_count += 1
@@ -1264,14 +1441,21 @@ class AsymStreamPi4Pipeline:
                     out_3d[:, f_mask] = delta_k.apply_points(out_3d[:, f_mask]).astype(np.float32)
                 if ref_3d is not None:
                     ref_3d[:, f_mask] = delta_k.apply_points(ref_3d[:, f_mask]).astype(np.float32)
+                if origin_3d is not None:
+                    origin_3d[:, f_mask] = delta_k.apply_points(origin_3d[:, f_mask]).astype(np.float32)
 
         # Anchor world coordinates to Camera Frame 0 (Identity) for consistent 3D tracking & Tier-2 SSM
+        if origin_3d is not None:
+            _, origin_3d, _, _ = canonicalize_world_to_frame0(
+                global_poses.copy(), tracks_3d=origin_3d, ref_tracks_3d=None, world_pts=None
+            )
         global_poses, out_3d, ref_3d, _ = canonicalize_world_to_frame0(
             global_poses,
             tracks_3d=out_3d,
             ref_tracks_3d=ref_3d,
             world_pts=None,
         )
+        pre_tier2_vis = out_vis.copy() if out_vis is not None else None
 
         # 6. Tier 2 Cross-Chunk Parallel-Scan 3D N2N SSM + Z-Buffer Refiner
         if (
@@ -1283,10 +1467,18 @@ class AsymStreamPi4Pipeline:
             and out_vis is not None
             and out_tconf is not None
         ):
+            alt_anchor_3d = ref_3d
+            if self.cfg.ssm_refiner.use_propagated_zbuf and origin_3d is not None and ref_3d is not None:
+                # Provide the genuinely distinct alternative anchor whenever refresh overwrote out_3d
+                diff_r = np.linalg.norm(
+                    np.nan_to_num(ref_3d, nan=0.0) - np.nan_to_num(out_3d, nan=0.0), axis=-1
+                )
+                use_orig_as_alt = (diff_r < 1e-4) & np.isfinite(origin_3d).all(axis=-1)
+                alt_anchor_3d = np.where(use_orig_as_alt[..., None], origin_3d, ref_3d)
             out_3d, out_vis = self._apply_tier2_refiner(
                 out_2d=out_2d,
                 out_3d=out_3d,
-                ref_3d=ref_3d,
+                ref_3d=alt_anchor_3d,
                 out_vis=out_vis,
                 out_tconf=out_tconf,
                 global_poses=global_poses,
@@ -1316,6 +1508,10 @@ class AsymStreamPi4Pipeline:
                 extra["dino_cos_refresh"] = dino_cos_refresh
             if ref_3d is not None:
                 extra["ref_tracks_3d"] = ref_3d
+            if origin_3d is not None:
+                extra["origin_tracks_3d"] = origin_3d
+            if pre_tier2_vis is not None:
+                extra["raw_vis"] = pre_tier2_vis
 
         return Streaming4DOutput(
             camera_poses=global_poses,
@@ -1394,6 +1590,7 @@ class AsymStreamPi4Pipeline:
             dino_cos_origin=do_cpu,
             dino_cos_refresh=dr_cpu,
             metric_scale=1.0,
+            use_propagated_zbuf=self.cfg.ssm_refiner.use_propagated_zbuf,
         )
         pred = self.ssm_refiner.forward_streaming(
             feats_cpu,

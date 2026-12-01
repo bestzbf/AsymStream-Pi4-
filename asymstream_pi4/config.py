@@ -155,6 +155,7 @@ class SSMRefinerConfig:
     deltanet_num_heads: int = 4
     deltanet_head_dim: int = 16
     enable_ego_allo_decoupling: bool = False
+    use_propagated_zbuf: bool = False
 
 
 @dataclass

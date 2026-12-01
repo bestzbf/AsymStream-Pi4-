@@ -403,6 +403,10 @@ ADAPTERS = {
         "configs/ablations/row6d_asymstream_gcr_ssm.yaml",
         "AsymStream-Pi4 row6d Pose-Anchored GCR + O(1) Tier-2 SSM refiner",
     ),
+    "asymstream-row6e": asymstream_from_config(
+        "configs/ablations/row6e_asymstream_gcr_ssm_v2.yaml",
+        "AsymStream-Pi4 row6e Pose-Anchored GCR + Tier-2 v2 (propagated Z-buf, 2D reproj, unified vis_prior)",
+    ),
     "streamvggt": streaming_vggt("streamvggt"),
     "infinitevggt": streaming_vggt("infinitevggt"),
     "cut3r": cut3r,

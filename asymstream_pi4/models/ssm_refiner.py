@@ -101,6 +101,124 @@ def compute_zbuffer_depth_diff(
     return z_diff
 
 
+def compute_propagated_zbuffer_depth_diff(
+    tracks_3d: torch.Tensor,
+    camera_poses: torch.Tensor,
+    local_points: torch.Tensor,
+    vis_prior: torch.Tensor,
+    mot_conf: torch.Tensor,
+    metric_scale: float = 1.0,
+    vis_update_thresh: float = 0.65,
+    conf_update_thresh: float = 0.50,
+) -> torch.Tensor:
+    """Compute non-self-referential Z-buffer residual by projecting each track's prior 3D candidate.
+
+    Avoids the self-referential collapse where tracks lifted from D_recon(u, v) always yield dz ~= 0
+    when snapped onto an occluder. Instead, propagates each point's last reliable world 3D state
+    (with damped velocity) forward to frame t, projects into camera t, and compares z_prop - D_recon.
+    Out-of-frame projections cleanly return 0.0 instead of spurious border-clamped occlusions.
+    """
+    t_len, height, width, _ = local_points.shape
+    n_q = tracks_3d.shape[0]
+    device = tracks_3d.device
+    if t_len == 0 or n_q == 0:
+        return torch.zeros((n_q, t_len), device=device, dtype=torch.float32)
+
+    t3d = tracks_3d.float()
+    vis = torch.nan_to_num(vis_prior.float(), nan=0.0)
+    conf = torch.nan_to_num(mot_conf.float(), nan=0.0)
+    fin3d = torch.isfinite(t3d).all(dim=-1)
+    reliable = fin3d & (vis >= vis_update_thresh) & (conf >= conf_update_thresh)
+
+    # Causal candidate propagation: candidate at frame t depends ONLY on reliable states at <= t-1
+    prop_3d = torch.zeros_like(t3d)
+    has_prop = torch.zeros((n_q, t_len), device=device, dtype=torch.bool)
+    last_p = torch.zeros((n_q, 3), device=device, dtype=torch.float32)
+    last_v = torch.zeros((n_q, 3), device=device, dtype=torch.float32)
+    last_t = torch.full((n_q,), -1, device=device, dtype=torch.long)
+
+    for t in range(t_len):
+        active = last_t >= 0
+        if active.any():
+            dt = (t - last_t[active]).float().clamp(min=1.0, max=4.0).unsqueeze(-1)
+            prop_3d[active, t] = last_p[active] + 0.5 * last_v[active] * dt
+            has_prop[active, t] = True
+
+        upd = reliable[:, t]
+        if upd.any():
+            cur_p = t3d[upd, t]
+            had_prev = last_t[upd] >= 0
+            new_v = torch.zeros_like(cur_p)
+            if had_prev.any():
+                dt_u = (t - last_t[upd][had_prev]).float().clamp(min=1.0).unsqueeze(-1)
+                raw_v = (cur_p[had_prev] - last_p[upd][had_prev]) / dt_u
+                # Clamp extreme velocity jumps so sudden tracker snaps cannot launch candidates to infinity
+                v_norm = raw_v.norm(dim=-1, keepdim=True).clamp(min=1e-6)
+                raw_v = raw_v * (v_norm.clamp(max=0.35) / v_norm)
+                new_v[had_prev] = 0.5 * last_v[upd][had_prev] + 0.5 * raw_v
+            last_p[upd] = cur_p
+            last_v[upd] = new_v
+            last_t[upd] = t
+
+    # Estimate shared pinhole (fx, fy, cx, cy) directly from local_points (no GT intrinsics required)
+    cx = (width - 1) * 0.5
+    cy = (height - 1) * 0.5
+    step = max(1, min(height, width) // 16)
+    lp_sub = local_points[:: max(1, t_len // 8), ::step, ::step].float()
+    ys = torch.arange(0, height, step, device=device, dtype=torch.float32)
+    xs = torch.arange(0, width, step, device=device, dtype=torch.float32)
+    vv, uu = torch.meshgrid(ys, xs, indexing="ij")
+    z_sub = lp_sub[..., 2]
+    fin_s = torch.isfinite(lp_sub).all(dim=-1) & (z_sub > 0.1)
+    f_def = float(max(height, width))
+
+    fx_val = f_def
+    mx = fin_s & ((lp_sub[..., 0] / z_sub.clamp(min=0.1)).abs() > 0.05) & ((uu[None] - cx).abs() > 2.0)
+    if int(mx.sum()) >= 16:
+        cfx = (uu[None].expand_as(z_sub)[mx] - cx) / (lp_sub[..., 0][mx] / z_sub[mx])
+        cfx = cfx[torch.isfinite(cfx) & (cfx > 0.25 * f_def) & (cfx < 4.0 * f_def)]
+        if cfx.numel() >= 16:
+            fx_val = float(torch.median(cfx).item())
+
+    fy_val = fx_val
+    my = fin_s & ((lp_sub[..., 1] / z_sub.clamp(min=0.1)).abs() > 0.05) & ((vv[None] - cy).abs() > 2.0)
+    if int(my.sum()) >= 16:
+        cfy = (vv[None].expand_as(z_sub)[my] - cy) / (lp_sub[..., 1][my] / z_sub[my])
+        cfy = cfy[torch.isfinite(cfy) & (cfy > 0.25 * f_def) & (cfy < 4.0 * f_def)]
+        if cfy.numel() >= 16:
+            fy_val = float(torch.median(cfy).item())
+
+    w2c = torch.linalg.inv(camera_poses.float())
+    rot = w2c[:, :3, :3]
+    trans = w2c[:, :3, 3] * float(metric_scale)
+    p_cam = torch.einsum("tij,ntj->nti", rot, prop_3d) + trans[:, None, :].transpose(0, 1)
+    z_prop = p_cam[..., 2]
+    u_proj = fx_val * (p_cam[..., 0] / z_prop.clamp(min=0.05)) + cx
+    v_proj = fy_val * (p_cam[..., 1] / z_prop.clamp(min=0.05)) + cy
+    in_bounds = (
+        has_prop
+        & torch.isfinite(z_prop)
+        & (z_prop > 0.05)
+        & (u_proj >= 0.0)
+        & (u_proj <= width - 1.0)
+        & (v_proj >= 0.0)
+        & (v_proj <= height - 1.0)
+    )
+
+    depth_map = (local_points[..., 2].float() * float(metric_scale)).unsqueeze(1)
+    norm_x = (u_proj.clamp(0.0, width - 1.0) + 0.5) * (2.0 / width) - 1.0
+    norm_y = (v_proj.clamp(0.0, height - 1.0) + 0.5) * (2.0 / height) - 1.0
+    grid = torch.stack((norm_x, norm_y), dim=-1).transpose(0, 1).unsqueeze(2)
+    sampled_z = F.grid_sample(depth_map, grid, mode="bilinear", padding_mode="border", align_corners=False)
+    z_recon = sampled_z[:, 0, :, 0].transpose(0, 1)
+
+    return torch.where(
+        in_bounds & torch.isfinite(z_recon) & (z_recon > 0.05),
+        z_prop - z_recon,
+        torch.zeros((n_q, t_len), device=device, dtype=torch.float32),
+    )
+
+
 def build_tier2_refiner_features(
     tracks_2d: torch.Tensor,
     tracks_3d: torch.Tensor,
@@ -115,6 +233,7 @@ def build_tier2_refiner_features(
     dino_cos_origin: Optional[torch.Tensor] = None,
     dino_cos_refresh: Optional[torch.Tensor] = None,
     metric_scale: float = 1.0,
+    use_propagated_zbuf: bool = False,
 ) -> torch.Tensor:
     """Assemble the canonical 12-dim feature sequence [N_q, T, 12] for Tier-2 SSM refinement.
 
@@ -127,9 +246,19 @@ def build_tier2_refiner_features(
     t2d = torch.nan_to_num(tracks_2d.float(), nan=0.0)
     t3d = torch.nan_to_num(tracks_3d.float(), nan=0.0)
 
-    zdiff = compute_zbuffer_depth_diff(
-        t2d, t3d, camera_poses.float(), local_points.float(), metric_scale=metric_scale
-    )
+    if use_propagated_zbuf:
+        zdiff = compute_propagated_zbuffer_depth_diff(
+            tracks_3d=tracks_3d,
+            camera_poses=camera_poses.float(),
+            local_points=local_points.float(),
+            vis_prior=vis_prior,
+            mot_conf=mot_conf,
+            metric_scale=metric_scale,
+        )
+    else:
+        zdiff = compute_zbuffer_depth_diff(
+            t2d, t3d, camera_poses.float(), local_points.float(), metric_scale=metric_scale
+        )
 
     h, w = geo_conf_map.shape[1:]
     gconf_t = geo_conf_map.unsqueeze(1).float()
@@ -958,6 +1087,7 @@ class Tier2RefinerLoss(nn.Module):
         gt_2d: Optional[torch.Tensor] = None,
         zbuf_diff: Optional[torch.Tensor] = None,
         sample_weight: Optional[torch.Tensor] = None,
+        proj_valid_mask: Optional[torch.Tensor] = None,
     ) -> Tuple[torch.Tensor, Dict[str, float]]:
         pred_3d = pred["refined_tracks_3d"]
         vis_logit = pred["vis_logit"]
@@ -1027,13 +1157,43 @@ class Tier2RefinerLoss(nn.Module):
             and gt_2d is not None
             and vis_valid.any()
         ):
-            g2d = gt_2d.reshape(-1, t_len, 2)
-            w2c = camera_poses_w2c.reshape(-1, t_len, 4, 4)
-            intr = intrinsics.reshape(-1, t_len, 3, 3)
-            p_cam = torch.einsum("btij,btj->bti", w2c[..., :3, :3], p3d) + w2c[..., :3, 3]
-            z = p_cam[..., 2:3].clamp(min=0.05)
-            uv_h = torch.einsum("btij,btj->bti", intr, p_cam / z)
-            loss_2d = F.smooth_l1_loss(uv_h[..., :2][vis_valid], g2d[vis_valid], beta=2.0)
+            g2d = gt_2d.reshape(-1, t_len, 2).float()
+            w2c = camera_poses_w2c.float()
+            intr = intrinsics.float()
+            if pred_3d.ndim == 4:
+                bsz_l, n_grp = pred_3d.shape[0], pred_3d.shape[1]
+                if w2c.ndim == 4 and w2c.shape[0] == bsz_l:
+                    w2c = w2c.unsqueeze(1).expand(bsz_l, n_grp, t_len, 4, 4)
+                if intr.ndim == 4 and intr.shape[0] == bsz_l:
+                    intr = intr.unsqueeze(1).expand(bsz_l, n_grp, t_len, 3, 3)
+            elif w2c.ndim == 3:
+                w2c = w2c.unsqueeze(0).expand(p3d.shape[0], t_len, 4, 4)
+                intr = intr.unsqueeze(0).expand(p3d.shape[0], t_len, 3, 3)
+            w2c = w2c.reshape(-1, t_len, 4, 4)
+            intr = intr.reshape(-1, t_len, 3, 3)
+
+            p_cam = torch.einsum("btij,btj->bti", w2c[..., :3, :3], p3d.float()) + w2c[..., :3, 3]
+            z_pos = p_cam[..., 2] > 0.1
+            mask_2d = vis_valid & z_pos & torch.isfinite(g2d).all(dim=-1) & torch.isfinite(p_cam).all(dim=-1)
+            if proj_valid_mask is not None:
+                pvm = proj_valid_mask.bool()
+                if pvm.ndim == 1 and pred_3d.ndim == 4 and pvm.shape[0] == pred_3d.shape[0]:
+                    pvm = pvm.view(pred_3d.shape[0], 1, 1).expand(pred_3d.shape[0], pred_3d.shape[1], t_len)
+                elif pvm.ndim == 1 and pvm.shape[0] == p3d.shape[0]:
+                    pvm = pvm.view(-1, 1).expand(-1, t_len)
+                mask_2d = mask_2d & pvm.reshape(-1, t_len)
+            if mask_2d.any():
+                z = p_cam[..., 2:3].clamp(min=0.1)
+                uv_h = torch.einsum("btij,btj->bti", intr, p_cam / z)
+                # Normalize pixel error by 100 px so loss_2d (~0.05-0.15) balances cleanly with depth-normalized loss_3d
+                uv_pred_n = uv_h[..., :2][mask_2d] / 100.0
+                uv_gt_n = g2d[mask_2d] / 100.0
+                if w_flat is None:
+                    loss_2d = F.smooth_l1_loss(uv_pred_n, uv_gt_n, beta=0.05)
+                else:
+                    el_2d = F.smooth_l1_loss(uv_pred_n, uv_gt_n, beta=0.05, reduction="none")
+                    wt_2d = w_flat[mask_2d].unsqueeze(-1)
+                    loss_2d = (el_2d * wt_2d).sum() / (wt_2d.sum().clamp_min(1e-6) * 2.0)
 
         loss_seam = p3d.sum() * 0.0
         if t_len >= 3:

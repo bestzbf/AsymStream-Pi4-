@@ -132,6 +132,22 @@ class CachedTier2TrackDataset(Dataset):
             else:
                 shape_2d = (self.group_size, end - st, 2) if self.group_size else (end - st, 2)
                 gt_2d = np.zeros(shape_2d, dtype=np.float32)
+            has_raw_vis = 1.0 if "raw_vis" in d else 0.0
+            if "raw_vis" in d:
+                raw_vis = d["raw_vis"][sl, st:end].astype(np.float32)
+            else:
+                raw_vis = feats[..., 6].copy()
+            has_2d_proj = float(d["has_2d_proj"]) if "has_2d_proj" in d else 0.0
+            if "camera_poses_w2c" in d and "intrinsics" in d and has_2d_proj > 0.5:
+                w2c = d["camera_poses_w2c"][st:end].astype(np.float32).copy()
+                if seq_scale != 1.0:
+                    # Scale camera translation identically to gt_3d so 2D reprojection stays exact (<0.1 px)
+                    w2c[:, :3, 3] *= float(seq_scale)
+                intr = d["intrinsics"][st:end].astype(np.float32).copy()
+            else:
+                w2c = np.repeat(np.eye(4, dtype=np.float32)[None], end - st, axis=0)
+                intr = np.repeat(np.eye(3, dtype=np.float32)[None], end - st, axis=0)
+                has_2d_proj = 0.0
             is_sup = float(d["is_supervised"]) if "is_supervised" in d else 1.0
 
         t_sub = end - st
@@ -168,20 +184,28 @@ class CachedTier2TrackDataset(Dataset):
             feats = self._right_pad_time(feats, self.seq_len, t_ax)
             raw_3d = self._right_pad_time(raw_3d, self.seq_len, t_ax)
             ref_3d = self._right_pad_time(ref_3d, self.seq_len, t_ax)
+            raw_vis = self._right_pad_time(raw_vis, self.seq_len, t_ax)
             gt_3d = self._right_pad_time(gt_3d, self.seq_len, t_ax)
             gt_vis = self._right_pad_time(gt_vis, self.seq_len, t_ax)
             valid = self._right_pad_time(valid, self.seq_len, t_ax)
             seam = self._right_pad_time(seam, self.seq_len, t_ax)
             gt_2d = self._right_pad_time(gt_2d, self.seq_len, t_ax)
+            w2c = self._right_pad_time(w2c, self.seq_len, 0)
+            intr = self._right_pad_time(intr, self.seq_len, 0)
 
         return {
             "features": torch.from_numpy(feats),
             "raw_3d": torch.from_numpy(raw_3d),
             "ref_3d": torch.from_numpy(ref_3d),
+            "raw_vis": torch.from_numpy(raw_vis),
+            "has_raw_vis": torch.tensor(has_raw_vis, dtype=torch.float32),
             "gt_3d": torch.from_numpy(gt_3d),
             "gt_vis": torch.from_numpy(gt_vis),
             "valid": torch.from_numpy(valid),
             "seam_mask": torch.from_numpy(seam),
             "gt_2d": torch.from_numpy(gt_2d),
+            "camera_poses_w2c": torch.from_numpy(w2c),
+            "intrinsics": torch.from_numpy(intr),
+            "has_2d_proj": torch.tensor(has_2d_proj, dtype=torch.float32),
             "is_supervised": torch.tensor(is_sup, dtype=torch.float32),
         }
