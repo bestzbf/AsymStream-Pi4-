@@ -24490,19 +24490,19 @@
     "started_utc": "2026-12-01T00:01:09+00:00",
     "priority": "P1",
     "code_revision": "9eaf86e117e7e13bcf324382b7856ad3fba911ab",
-    "attempted_scenes": 2,
+    "attempted_scenes": 3,
     "total_scenes": 13,
     "latest_scene": {
-      "seq": "test/ani14_new_",
-      "T": 1753,
+      "seq": "test/ani2",
+      "T": 1451,
       "oom": false,
-      "fps": 2.101361973761757,
-      "seconds": 834.2208633678965,
-      "ate_rmse": 0.06881986010924059,
-      "aj_3d": 0.18151795141111277,
-      "apd_3d": 0.378639115396624,
-      "oa": 0.5646419823526396,
-      "peak_vram_gib": 137.17110013961792
+      "fps": 2.4933089314731625,
+      "seconds": 581.9575671846978,
+      "ate_rmse": 0.022763242027453254,
+      "aj_3d": 0.24187469594689676,
+      "apd_3d": 0.47451263299336954,
+      "oa": 0.5961889012596328,
+      "peak_vram_gib": 114.29219007492065
     }
   },
   "queue_progress": {
