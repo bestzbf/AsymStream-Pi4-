@@ -49,9 +49,9 @@ Tier‑1 的单卡跟踪任务可用显存常驻缓冲区。B200 实测和复现
 
 单卡补评进度为 P0 20/21 · P1 8/9 · P2 0/8。
 
-当前单卡运行项为 `pointodyssey_test`，方法 `omega-spatialtrackerv2`，使用 B200 GPU 0，已处理 9/13 个场景。
+当前单卡运行项为 `pointodyssey_test`，方法 `omega-spatialtrackerv2`，使用 B200 GPU 0，已处理 10/13 个场景。
 
-最新单场景结果为 `test/dancingroom3_3rd`（1200 帧，ATE RMSE 0.2162，AJ‑3D 31.30%，APD‑3D 61.17%，FPS 3.09）。
+最新单场景结果为 `test/egobody_egocentric`（1149 帧，ATE RMSE 0.0096，AJ‑3D 51.76%，APD‑3D 74.30%，FPS 3.24）。
 
 旧版 ADT 归档 6 段，平均 69.9 分钟每段。同场景 AJ-3D 为 25.36% / 71.10%，APD-3D 为 63.06% / 83.30%，OA 为 52.92% / 93.50%（旧 Tier-1 / VGGT-Ω + TAPIP3D）。加速版独立计分。
 
