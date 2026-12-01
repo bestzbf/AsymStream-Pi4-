@@ -211,6 +211,9 @@ class SelectiveDiagonalSSMBlock(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """Parallel-scan forward x: [B, T, C] -> [B, T, C] mathematically identical to sequential recurrence."""
+        if self.causal:
+            out, _ = self.forward_chunk(x, state=None)
+            return out
         residual = x
         h_in = self.norm(x)
         u, gate = self.in_proj(h_in).chunk(2, dim=-1)
@@ -224,6 +227,45 @@ class SelectiveDiagonalSSMBlock(nn.Module):
         y = parallel_associative_scan(decay, b_drive) + self.D.view(1, 1, self.hidden_dim) * u
         y = y * F.silu(gate)
         return residual + self.drop(self.out_proj(y))
+
+    def forward_chunk(
+        self,
+        x: torch.Tensor,
+        state: Optional[Tuple[torch.Tensor, torch.Tensor]] = None,
+    ) -> Tuple[torch.Tensor, Tuple[torch.Tensor, torch.Tensor]]:
+        """O(1)-state causal chunked parallel-scan forward with exact parity to full-sequence forward."""
+        if not self.causal:
+            raise RuntimeError("forward_chunk requires causal=True")
+        bsz, t_len, dim = x.shape
+        if state is None:
+            conv_buf = x.new_zeros(bsz, dim, self.kernel_size - 1)
+            ssm_state = x.new_zeros(bsz, dim)
+        else:
+            conv_buf, ssm_state = state
+        if t_len == 0:
+            return x, (conv_buf, ssm_state)
+
+        residual = x
+        h_in = self.norm(x)
+        u_raw, gate = self.in_proj(h_in).chunk(2, dim=-1)
+
+        if self.kernel_size > 1:
+            u_cat = torch.cat((conv_buf, u_raw.transpose(1, 2)), dim=-1)
+            new_conv_buf = u_cat[:, :, -(self.kernel_size - 1) :].detach()
+        else:
+            u_cat = u_raw.transpose(1, 2)
+            new_conv_buf = conv_buf
+        u = F.silu(self.conv1d(u_cat).transpose(1, 2))
+
+        dt = F.softplus(self.delta_proj(u)).clamp(1e-4, 2.0)
+        a_neg = -torch.exp(self.A_log).view(1, 1, self.hidden_dim)
+        decay = torch.exp(dt * a_neg)
+        b_drive = dt * torch.tanh(self.b_proj(u)) * u
+
+        states = parallel_associative_scan(decay, b_drive, init_state=ssm_state)
+        new_ssm_state = states[:, -1, :].detach()
+        y = (states + self.D.view(1, 1, self.hidden_dim) * u) * F.silu(gate)
+        return residual + self.drop(self.out_proj(y)), (new_conv_buf, new_ssm_state)
 
     def forward_step(
         self,
@@ -322,46 +364,24 @@ class GatedDeltaNetBlock(nn.Module):
         y_t = y_t * F.silu(self.out_gate(u_t))
         return y_t, s_new
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        bsz, t_len, _ = x.shape
-        if t_len == 0:
-            return x
-        h_in = self.norm(x)
-        u_t = h_in.transpose(1, 2)
-        if self.causal:
-            u_t = F.pad(u_t, (self.kernel_size - 1, 0))
-        u = F.silu(self.conv1d(u_t).transpose(1, 2))
+    @staticmethod
+    def _wy_scan(
+        q: torch.Tensor,  # [B, H, M, C, D]
+        k: torch.Tensor,  # [B, H, M, C, D]
+        v: torch.Tensor,  # [B, H, M, C, D]
+        log_alpha: torch.Tensor,  # [B, H, M, C]
+        beta: torch.Tensor,  # [B, H, M, C]
+        s_mat: torch.Tensor,  # [B, H, D, D]
+    ) -> Tuple[torch.Tensor, torch.Tensor]:
+        num_chunks = q.shape[2]
+        c_len = q.shape[3]
+        d = q.shape[4]
 
-        h, d = self.num_heads, self.head_dim
-        q = F.normalize(self.q_proj(u).view(bsz, t_len, h, d), dim=-1, eps=1e-6).transpose(1, 2).float()
-        k = F.normalize(self.k_proj(u).view(bsz, t_len, h, d), dim=-1, eps=1e-6).transpose(1, 2).float()
-        v = self.v_proj(u).view(bsz, t_len, h, d).transpose(1, 2).float()
-        log_alpha = F.logsigmoid(self.alpha_proj(u)).transpose(1, 2).float()
-        beta = torch.sigmoid(self.beta_proj(u)).transpose(1, 2).float()
-        gate = F.silu(self.out_gate(u))
-
-        c_len = min(self.chunk_size, t_len)
-        pad_len = (c_len - (t_len % c_len)) % c_len
-        if pad_len > 0:
-            q = F.pad(q, (0, 0, 0, pad_len))
-            k = F.pad(k, (0, 0, 0, pad_len))
-            v = F.pad(v, (0, 0, 0, pad_len))
-            log_alpha = F.pad(log_alpha, (0, pad_len))
-            beta = F.pad(beta, (0, pad_len))
-
-        num_chunks = q.shape[2] // c_len
-        q = q.view(bsz, h, num_chunks, c_len, d)
-        k = k.view(bsz, h, num_chunks, c_len, d)
-        v = v.view(bsz, h, num_chunks, c_len, d)
-        log_alpha = log_alpha.view(bsz, h, num_chunks, c_len)
-        beta = beta.view(bsz, h, num_chunks, c_len)
-
-        # Intra-chunk cumulative decay & parallel WY factorization over [B, H, num_chunks, C, C]
         g = torch.cumsum(log_alpha, dim=-1)
         gamma = torch.exp(g)
-        tril_incl = torch.ones((c_len, c_len), device=x.device, dtype=torch.bool).tril()
-        tril_strict = torch.ones((c_len, c_len), device=x.device, dtype=torch.bool).tril(-1)
-        eye_c = torch.eye(c_len, device=x.device, dtype=torch.float32)
+        tril_incl = torch.ones((c_len, c_len), device=q.device, dtype=torch.bool).tril()
+        tril_strict = torch.ones((c_len, c_len), device=q.device, dtype=torch.bool).tril(-1)
+        eye_c = torch.eye(c_len, device=q.device, dtype=torch.float32)
 
         g_diff = g.unsqueeze(-1) - g.unsqueeze(-2)
         decay_incl = torch.exp(torch.where(tril_incl, g_diff, torch.zeros_like(g_diff))) * tril_incl
@@ -379,7 +399,6 @@ class GatedDeltaNetBlock(nn.Module):
         gamma_end = torch.exp(g_end).unsqueeze(-1)
         k_decay = k * torch.exp(g_end - g).unsqueeze(-1)
 
-        s_mat = q.new_zeros(bsz, h, d, d)
         y_chunks = []
         for c in range(num_chunks):
             s_t = s_mat.transpose(-1, -2)
@@ -387,10 +406,93 @@ class GatedDeltaNetBlock(nn.Module):
             y_c = torch.matmul(q_gamma[:, :, c], s_t) + torch.matmul(l_mat[:, :, c], u_c)
             y_chunks.append(y_c)
             s_mat = gamma_end[:, :, c] * s_mat + torch.matmul(u_c.transpose(-1, -2), k_decay[:, :, c])
+        return torch.cat(y_chunks, dim=2), s_mat
 
-        y = torch.cat(y_chunks, dim=2)[:, :, :t_len, :].transpose(1, 2).reshape(bsz, t_len, self.inner_dim)
-        y = y.to(x.dtype) * gate
-        return x + self.drop(self.o_proj(y))
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        if self.causal:
+            out, _ = self.forward_chunk(x, state=None)
+            return out
+        bsz, t_len, _ = x.shape
+        if t_len == 0:
+            return x
+        h_in = self.norm(x)
+        u_t = h_in.transpose(1, 2)
+        u = F.silu(self.conv1d(u_t).transpose(1, 2))
+        y, _ = self._project_and_scan(u, s_mat=x.new_zeros(bsz, self.num_heads, self.head_dim, self.head_dim, dtype=torch.float32))
+        return x + self.drop(self.o_proj(y.to(x.dtype)))
+
+    def _project_and_scan(
+        self,
+        u: torch.Tensor,
+        s_mat: torch.Tensor,
+    ) -> Tuple[torch.Tensor, torch.Tensor]:
+        bsz, t_len, _ = u.shape
+        h, d = self.num_heads, self.head_dim
+        q = F.normalize(self.q_proj(u).view(bsz, t_len, h, d), dim=-1, eps=1e-6).transpose(1, 2).float()
+        k = F.normalize(self.k_proj(u).view(bsz, t_len, h, d), dim=-1, eps=1e-6).transpose(1, 2).float()
+        v = self.v_proj(u).view(bsz, t_len, h, d).transpose(1, 2).float()
+        log_alpha = F.logsigmoid(self.alpha_proj(u)).transpose(1, 2).float()
+        beta = torch.sigmoid(self.beta_proj(u)).transpose(1, 2).float()
+        gate = F.silu(self.out_gate(u))
+
+        c_len = min(self.chunk_size, t_len)
+        n_full = t_len // c_len
+        full_t = n_full * c_len
+        rem = t_len - full_t
+
+        y_parts = []
+        if n_full > 0:
+            y_full, s_mat = self._wy_scan(
+                q[:, :, :full_t].view(bsz, h, n_full, c_len, d),
+                k[:, :, :full_t].view(bsz, h, n_full, c_len, d),
+                v[:, :, :full_t].view(bsz, h, n_full, c_len, d),
+                log_alpha[:, :, :full_t].view(bsz, h, n_full, c_len),
+                beta[:, :, :full_t].view(bsz, h, n_full, c_len),
+                s_mat,
+            )
+            y_parts.append(y_full)
+        if rem > 0:
+            y_rem, s_mat = self._wy_scan(
+                q[:, :, full_t:].view(bsz, h, 1, rem, d),
+                k[:, :, full_t:].view(bsz, h, 1, rem, d),
+                v[:, :, full_t:].view(bsz, h, 1, rem, d),
+                log_alpha[:, :, full_t:].view(bsz, h, 1, rem),
+                beta[:, :, full_t:].view(bsz, h, 1, rem),
+                s_mat,
+            )
+            y_parts.append(y_rem)
+
+        y = torch.cat(y_parts, dim=2).transpose(1, 2).reshape(bsz, t_len, self.inner_dim)
+        return y.to(u.dtype) * gate, s_mat
+
+    def forward_chunk(
+        self,
+        x: torch.Tensor,
+        state: Optional[Tuple[torch.Tensor, torch.Tensor]] = None,
+    ) -> Tuple[torch.Tensor, Tuple[torch.Tensor, torch.Tensor]]:
+        """O(1)-state causal chunked WY forward with exact parity to full-sequence forward."""
+        if not self.causal:
+            raise RuntimeError("forward_chunk requires causal=True")
+        bsz, t_len, dim = x.shape
+        if state is None:
+            conv_buf = x.new_zeros(bsz, dim, self.kernel_size - 1)
+            s_mat = x.new_zeros(bsz, self.num_heads, self.head_dim, self.head_dim, dtype=torch.float32)
+        else:
+            conv_buf, s_mat = state
+            s_mat = s_mat.float()
+        if t_len == 0:
+            return x, (conv_buf, s_mat)
+
+        h_in = self.norm(x)
+        if self.kernel_size > 1:
+            u_cat = torch.cat((conv_buf, h_in.transpose(1, 2)), dim=-1)
+            new_conv_buf = u_cat[:, :, -(self.kernel_size - 1) :].detach()
+        else:
+            u_cat = h_in.transpose(1, 2)
+            new_conv_buf = conv_buf
+        u = F.silu(self.conv1d(u_cat).transpose(1, 2))
+        y, new_s_mat = self._project_and_scan(u, s_mat)
+        return x + self.drop(self.o_proj(y)), (new_conv_buf, new_s_mat.detach())
 
     def forward_step(
         self,
@@ -624,6 +726,60 @@ class CrossChunkDualStateSSMRefiner(nn.Module):
         nn.init.zeros_(self.vis_head.weight)
         nn.init.zeros_(self.vis_head.bias)
 
+    def _decode_outputs(
+        self,
+        feats_4d: torch.Tensor,
+        raw_4d: torch.Tensor,
+        ref_4d: Optional[torch.Tensor],
+        h_traj: torch.Tensor,
+        h_vis: torch.Tensor,
+        vis_prior_4d: Optional[torch.Tensor] = None,
+    ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        bsz, n_pts, t_len, _ = feats_4d.shape
+        fused = self.cross_fuse(torch.cat((h_traj, h_vis), dim=-1))
+        mot_c = feats_4d[..., 4:5].clamp(0.0, 1.0)
+        geo_c = feats_4d[..., 5:6].clamp(0.0, 1.0)
+        dino_c = feats_4d[..., 6:7].clamp(0.0, 1.0)
+        z_surf = torch.exp(-feats_4d[..., 3:4].abs() / max(float(self.cfg.zbuffer_tau) * 2.0, 0.05))
+        seam_f = feats_4d[..., 8:9].clamp(0.0, 1.0)
+        clear_conf = (mot_c * geo_c * dino_c * z_surf * (1.0 - 0.85 * seam_f)).clamp(0.0, 1.0)
+
+        res_gate = torch.sigmoid(self.res_gate_head(fused)).view(bsz, n_pts, t_len, 1)
+        eff_gate = res_gate * (1.0 - 0.75 * clear_conf)
+        raw_scale = raw_4d.norm(dim=-1, keepdim=True).clamp(min=0.5, max=20.0).detach()
+        delta_xyz = eff_gate * raw_scale * 0.35 * torch.tanh(
+            self.delta_head(fused).view(bsz, n_pts, t_len, 3)
+        )
+        alpha = torch.sigmoid(self.anchor_gate_head(fused)).view(bsz, n_pts, t_len, 1)
+
+        # Tier-2 visibility residual trained on channel-6 (dino_cos_origin) logit base
+        dino_base_logit = torch.logit(feats_4d[..., 6].float().clamp(1e-3, 1.0 - 1e-3))
+        t2_vis_logit = self.vis_head(h_vis).view(bsz, n_pts, t_len).float() + dino_base_logit
+        if vis_prior_4d is not None:
+            # Fuse calibrated Tier-1 tracker visibility with Tier-2 Z-buffer & seam-aware logit
+            p1 = vis_prior_4d.float().clamp(1e-3, 1.0 - 1e-3)
+            l1 = torch.logit(p1)
+            u1 = 4.0 * p1 * (1.0 - p1)
+            tau = max(float(self.cfg.zbuffer_tau), 0.02)
+            z_occ = torch.sigmoid(((feats_4d[..., 3].float() - 2.5 * tau) / (0.75 * tau)).clamp(-20.0, 20.0))
+            w2 = (0.15 + 0.35 * u1 + 0.35 * z_occ + 0.15 * seam_f.squeeze(-1).float()).clamp(0.0, 0.75)
+            vis_logit = (1.0 - w2) * l1 + w2 * t2_vis_logit
+        else:
+            vis_logit = t2_vis_logit
+
+        if ref_4d is not None:
+            blended = (1.0 - alpha) * raw_4d + alpha * ref_4d
+        else:
+            blended = raw_4d
+        if self.ego_logz_head is not None:
+            rad_scale = torch.exp(
+                torch.tanh(self.ego_logz_head(fused).view(bsz, n_pts, t_len, 1)) * 0.35
+            )
+            refined_3d = blended * rad_scale + delta_xyz
+        else:
+            refined_3d = blended + delta_xyz
+        return refined_3d, delta_xyz, alpha, vis_logit
+
     def forward(
         self,
         features: torch.Tensor,
@@ -640,10 +796,12 @@ class CrossChunkDualStateSSMRefiner(nn.Module):
             feats_4d = features.unsqueeze(0)
             raw_4d = raw_tracks_3d.unsqueeze(0)
             ref_4d = refresh_tracks_3d.unsqueeze(0) if refresh_tracks_3d is not None else None
+            vp_4d = vis_prior.unsqueeze(0) if (vis_prior is not None and vis_prior.ndim == 2) else vis_prior
         elif features.ndim == 4:
             feats_4d = features
             raw_4d = raw_tracks_3d
             ref_4d = refresh_tracks_3d
+            vp_4d = vis_prior.unsqueeze(0) if (vis_prior is not None and vis_prior.ndim == 2) else vis_prior
         else:
             raise ValueError(f"Expected 3D or 4D features tensor, got shape {tuple(features.shape)}")
 
@@ -653,47 +811,19 @@ class CrossChunkDualStateSSMRefiner(nn.Module):
         h = self.in_embed(feats_4d.reshape(bsz * n_pts, t_len, self.INPUT_DIM))
         h_traj = h
         h_vis = h
-        vis_prior = feats_4d[..., 6]  # [B, N, T]
+        spatial_vis = feats_4d[..., 6]  # [B, N, T] matches training distribution
 
         for l_idx, (tb, vb) in enumerate(zip(self.traj_blocks, self.vis_blocks)):
             h_traj = tb(h_traj)
             h_vis = vb(h_vis)
             if self.spatial_couplers is not None:
                 h_traj_4d = h_traj.view(bsz, n_pts, t_len, d)
-                h_traj_4d = self.spatial_couplers[l_idx](h_traj_4d, raw_4d, vis_prior)
+                h_traj_4d = self.spatial_couplers[l_idx](h_traj_4d, raw_4d, spatial_vis)
                 h_traj = h_traj_4d.reshape(bsz * n_pts, t_len, d)
 
-        fused = self.cross_fuse(torch.cat((h_traj, h_vis), dim=-1))
-        mot_c = feats_4d[..., 4:5].clamp(0.0, 1.0)
-        geo_c = feats_4d[..., 5:6].clamp(0.0, 1.0)
-        dino_c = feats_4d[..., 6:7].clamp(0.0, 1.0)
-        z_surf = torch.exp(-feats_4d[..., 3:4].abs() / max(float(self.cfg.zbuffer_tau) * 2.0, 0.05))
-        seam_f = feats_4d[..., 8:9].clamp(0.0, 1.0)
-        clear_conf = (mot_c * geo_c * dino_c * z_surf * (1.0 - 0.85 * seam_f)).clamp(0.0, 1.0)
-
-        res_gate = torch.sigmoid(self.res_gate_head(fused)).view(bsz, n_pts, t_len, 1)
-        eff_gate = res_gate * (1.0 - 0.75 * clear_conf)
-        raw_scale = raw_4d.norm(dim=-1, keepdim=True).clamp(min=0.5, max=20.0).detach()
-        delta_xyz = eff_gate * raw_scale * 0.35 * torch.tanh(
-            self.delta_head(fused).view(bsz, n_pts, t_len, 3)
+        refined_3d, delta_xyz, alpha, vis_logit = self._decode_outputs(
+            feats_4d, raw_4d, ref_4d, h_traj, h_vis, vis_prior_4d=vp_4d
         )
-        alpha = torch.sigmoid(self.anchor_gate_head(fused)).view(bsz, n_pts, t_len, 1)
-        vis_logit = self.vis_head(h_vis).view(bsz, n_pts, t_len)
-        if vis_prior is not None:
-            vp_4d = vis_prior.unsqueeze(0) if vis_prior.ndim == 2 else vis_prior
-            vis_logit = vis_logit + torch.logit(vp_4d.float().clamp(1e-3, 1.0 - 1e-3))
-
-        if ref_4d is not None:
-            blended = (1.0 - alpha) * raw_4d + alpha * ref_4d
-        else:
-            blended = raw_4d
-        if self.ego_logz_head is not None:
-            rad_scale = torch.exp(
-                torch.tanh(self.ego_logz_head(fused).view(bsz, n_pts, t_len, 1)) * 0.35
-            )
-            refined_3d = blended * rad_scale + delta_xyz
-        else:
-            refined_3d = blended + delta_xyz
 
         if squeeze_batch:
             refined_3d = refined_3d.squeeze(0)
@@ -707,6 +837,105 @@ class CrossChunkDualStateSSMRefiner(nn.Module):
             "anchor_alpha": alpha.squeeze(-1),
             "vis_logit": vis_logit,
             "visibility": torch.sigmoid(vis_logit),
+        }
+
+    @torch.inference_mode()
+    def forward_streaming(
+        self,
+        features: torch.Tensor,
+        raw_tracks_3d: torch.Tensor,
+        refresh_tracks_3d: Optional[torch.Tensor] = None,
+        vis_prior: Optional[torch.Tensor] = None,
+        chunk_size: int = 256,
+        device: Optional[torch.device] = None,
+    ) -> Dict[str, torch.Tensor]:
+        """O(1)-VRAM causal chunked streaming inference mathematically equivalent to `forward`."""
+        can_stream = (
+            self.cfg.causal
+            and all(hasattr(tb, "forward_chunk") for tb in self.traj_blocks)
+            and all(hasattr(vb, "forward_chunk") for vb in self.vis_blocks)
+        )
+        target_dev = device if device is not None else next(self.parameters()).device
+        if not can_stream:
+            return self.forward(
+                features.to(target_dev),
+                raw_tracks_3d.to(target_dev),
+                refresh_tracks_3d=(refresh_tracks_3d.to(target_dev) if refresh_tracks_3d is not None else None),
+                vis_prior=(vis_prior.to(target_dev) if vis_prior is not None else None),
+            )
+
+        squeeze_batch = features.ndim == 3
+        if squeeze_batch:
+            feats_4d = features.unsqueeze(0)
+            raw_4d = raw_tracks_3d.unsqueeze(0)
+            ref_4d = refresh_tracks_3d.unsqueeze(0) if refresh_tracks_3d is not None else None
+            vp_4d = vis_prior.unsqueeze(0) if (vis_prior is not None and vis_prior.ndim == 2) else vis_prior
+        elif features.ndim == 4:
+            feats_4d = features
+            raw_4d = raw_tracks_3d
+            ref_4d = refresh_tracks_3d
+            vp_4d = vis_prior.unsqueeze(0) if (vis_prior is not None and vis_prior.ndim == 2) else vis_prior
+        else:
+            raise ValueError(f"Expected 3D or 4D features tensor, got shape {tuple(features.shape)}")
+
+        bsz, n_pts, t_len, _ = feats_4d.shape
+        d = self.cfg.hidden_dim
+        out_dev = raw_4d.device
+        out_dtype = raw_4d.dtype
+
+        out_3d = torch.empty((bsz, n_pts, t_len, 3), dtype=out_dtype, device=out_dev)
+        out_delta = torch.empty((bsz, n_pts, t_len, 3), dtype=out_dtype, device=out_dev)
+        out_alpha = torch.empty((bsz, n_pts, t_len), dtype=out_dtype, device=out_dev)
+        out_vis_logit = torch.empty((bsz, n_pts, t_len), dtype=torch.float32, device=out_dev)
+        out_vis = torch.empty((bsz, n_pts, t_len), dtype=torch.float32, device=out_dev)
+
+        traj_states: list = [None] * len(self.traj_blocks)
+        vis_states: list = [None] * len(self.vis_blocks)
+        step = max(1, int(chunk_size))
+
+        for t0 in range(0, t_len, step):
+            t1 = min(t_len, t0 + step)
+            tc = t1 - t0
+            f_c = feats_4d[:, :, t0:t1].to(target_dev, non_blocking=True)
+            r_c = raw_4d[:, :, t0:t1].to(target_dev, non_blocking=True)
+            rf_c = ref_4d[:, :, t0:t1].to(target_dev, non_blocking=True) if ref_4d is not None else None
+            vp_c = vp_4d[:, :, t0:t1].to(target_dev, non_blocking=True) if vp_4d is not None else None
+
+            h = self.in_embed(f_c.reshape(bsz * n_pts, tc, self.INPUT_DIM))
+            h_traj = h
+            h_vis = h
+            spatial_vis_c = f_c[..., 6]
+
+            for l_idx, (tb, vb) in enumerate(zip(self.traj_blocks, self.vis_blocks)):
+                h_traj, traj_states[l_idx] = tb.forward_chunk(h_traj, traj_states[l_idx])
+                h_vis, vis_states[l_idx] = vb.forward_chunk(h_vis, vis_states[l_idx])
+                if self.spatial_couplers is not None:
+                    h_traj_4d = h_traj.view(bsz, n_pts, tc, d)
+                    h_traj_4d = self.spatial_couplers[l_idx](h_traj_4d, r_c, spatial_vis_c)
+                    h_traj = h_traj_4d.reshape(bsz * n_pts, tc, d)
+
+            ref_3d_c, delta_c, alpha_c, vlog_c = self._decode_outputs(
+                f_c, r_c, rf_c, h_traj, h_vis, vis_prior_4d=vp_c
+            )
+            out_3d[:, :, t0:t1] = ref_3d_c.to(out_dev, dtype=out_dtype)
+            out_delta[:, :, t0:t1] = delta_c.to(out_dev, dtype=out_dtype)
+            out_alpha[:, :, t0:t1] = alpha_c.squeeze(-1).to(out_dev, dtype=out_dtype)
+            out_vis_logit[:, :, t0:t1] = vlog_c.to(out_dev, dtype=torch.float32)
+            out_vis[:, :, t0:t1] = torch.sigmoid(vlog_c).to(out_dev, dtype=torch.float32)
+
+        if squeeze_batch:
+            out_3d = out_3d.squeeze(0)
+            out_delta = out_delta.squeeze(0)
+            out_alpha = out_alpha.squeeze(0)
+            out_vis_logit = out_vis_logit.squeeze(0)
+            out_vis = out_vis.squeeze(0)
+
+        return {
+            "refined_tracks_3d": out_3d,
+            "delta_xyz": out_delta,
+            "anchor_alpha": out_alpha,
+            "vis_logit": out_vis_logit,
+            "visibility": out_vis,
         }
 
 

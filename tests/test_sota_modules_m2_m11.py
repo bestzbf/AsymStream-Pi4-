@@ -514,3 +514,92 @@ def test_sparse_first_gpu_track_lifting_matches_dense_pi4():
     assert np.isnan(s3d_fast[3]).all()
     assert np.allclose(s3d_fast[:3], ref_s3d[:3], atol=1e-4)
     assert np.isfinite(svis_fast).all() and np.isfinite(sconf_fast).all()
+
+
+def test_tier2_streaming_chunk_parity_ssm_and_deltanet():
+    """O(1)-VRAM chunked forward_streaming must exactly match full-sequence forward for SSM & GatedDeltaNet."""
+    for use_deltanet in (False, True):
+        torch.manual_seed(101 + int(use_deltanet))
+        cfg = SSMRefinerConfig(
+            enabled=True,
+            hidden_dim=32,
+            state_dim=16,
+            num_layers=2,
+            dropout=0.0,
+            use_mamba_if_available=False,
+            use_spatial_n2n=True,
+            n2n_k_neighbors=4,
+            num_virtual_tracks=4,
+            causal=True,
+            use_gated_deltanet=use_deltanet,
+            deltanet_num_heads=4,
+            deltanet_head_dim=8,
+            enable_ego_allo_decoupling=use_deltanet,
+        )
+        refiner = CrossChunkDualStateSSMRefiner(cfg).eval()
+        # Non-zero head weights so delta, alpha, vis_head all actively exercise streaming parity
+        for p in refiner.parameters():
+            if p.ndim >= 2 and float(p.abs().max()) == 0.0:
+                torch.nn.init.normal_(p, std=0.05)
+
+        n_pts, t_len = 12, 115  # 115 is not a multiple of chunk_size=37 or deltanet chunk=32
+        feats = torch.randn(n_pts, t_len, 12)
+        feats[..., 4:8] = feats[..., 4:8].sigmoid()
+        feats[..., 8] = (torch.arange(t_len) % 30 == 0).float().view(1, t_len).expand(n_pts, -1)
+        raw_3d = torch.randn(n_pts, t_len, 3)
+        ref_3d = raw_3d + 0.1 * torch.randn_like(raw_3d)
+        vis_prior = torch.rand(n_pts, t_len).clamp(0.05, 0.95)
+
+        with torch.no_grad():
+            full = refiner(feats, raw_3d, refresh_tracks_3d=ref_3d, vis_prior=vis_prior)
+            stream = refiner.forward_streaming(
+                feats,
+                raw_3d,
+                refresh_tracks_3d=ref_3d,
+                vis_prior=vis_prior,
+                chunk_size=37,
+                device=torch.device("cpu"),
+            )
+
+        assert torch.allclose(full["refined_tracks_3d"], stream["refined_tracks_3d"], atol=1e-4)
+        assert torch.allclose(full["vis_logit"], stream["vis_logit"], atol=1e-4)
+        assert torch.allclose(full["visibility"], stream["visibility"], atol=1e-4)
+
+
+def test_tier2_vis_prior_fusion_protects_reappearance_and_zbuf():
+    """Passing Tier-1 vis_prior must preserve confident reappearance even under low dino_cos, while reacting to Z-buffer occlusion."""
+    cfg = SSMRefinerConfig(
+        enabled=True,
+        hidden_dim=16,
+        state_dim=8,
+        num_layers=1,
+        dropout=0.0,
+        use_mamba_if_available=False,
+        use_spatial_n2n=False,
+        causal=True,
+        zbuffer_tau=0.10,
+    )
+    refiner = CrossChunkDualStateSSMRefiner(cfg).eval()
+    # Force Tier-2 vis_head to emit strong occlusion signal (-3.0) to test gating response
+    torch.nn.init.constant_(refiner.vis_head.bias, -3.0)
+
+    n_pts, t_len = 2, 16
+    feats_clear = torch.zeros(n_pts, t_len, 12)
+    feats_clear[..., 3] = 0.0    # on surface (zbuf_diff = 0)
+    feats_clear[..., 6] = 0.35   # low dino_cos after viewpoint/appearance change
+    raw_3d = torch.ones(n_pts, t_len, 3)
+    vis_prior = torch.full((n_pts, t_len), 0.92)  # confident Tier-1 reappearance
+
+    feats_occl = feats_clear.clone()
+    feats_occl[..., 3] = 0.60    # 0.60m behind reconstructed foreground surface
+
+    with torch.no_grad():
+        out_clear = refiner(feats_clear, raw_3d, vis_prior=vis_prior)
+        out_occl = refiner(feats_occl, raw_3d, vis_prior=vis_prior)
+        out_no_prior = refiner(feats_clear, raw_3d, vis_prior=None)
+
+    # Clear surface reappearance stays confidently visible (> 0.65) instead of collapsing like out_no_prior
+    assert float(out_clear["visibility"].mean()) > 0.65
+    assert float(out_no_prior["visibility"].mean()) < 0.15
+    # Physical Z-buffer occlusion significantly reduces fused visibility
+    assert float(out_occl["visibility"].mean()) < float(out_clear["visibility"].mean()) - 0.35

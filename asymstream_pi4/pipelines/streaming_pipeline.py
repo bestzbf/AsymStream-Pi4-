@@ -1132,10 +1132,14 @@ class AsymStreamPi4Pipeline:
             dino_cos_refresh=dr_cpu,
             metric_scale=1.0,
         )
-        feats_dev = feats_cpu.to(device)
-        t3d_dev = t3d_cpu.to(device)
-        r3d_dev = r3d_cpu.to(device) if r3d_cpu is not None else None
-        pred = self.ssm_refiner(feats_dev, t3d_dev, refresh_tracks_3d=r3d_dev)
+        pred = self.ssm_refiner.forward_streaming(
+            feats_cpu,
+            t3d_cpu,
+            refresh_tracks_3d=r3d_cpu,
+            vis_prior=vis_cpu,
+            chunk_size=256,
+            device=device,
+        )
         return (
             pred["refined_tracks_3d"].cpu().numpy(),
             pred["visibility"].cpu().numpy(),

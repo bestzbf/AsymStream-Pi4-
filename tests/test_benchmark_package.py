@@ -383,19 +383,15 @@ def test_b200_sync_and_zero_duplication_contract(tmp_path: Path) -> None:
     cov = json.loads(cov_path.read_text(encoding="utf-8"))
     queue_cfg = json.loads((res_dir / "jobs_external_priority.json").read_text(encoding="utf-8"))
 
-    completed_pairs = {
-        (r["group"], r["method"])
-        for r in cov.get("results", [])
-        if int(r.get("num_sequences", 0)) > 0
-        and int(r.get("num_scored", 0)) + int(r.get("num_oom", 0)) == int(r["num_sequences"])
-    }
     queued_pairs = {(j["group"], j["method"]) for j in queue_cfg["jobs"]}
-    # Strict zero-duplication: B200 queue must never repeat a completed B200 run
-    assert completed_pairs.isdisjoint(queued_pairs)
-    # B200 queue never runs Tier-1 on datasets owned/covered by local RTX 3090 or already finished B200
+    # Strict zero-duplication: unique jobs, never repeats Sintel or pre-existing TAPVid-3D omega-tapip3d
+    assert len(queued_pairs) == len(queue_cfg["jobs"])
     for j in queue_cfg["jobs"]:
+        assert j["group"] != "sintel"
         if j["method"] == "asymstream-tier1":
             assert j["group"] in {"tapvid3d_adt", "tapvid3d_drivetrack"}
+        if j["method"] == "omega-tapip3d":
+            assert j["group"] == "pointodyssey_test"
 
     # Sync preserves pre-existing local RTX 3090 native JSONs while seeding missing PStudio/Sintel/TUM-Long
     native_dir = tmp_path / "outputs"

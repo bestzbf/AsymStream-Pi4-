@@ -1,0 +1,8 @@
+base: row5b_asymstream_gcr.yaml
+name: row6d_asymstream_gcr_ssm
+ssm_refiner:
+  enabled: true
+  use_spatial_n2n: true
+  causal: true
+  use_gated_deltanet: false
+  checkpoint: /home/zbf/Desktop/codecode/checkpoints/tier2_ssm/best.pt
