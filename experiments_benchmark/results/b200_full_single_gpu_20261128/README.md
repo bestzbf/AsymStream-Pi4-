@@ -47,11 +47,9 @@ Tier‑1 的单卡跟踪任务可用显存常驻缓冲区。B200 实测和复现
 | tapvid3d_adt | 156 |
 | tapvid3d_drivetrack | 56 |
 
-单卡补评进度为 P0 20/21 · P1 7/9 · P2 0/8。
+单卡补评进度为 P0 20/21 · P1 8/9 · P2 0/8。
 
-当前单卡运行项为 `pointodyssey_test`，方法 `omega-cotracker3`，使用 B200 GPU 1，已处理 12/13 个场景。
-
-最新单场景结果为 `test/seminar_g110_0315_ego1`（2540 帧，显存不足）。
+当前单卡运行项为 `pointodyssey_test`，方法 `omega-spatialtrackerv2`，使用 B200 GPU 0，已处理 0/13 个场景。
 
 旧版 ADT 归档 6 段，平均 69.9 分钟每段。同场景 AJ-3D 为 25.36% / 71.10%，APD-3D 为 63.06% / 83.30%，OA 为 52.92% / 93.50%（旧 Tier-1 / VGGT-Ω + TAPIP3D）。加速版独立计分。
 
@@ -101,6 +99,7 @@ Tier‑1 的单卡跟踪任务可用显存常驻缓冲区。B200 实测和复现
 | pointodyssey_test | cut3r | 13/13 | 0 | 66.6 | — | 1.6969 | 0.1589 | — | — |
 | pointodyssey_test | page4d | 0/13 | 13 | 177.4 | — | — | — | — | — |
 | pointodyssey_test | omega-tapip3d | 6/13 | 7 | 177.1 | — | 0.0750 | — | 30.97% | 51.91% |
+| pointodyssey_test | omega-cotracker3 | 6/13 | 7 | 177.1 | — | 0.0750 | — | 13.89% | 44.98% |
 
 | 运行采样 | 秒数 | 平均功耗 | 峰值功耗 | 平均 SM 利用率 |
 | --- | ---: | ---: | ---: | ---: |
