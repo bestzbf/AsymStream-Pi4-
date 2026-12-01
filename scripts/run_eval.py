@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import argparse
 import gc
+import hashlib
+import json
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -32,6 +34,7 @@ from asymstream_pi4.evaluation import (
     compute_pointodyssey_metrics,
     compute_post_long_occlusion_metrics,
     compute_tapvid3d_metrics,
+    compute_tapvid3d_official_metrics,
     evaluate_camera_pose,
     evaluate_video_depth,
     format_markdown_table,
@@ -75,18 +78,46 @@ def build_dataset(name: str, data_root: Path, cfg: ExperimentConfig, split: str 
     raise ValueError(f"Unknown dataset: {name}")
 
 
+def compute_run_provenance(cfg: ExperimentConfig) -> Dict[str, str]:
+    """Compute SHA-256 fingerprints of config and Tier-2 checkpoint for strict reproducibility."""
+    prov: Dict[str, str] = {
+        "config_sha256": hashlib.sha256(
+            json.dumps(cfg.to_dict(), sort_keys=True, default=str).encode("utf-8")
+        ).hexdigest(),
+    }
+    if cfg.ssm_refiner.enabled and cfg.ssm_refiner.checkpoint:
+        ckpt_path = Path(cfg.ssm_refiner.checkpoint)
+        if ckpt_path.is_file():
+            prov["tier2_checkpoint_sha256"] = hashlib.sha256(ckpt_path.read_bytes()).hexdigest()
+    return prov
+
+
+def load_tier2_refiner_strict(cfg: ExperimentConfig, device: str = "cuda") -> CrossChunkDualStateSSMRefiner:
+    """Instantiate and strictly load Tier-2 refiner weights; fail loud if checkpoint is missing."""
+    if not cfg.ssm_refiner.checkpoint:
+        raise ValueError(
+            "ssm_refiner.enabled=True requires an explicit ssm_refiner.checkpoint path; "
+            "refusing to run an uninitialized Tier-2 refiner."
+        )
+    ckpt_path = Path(cfg.ssm_refiner.checkpoint)
+    if not ckpt_path.is_file():
+        raise FileNotFoundError(
+            f"Tier-2 SSM checkpoint not found: {ckpt_path}. "
+            "Refusing to silently fall back to random initialization."
+        )
+    ssm_refiner = CrossChunkDualStateSSMRefiner(cfg.ssm_refiner).to(device).eval()
+    state = torch.load(ckpt_path, map_location=device, weights_only=True)
+    ssm_refiner.load_state_dict(state["model"] if isinstance(state, dict) and "model" in state else state)
+    return ssm_refiner
+
+
 def build_pipeline(cfg: ExperimentConfig):
     from pi4 import Pi4
 
     model = Pi4.from_pretrained(cfg.weights_path).cuda().eval()
     adapter = FrozenPi4Adapter(model, cfg.asym_kv)
 
-    ssm_refiner = None
-    if cfg.ssm_refiner.enabled:
-        ssm_refiner = CrossChunkDualStateSSMRefiner(cfg.ssm_refiner).cuda().eval()
-        if cfg.ssm_refiner.checkpoint and Path(cfg.ssm_refiner.checkpoint).is_file():
-            state = torch.load(cfg.ssm_refiner.checkpoint, map_location="cuda")
-            ssm_refiner.load_state_dict(state["model"] if "model" in state else state)
+    ssm_refiner = load_tier2_refiner_strict(cfg, device="cuda") if cfg.ssm_refiner.enabled else None
 
     if cfg.method == "full_joint":
         return FullJointPi4Pipeline(adapter, cfg)
@@ -142,6 +173,37 @@ def evaluate_sample(sample: SequenceSample, out, cfg: ExperimentConfig) -> Dict[
                     alignment=cfg.eval.tapvid_alignment,
                 )
             )
+            if sample.intrinsics is not None:
+                res.update(
+                    compute_tapvid3d_official_metrics(
+                        pred_tracks_3d=pred_tracks_3d_eval,
+                        pred_vis=out.visibility,
+                        gt_tracks_3d=sample.gt_tracks_3d,
+                        gt_vis=sample.gt_visibs,
+                        intrinsics=sample.intrinsics,
+                        orig_hw=sample.orig_hw,
+                        scale_xy=sample.scale_xy,
+                        query_frames=sample.query_frames,
+                        scaling=cfg.eval.tapvid_alignment,
+                        post_query_only=False,
+                        prefix="official_",
+                    )
+                )
+                res.update(
+                    compute_tapvid3d_official_metrics(
+                        pred_tracks_3d=pred_tracks_3d_eval,
+                        pred_vis=out.visibility,
+                        gt_tracks_3d=sample.gt_tracks_3d,
+                        gt_vis=sample.gt_visibs,
+                        intrinsics=sample.intrinsics,
+                        orig_hw=sample.orig_hw,
+                        scale_xy=sample.scale_xy,
+                        query_frames=sample.query_frames,
+                        scaling=cfg.eval.tapvid_alignment,
+                        post_query_only=True,
+                        prefix="official_post_query_",
+                    )
+                )
         else:
             pred_tracks_3d_eval = out.tracks_3d
             res.update(
@@ -223,7 +285,12 @@ def main() -> None:
             torch.cuda.empty_cache()
 
     # Aggregate numeric means across non-OOM sequences
-    summary: Dict[str, Any] = {"method": cfg.name, "dataset": args.dataset, "split": args.split}
+    summary: Dict[str, Any] = {
+        "method": cfg.name,
+        "dataset": args.dataset,
+        "split": args.split,
+        **compute_run_provenance(cfg),
+    }
     numeric_keys = sorted(
         {
             k

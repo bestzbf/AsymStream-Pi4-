@@ -135,9 +135,13 @@ def main() -> None:
             mconf_cpu = torch.from_numpy(out.tracking_confidence)
             vis_cpu = torch.from_numpy(out.visibility)
 
-            seam_mask = np.zeros(t_len, dtype=np.float32)
-            stride_chunk = cfg.window.chunk_new
-            seam_mask[stride_chunk::stride_chunk] = 1.0
+            raw_seams = out.extra.get("seam_flags") if out.extra else None
+            if raw_seams is not None and len(raw_seams) == t_len:
+                seam_mask = np.asarray(raw_seams, dtype=np.float32).copy()
+            else:
+                seam_mask = np.zeros(t_len, dtype=np.float32)
+                stride_chunk = cfg.window.chunk_new
+                seam_mask[stride_chunk::stride_chunk] = 1.0
             seam_cpu = torch.from_numpy(seam_mask)
             qf_cpu = torch.from_numpy(q_frames)
 
@@ -207,6 +211,8 @@ def main() -> None:
                 valid_out = sample.gt_valids.astype(np.float32)
                 is_sup_flag = np.float32(1.0)
 
+            import hashlib as _hl, json as _js
+            cfg_sha = _hl.sha256(_js.dumps(cfg.to_dict(), sort_keys=True, default=str).encode("utf-8")).hexdigest()
             np.savez_compressed(
                 out_file,
                 features=feats_np.astype(np.float16),
@@ -218,6 +224,8 @@ def main() -> None:
                 valid=valid_out,
                 seam_mask=seam_mask,
                 is_supervised=is_sup_flag,
+                source_config_name=np.array(str(cfg.name)),
+                source_config_sha256=np.array(cfg_sha),
             )
             print(
                 f"[{idx + 1}/{limit}] Cached {out_file.name} (T={t_len}, sup={bool(is_sup_flag > 0.5)})",

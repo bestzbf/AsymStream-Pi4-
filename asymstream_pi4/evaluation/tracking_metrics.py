@@ -178,6 +178,135 @@ def compute_tapvid3d_metrics(
     }
 
 
+def compute_tapvid3d_official_metrics(
+    pred_tracks_3d: np.ndarray,
+    pred_vis: np.ndarray,
+    gt_tracks_3d: np.ndarray,
+    gt_vis: np.ndarray,
+    intrinsics: np.ndarray,
+    orig_hw: Tuple[int, int],
+    scale_xy: Tuple[float, float] = (1.0, 1.0),
+    query_frames: Optional[np.ndarray] = None,
+    scaling: str = "median",
+    metric_eval_resolution: int = 256,
+    post_query_only: bool = False,
+    vis_threshold: float = 0.5,
+    prefix: str = "official_",
+) -> Dict[str, float]:
+    """Exact DeepMind TAPVid-3D official metric implementation (tapnet/tapvid3d/evaluation/metrics.py).
+
+    Matches official protocol:
+      - Isotropic smallest-side intrinsics rescaling to `metric_eval_resolution` (default 256).
+      - Depth-adaptive back-projected pixel thresholds: (gt_z / sqrt(fx_eval * fy_eval)) * {1, 2, 4, 8, 16}.
+      - Global scale alignment over points visible in BOTH GT and prediction (`~(gt_occ | pred_occ)`).
+      - Official Jaccard denominator: TP / (gt_positives + FP), counting out-of-threshold visible
+        predictions as both missed GT positives and false positives.
+      - Supports both full-sequence (`post_query_only=False`) and causal online (`post_query_only=True`).
+    """
+    pred_3d = np.asarray(pred_tracks_3d, dtype=np.float64)
+    gt_3d = np.asarray(gt_tracks_3d, dtype=np.float64)
+    gt_v = np.asarray(gt_vis, dtype=bool)
+    pred_v = np.asarray(pred_vis) >= vis_threshold
+
+    eval_mask = np.isfinite(gt_3d).all(axis=-1)
+    if post_query_only and query_frames is not None:
+        t_idx = np.arange(gt_3d.shape[1])[None, :]
+        eval_mask = eval_mask & (t_idx >= np.asarray(query_frames, dtype=np.int64)[:, None])
+
+    if not np.any(eval_mask):
+        return {
+            f"{prefix}aj_3d": float("nan"),
+            f"{prefix}apd_3d": float("nan"),
+            f"{prefix}oa": float("nan"),
+        }
+
+    # Rescale camera focal lengths from original image resolution to metric_eval_resolution smallest side
+    intr = np.asarray(intrinsics, dtype=np.float64)
+    if intr.ndim == 3:
+        fx_cur, fy_cur = float(intr[0, 0, 0]), float(intr[0, 1, 1])
+    elif intr.ndim == 2:
+        fx_cur, fy_cur = float(intr[0, 0]), float(intr[1, 1])
+    else:
+        fx_cur, fy_cur = float(intr.reshape(-1)[0]), float(intr.reshape(-1)[1])
+
+    sx = max(float(scale_xy[0]), 1e-8)
+    sy = max(float(scale_xy[1]), 1e-8)
+    fx_orig = fx_cur / sx
+    fy_orig = fy_cur / sy
+    min_side = float(min(int(orig_hw[0]), int(orig_hw[1])))
+    res_scale = float(metric_eval_resolution) / max(min_side, 1.0)
+    mean_focal = float(np.sqrt(max(fx_orig * res_scale * fy_orig * res_scale, 1e-12)))
+
+    pred_fin = np.isfinite(pred_3d).all(axis=-1)
+    pred_safe = np.where(pred_fin[..., None], pred_3d, 0.0)
+    pred_norms = np.sqrt(np.maximum(1e-12, np.sum(np.square(pred_safe), axis=-1)))
+    gt_norms = np.sqrt(np.maximum(1e-12, np.sum(np.square(np.where(eval_mask[..., None], gt_3d, 0.0)), axis=-1)))
+
+    if scaling == "none" or scaling == "unaligned":
+        aligned = pred_3d
+    elif scaling == "per_trajectory" and query_frames is not None:
+        aligned = pred_3d.copy()
+        q_idx = np.clip(np.asarray(query_frames, dtype=np.int64), 0, gt_3d.shape[1] - 1)
+        for i in range(gt_3d.shape[0]):
+            qf = int(q_idx[i])
+            if pred_fin[i, qf] and eval_mask[i, qf]:
+                sf = max(float(gt_3d[i, qf, 2]), 1e-12) / max(float(pred_safe[i, qf, 2]), 1e-12)
+                aligned[i] = pred_3d[i] * sf
+    else:
+        both_vis = eval_mask & gt_v & pred_v & pred_fin
+        if scaling == "median_on_queries" and query_frames is not None:
+            q_idx = np.clip(np.asarray(query_frames, dtype=np.int64), 0, gt_3d.shape[1] - 1)
+            rows_n = np.arange(gt_3d.shape[0])
+            q_ok = eval_mask[rows_n, q_idx] & pred_fin[rows_n, q_idx]
+            if np.any(q_ok):
+                sf = float(np.nanmedian(gt_norms[rows_n[q_ok], q_idx[q_ok]])) / max(
+                    float(np.nanmedian(pred_norms[rows_n[q_ok], q_idx[q_ok]])), 1e-12
+                )
+            else:
+                sf = 1.0
+        elif np.any(both_vis):
+            if scaling == "mean":
+                sf = float(np.nanmean(gt_norms[both_vis])) / max(float(np.nanmean(pred_norms[both_vis])), 1e-12)
+            else:  # default "median"
+                sf = float(np.nanmedian(gt_norms[both_vis])) / max(float(np.nanmedian(pred_norms[both_vis])), 1e-12)
+        else:
+            sf = 1.0
+        aligned = pred_3d * sf
+
+    oa = float(np.mean((pred_v == gt_v)[eval_mask]))
+    visible = gt_v & eval_mask
+    pred_visible = pred_v & eval_mask
+    gt_positives = float(np.sum(visible))
+    if gt_positives <= 0.0:
+        return {f"{prefix}aj_3d": 0.0, f"{prefix}apd_3d": 0.0, f"{prefix}oa": oa}
+
+    sq_dist = np.where(
+        pred_fin & eval_mask,
+        np.sum(np.square(np.where(pred_fin[..., None], aligned, 0.0) - np.where(eval_mask[..., None], gt_3d, 0.0)), axis=-1),
+        np.inf,
+    )
+    multiplier = np.where(eval_mask, gt_3d[..., 2], 0.0) / mean_focal
+
+    apd_list = []
+    aj_list = []
+    for px_thresh in (1, 2, 4, 8, 16):
+        pt_thresh = float(px_thresh) * multiplier
+        within = (sq_dist < np.square(pt_thresh)) & pred_fin & (pt_thresh > 0.0)
+        is_correct = within & visible
+        apd_list.append(float(np.sum(is_correct)) / gt_positives)
+
+        tp = float(np.sum(is_correct & pred_visible))
+        fp = float(np.sum(((~gt_v) | (~within)) & pred_visible))
+        denom = gt_positives + fp
+        aj_list.append(tp / denom if denom > 0.0 else 0.0)
+
+    return {
+        f"{prefix}aj_3d": float(np.mean(aj_list)),
+        f"{prefix}apd_3d": float(np.mean(apd_list)),
+        f"{prefix}oa": oa,
+    }
+
+
 def compute_pointodyssey_metrics(
     pred_tracks_2d: Optional[np.ndarray],
     pred_tracks_3d: np.ndarray,

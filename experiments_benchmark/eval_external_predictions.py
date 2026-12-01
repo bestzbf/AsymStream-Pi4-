@@ -27,6 +27,7 @@ from asymstream_pi4.evaluation import (
     compute_pointodyssey_metrics,
     compute_post_long_occlusion_metrics,
     compute_tapvid3d_metrics,
+    compute_tapvid3d_official_metrics,
     evaluate_camera_pose,
     evaluate_video_depth,
     format_markdown_table,
@@ -218,6 +219,37 @@ def evaluate_external_sequence(
                         alignment=cfg.eval.tapvid_alignment,
                     )
                 )
+                if sample.intrinsics is not None:
+                    res.update(
+                        compute_tapvid3d_official_metrics(
+                            pred_tracks_3d=tr3d_eval,
+                            pred_vis=vis,
+                            gt_tracks_3d=sample.gt_tracks_3d,
+                            gt_vis=sample.gt_visibs,
+                            intrinsics=sample.intrinsics,
+                            orig_hw=sample.orig_hw,
+                            scale_xy=sample.scale_xy,
+                            query_frames=sample.query_frames,
+                            scaling=cfg.eval.tapvid_alignment,
+                            post_query_only=False,
+                            prefix="official_",
+                        )
+                    )
+                    res.update(
+                        compute_tapvid3d_official_metrics(
+                            pred_tracks_3d=tr3d_eval,
+                            pred_vis=vis,
+                            gt_tracks_3d=sample.gt_tracks_3d,
+                            gt_vis=sample.gt_visibs,
+                            intrinsics=sample.intrinsics,
+                            orig_hw=sample.orig_hw,
+                            scale_xy=sample.scale_xy,
+                            query_frames=sample.query_frames,
+                            scaling=cfg.eval.tapvid_alignment,
+                            post_query_only=True,
+                            prefix="official_post_query_",
+                        )
+                    )
             else:
                 res.update(
                     compute_pointodyssey_metrics(

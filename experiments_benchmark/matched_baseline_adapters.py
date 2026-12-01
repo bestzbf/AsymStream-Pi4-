@@ -154,19 +154,41 @@ def build_tier1_pipeline(root, config=None, *, pi4_source=None, tracker_window_o
     return build_pipeline(config)
 
 
-def asymstream_tier1(root, _, *, pi4_source=None, tracker_window_on_gpu=False):
-    pipe = build_tier1_pipeline(root, pi4_source=pi4_source, tracker_window_on_gpu=tracker_window_on_gpu)
+def asymstream_from_config(config_rel: str, note: str):
+    def build(root, _, *, config=None, pi4_source=None, tracker_window_on_gpu=False):
+        from asymstream_pi4.config import load_config
 
-    def infer(rgb, query_xy, query_t):
-        out = pipe.run(rgb, query_points_2d=query_xy, query_frames=query_t)
-        if out.oom_triggered:
-            raise torch.OutOfMemoryError("AsymStream-Pi4 reported an OOM")
-        if query_xy is None:
-            return dict(camera_poses=out.camera_poses, depths=out.depths)
-        camera = world_to_camera_tracks(out.tracks_3d, out.camera_poses).astype(np.float32)
-        return dict(tracks_3d=camera, visibility=np.asarray(out.visibility) >= .5, tracks_coord_frame="camera")
+        cfg = config
+        if cfg is None:
+            repo = Path(__file__).resolve().parents[1]
+            cfg = load_config(repo / config_rel)
+        pipe = build_tier1_pipeline(
+            root, cfg, pi4_source=pi4_source, tracker_window_on_gpu=tracker_window_on_gpu
+        )
 
-    return infer, "AsymStream-Pi4 row5 Tier-1; frozen Pi4 weights"
+        def infer(rgb, query_xy, query_t):
+            out = pipe.run(rgb, query_points_2d=query_xy, query_frames=query_t)
+            if out.oom_triggered:
+                raise torch.OutOfMemoryError("AsymStream-Pi4 reported an OOM")
+            if query_xy is None:
+                return dict(camera_poses=out.camera_poses, depths=out.depths)
+            camera = world_to_camera_tracks(out.tracks_3d, out.camera_poses).astype(np.float32)
+            return dict(
+                tracks_3d=camera,
+                visibility=np.asarray(out.visibility) >= 0.5,
+                tracks_coord_frame="camera",
+            )
+
+        return infer, note
+
+    return build
+
+
+def asymstream_tier1(root, _, *, config=None, pi4_source=None, tracker_window_on_gpu=False):
+    return asymstream_from_config(
+        "configs/ablations/row5_asymstream_tier1.yaml",
+        "AsymStream-Pi4 row5 Tier-1; frozen Pi4 weights",
+    )(root, _, config=config, pi4_source=pi4_source, tracker_window_on_gpu=tracker_window_on_gpu)
 
 
 def cut3r(root, _):
@@ -373,6 +395,14 @@ def monst3r(root, _):
 ADAPTERS = {
     "pi4-joint": pi4_joint,
     "asymstream-tier1": asymstream_tier1,
+    "asymstream-row5g": asymstream_from_config(
+        "configs/ablations/row5g_asymstream_pose_gcr.yaml",
+        "AsymStream-Pi4 row5g Pose-Anchored GCR + clean Sim(3); frozen Pi4 weights",
+    ),
+    "asymstream-row6d": asymstream_from_config(
+        "configs/ablations/row6d_asymstream_gcr_ssm.yaml",
+        "AsymStream-Pi4 row6d Pose-Anchored GCR + O(1) Tier-2 SSM refiner",
+    ),
     "streamvggt": streaming_vggt("streamvggt"),
     "infinitevggt": streaming_vggt("infinitevggt"),
     "cut3r": cut3r,

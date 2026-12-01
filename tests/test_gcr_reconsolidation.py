@@ -170,3 +170,32 @@ def test_row5g_pose_gcr_and_single_chunk_fast_path():
     assert len(sel) == 60
     assert sel[0] == 0 and sel[-1] == 449
     assert sel == sorted(set(sel))
+
+    # Quality-aware bin selection avoids heavily dynamic frames and preserves static anchors
+    t_end = 100
+    dyn_q = np.zeros((t_end, 4, 4), dtype=np.float32)
+    conf_q = np.ones((t_end, 4, 4), dtype=np.float32)
+    # Mark even frames heavily dynamic so interior bins prefer odd clean static frames
+    dyn_q[2:98:2] = 0.95
+    pipe.anchor_mgr.static_anchors = [0, 30, 70]
+    sel_q = pipe._select_gcr_keyframes(
+        {0: 0, 1: 44}, max_k=12, committed_end=t_end, global_dyn=dyn_q, global_conf=conf_q
+    )
+    assert len(sel_q) <= 12
+    assert 0 in sel_q and 99 in sel_q and 30 in sel_q and 70 in sel_q
+    non_must = [f for f in sel_q if f not in {0, 30, 70, 99}]
+    assert all(f % 2 == 1 for f in non_must)
+
+    # Geometric acceptance check: accepts clean scaled geometry, rejects corrupted geometry
+    rng = np.random.default_rng(7)
+    cur_loc = rng.uniform(-1.0, 1.0, size=(16, 16, 3)).astype(np.float32)
+    cur_loc[..., 2] = rng.uniform(1.5, 4.0, size=(16, 16)).astype(np.float32)
+    tgt_clean = cur_loc * 1.25
+    tgt_bad = cur_loc.copy()
+    tgt_bad[..., 0] += 3.5  # severely corrupted lateral geometry
+    dm = np.zeros((16, 16), dtype=np.float32)
+    cm = np.ones((16, 16), dtype=np.float32)
+    s_ok, sr_ok, res_ok = AsymStreamPi4Pipeline._verify_pose_gcr_keyframe(tgt_clean, cur_loc, dm, cm, cm)
+    s_bad, _, res_bad = AsymStreamPi4Pipeline._verify_pose_gcr_keyframe(tgt_bad, cur_loc, dm, cm, cm)
+    assert s_ok is not None and abs(s_ok - 1.25) < 1e-4 and sr_ok == 1.0 and res_ok < 1e-4
+    assert s_bad is not None and res_bad > 0.50

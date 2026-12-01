@@ -130,20 +130,38 @@ def run(args):
     tapvid = dataset_name.startswith("tapvid3d_")
     is_pointodyssey = dataset_name == "pointodyssey"
     is_tracker = args.method.startswith("omega-")
-    native = is_pointodyssey and args.method == "asymstream-tier1"
-    if args.method != "asymstream-tier1" and (args.pi4_source or args.tracker_window_on_gpu):
-        raise ValueError("The Pi4 tracking storage options are scoped to Tier-1")
+    is_asymstream = args.method.startswith("asymstream-")
+    native = is_pointodyssey and is_asymstream
+    if not is_asymstream and (args.pi4_source or args.tracker_window_on_gpu or args.config or args.tier2_checkpoint):
+        raise ValueError("AsymStream config, checkpoint, and Pi4 tracking storage options are scoped to asymstream-*")
     if is_tracker and not (tapvid or is_pointodyssey):
         raise ValueError("The VGGT-Ω tracker adapters require TAPVid-3D or PointOdyssey")
-    if tapvid and not (args.method == "asymstream-tier1" or is_tracker):
+    if tapvid and not (is_asymstream or is_tracker):
         raise ValueError("Select a method with TAPVid-3D track and visibility outputs")
     pass_queries = tapvid or (is_pointodyssey and is_tracker)
     torch.set_num_threads(4)
     torch.manual_seed(0)
     torch.backends.cuda.enable_cudnn_sdp(False)
-    if native:
-        config = load_config(Path(__file__).resolve().parents[1] / "configs/ablations/row5_asymstream_tier1.yaml")
+
+    repo = Path(__file__).resolve().parents[1]
+    method_default_cfg = {
+        "asymstream-tier1": repo / "configs/ablations/row5_asymstream_tier1.yaml",
+        "asymstream-row5g": repo / "configs/ablations/row5g_asymstream_pose_gcr.yaml",
+        "asymstream-row6d": repo / "configs/ablations/row6d_asymstream_gcr_ssm.yaml",
+    }
+    use_explicit_cfg = args.config is not None or args.method in {"asymstream-row5g", "asymstream-row6d"}
+    if native or use_explicit_cfg:
+        cfg_path = args.config.resolve() if args.config is not None else method_default_cfg[args.method]
+        config = load_config(cfg_path)
         config.weights_path = str(args.asset_root.resolve() / "weights/pi4/model.safetensors")
+        if args.tier2_checkpoint is not None:
+            config.ssm_refiner.checkpoint = str(args.tier2_checkpoint.resolve())
+        if config.ssm_refiner.enabled:
+            if not config.ssm_refiner.checkpoint or not Path(config.ssm_refiner.checkpoint).is_file():
+                raise FileNotFoundError(
+                    f"Tier-2 SSM checkpoint missing for {args.method}: {config.ssm_refiner.checkpoint}. "
+                    "Pass --tier2-checkpoint <path> explicitly."
+                )
     else:
         config = ExperimentConfig()
     config.window.max_size = 512
@@ -166,7 +184,8 @@ def run(args):
             "config_sha256": config_sha,
             "method": args.method, "dataset": dataset_name, "split": split, "protocol": protocol,
             "gpu": torch.cuda.get_device_name(), "torch": torch.__version__}
-    repo = Path(__file__).resolve().parents[1]
+    if config.ssm_refiner.enabled and config.ssm_refiner.checkpoint:
+        plan["tier2_checkpoint_sha256"] = hashlib.sha256(Path(config.ssm_refiner.checkpoint).read_bytes()).hexdigest()
     revision = subprocess.run(
         ["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True
     ) if (repo / ".git").exists() else None
@@ -183,7 +202,7 @@ def run(args):
             raise ValueError("Existing output uses a different run plan")
     else:
         write_json(plan_path, plan)
-    archive = {} if args.tracker_window_on_gpu else matched_original(
+    archive = {} if (args.tracker_window_on_gpu or use_explicit_cfg) else matched_original(
         args.reuse_report, dataset_name, split, args.method, protocol
     )
     infer = None
@@ -210,9 +229,11 @@ def run(args):
                             args.asset_root.resolve(), config, pi4_source=args.pi4_source,
                             tracker_window_on_gpu=args.tracker_window_on_gpu,
                         ).run
-                    elif args.method == "asymstream-tier1":
-                        infer, _ = asymstream_tier1(
-                            args.asset_root.resolve(), None, pi4_source=args.pi4_source,
+                    elif is_asymstream:
+                        infer, _ = ADAPTERS[args.method](
+                            args.asset_root.resolve(), None,
+                            config=(config if use_explicit_cfg else None),
+                            pi4_source=args.pi4_source,
                             tracker_window_on_gpu=args.tracker_window_on_gpu,
                         )
                     else:
@@ -249,6 +270,8 @@ def main():
     parser.add_argument("--verify-scope", action="store_true", help="Check the dataset manifest through the loader on CPU")
     parser.add_argument("--pi4-source", type=Path)
     parser.add_argument("--tracker-window-on-gpu", action="store_true")
+    parser.add_argument("--config", type=Path, help="Optional explicit AsymStream YAML config override")
+    parser.add_argument("--tier2-checkpoint", type=Path, help="Optional Tier-2 SSM/DeltaNet checkpoint path")
     run(parser.parse_args())
 
 

@@ -418,3 +418,39 @@ def test_b200_sync_and_zero_duplication_contract(tmp_path: Path) -> None:
     merged = merge_tables([native_dir, ext_dir], tmp_path / "merged")
     assert "sintel_test_merged" in merged
     assert "tapvid3d_pstudio_test_merged" in merged
+
+
+def test_strict_tier2_checkpoint_loading_provenance_and_b200_row5g_row6d_adapters(tmp_path: Path) -> None:
+    import sys as _sys
+    scripts_dir = str(ROOT / "scripts")
+    if scripts_dir not in _sys.path:
+        _sys.path.insert(0, scripts_dir)
+    from matched_baseline_adapters import ADAPTERS
+    from run_eval import compute_run_provenance, load_tier2_refiner_strict
+
+    # B200 adapter registry explicitly exposes row5g and row6d
+    assert "asymstream-row5g" in ADAPTERS
+    assert "asymstream-row6d" in ADAPTERS
+
+    # Missing or None checkpoint must fail loud instead of running uninitialized weights
+    cfg_none = load_config(ROOT / "configs/ablations/row6d_asymstream_gcr_ssm.yaml", overrides=["ssm_refiner.checkpoint=null"])
+    with pytest.raises(ValueError, match="refusing to run an uninitialized"):
+        load_tier2_refiner_strict(cfg_none, device="cpu")
+
+    cfg_missing = load_config(
+        ROOT / "configs/ablations/row6d_asymstream_gcr_ssm.yaml",
+        overrides=[f"ssm_refiner.checkpoint={tmp_path / 'does_not_exist.pt'}"],
+    )
+    with pytest.raises(FileNotFoundError, match="not found"):
+        load_tier2_refiner_strict(cfg_missing, device="cpu")
+
+    # Provenance fingerprints include deterministic config_sha256 and tier2_checkpoint_sha256
+    fake_ckpt = tmp_path / "tiny.pt"
+    fake_ckpt.write_bytes(b"checkpoint-bytes-for-hash")
+    cfg_ok = load_config(
+        ROOT / "configs/ablations/row6d_asymstream_gcr_ssm.yaml",
+        overrides=[f"ssm_refiner.checkpoint={fake_ckpt}"],
+    )
+    prov = compute_run_provenance(cfg_ok)
+    assert len(prov["config_sha256"]) == 64
+    assert len(prov["tier2_checkpoint_sha256"]) == 64

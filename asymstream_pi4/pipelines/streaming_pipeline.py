@@ -102,6 +102,8 @@ class AsymStreamPi4Pipeline:
         chunk_keyframes: Dict[int, int],
         max_k: int,
         committed_end: Optional[int] = None,
+        global_dyn: Optional[np.ndarray] = None,
+        global_conf: Optional[np.ndarray] = None,
     ) -> List[int]:
         """Select a bounded diverse subset R (|R| <= max_k) of keyframes for GCR."""
         max_k = max(2, int(max_k))
@@ -110,42 +112,141 @@ class AsymStreamPi4Pipeline:
             and committed_end is not None
             and committed_end >= 2
         ):
-            cap = min(max_k, int(committed_end))
-            # Start from an even stride grid spanning [0, committed_end - 1], preserving frame 0 & latest frame
-            grid = np.linspace(0, int(committed_end) - 1, cap, dtype=np.int64).tolist()
-            return sorted(set(int(f) for f in grid))
+            t_end = int(committed_end)
+            cap = min(max_k, t_end)
+            must: set[int] = {0, t_end - 1}
+            for sa in self.anchor_mgr.static_anchors:
+                sa_i = int(sa)
+                if 0 <= sa_i < t_end:
+                    must.add(sa_i)
+            selected: set[int] = set(must)
+            if len(selected) >= cap:
+                sel_sorted = sorted(selected)
+                if len(sel_sorted) > cap:
+                    mid = sel_sorted[1:-1]
+                    take = np.linspace(0, len(mid) - 1, cap - 2, dtype=np.int64)
+                    return sorted({sel_sorted[0], sel_sorted[-1], *(mid[int(i)] for i in take)})
+                return sel_sorted
 
-        must: set[int] = {0}
+            # Partition [0, t_end - 1] into `cap` temporal bins; pick lowest-dynamic highest-conf frame per bin
+            edges = np.linspace(0, t_end, cap + 1, dtype=np.int64)
+            has_qual = (
+                global_dyn is not None
+                and global_conf is not None
+                and global_dyn.shape[0] >= t_end
+                and global_conf.shape[0] >= t_end
+            )
+            tau_m = float(self.cfg.sim3.tau_motion)
+            bin_picks: List[int] = []
+            for b in range(cap):
+                lo = int(edges[b])
+                hi = max(lo + 1, min(t_end, int(edges[b + 1])))
+                if not has_qual or (hi - lo) <= 1:
+                    pick_f = min(t_end - 1, (lo + hi - 1) // 2)
+                else:
+                    assert global_dyn is not None and global_conf is not None
+                    # Subsample at most 8 candidates inside large bins for fast O(1) selection
+                    cands = (
+                        range(lo, hi)
+                        if (hi - lo) <= 8
+                        else np.linspace(lo, hi - 1, 8, dtype=np.int64).tolist()
+                    )
+                    best_f = lo
+                    best_sc = -1.0
+                    for cand_f in cands:
+                        cf = int(cand_f)
+                        sc = float((1.0 - np.mean(global_dyn[cf] > tau_m)) * np.mean(global_conf[cf]))
+                        if sc > best_sc:
+                            best_sc = sc
+                            best_f = cf
+                    pick_f = best_f
+                if pick_f not in selected:
+                    bin_picks.append(pick_f)
+
+            need = cap - len(selected)
+            if len(bin_picks) <= need:
+                selected.update(bin_picks)
+            elif need > 0:
+                idx_take = np.linspace(0, len(bin_picks) - 1, need, dtype=np.int64)
+                for ii in idx_take:
+                    selected.add(bin_picks[int(ii)])
+            return sorted(selected)
+
+        must_legacy: set[int] = {0}
         for sa in self.anchor_mgr.static_anchors:
             if committed_end is None or int(sa) < committed_end:
-                must.add(int(sa))
+                must_legacy.add(int(sa))
         if chunk_keyframes:
             last_kf = int(chunk_keyframes[max(chunk_keyframes.keys())])
             if committed_end is None or last_kf < committed_end:
-                must.add(last_kf)
+                must_legacy.add(last_kf)
 
-        selected = sorted(must)
-        if len(selected) > max_k:
-            # Always keep frame 0 and the latest chunk keyframe; uniformly sample remaining anchors.
-            first_f = selected[0]
-            last_f = selected[-1]
-            middle = selected[1:-1]
+        selected_l = sorted(must_legacy)
+        if len(selected_l) > max_k:
+            first_f = selected_l[0]
+            last_f = selected_l[-1]
+            middle = selected_l[1:-1]
             take = np.linspace(0, len(middle) - 1, max_k - 2, dtype=np.int64)
             return sorted({first_f, last_f, *(middle[int(i)] for i in take)})
 
         pool = [
             f
             for f in sorted(set(chunk_keyframes.values()))
-            if f not in must and (committed_end is None or f < committed_end)
+            if f not in must_legacy and (committed_end is None or f < committed_end)
         ]
-        if pool and len(selected) < max_k:
-            need = max_k - len(selected)
+        if pool and len(selected_l) < max_k:
+            need = max_k - len(selected_l)
             if len(pool) <= need:
-                selected.extend(pool)
+                selected_l.extend(pool)
             else:
                 pick = np.linspace(0, len(pool) - 1, need, dtype=np.int64)
-                selected.extend(pool[int(i)] for i in pick)
-        return sorted(set(selected))
+                selected_l.extend(pool[int(i)] for i in pick)
+        return sorted(set(selected_l))
+
+    @staticmethod
+    def _verify_pose_gcr_keyframe(
+        target_local: np.ndarray,
+        cur_local: np.ndarray,
+        dyn_mask: np.ndarray,
+        conf_tgt: np.ndarray,
+        conf_cur: np.ndarray,
+        tau_motion: float = 0.35,
+    ) -> Tuple[Optional[float], float, float]:
+        """Compute (scale_ratio, static_ratio, relative_local_residual) for GCR keyframe acceptance."""
+        p_tgt = np.asarray(target_local, dtype=np.float64).reshape(-1, 3)
+        p_cur = np.asarray(cur_local, dtype=np.float64).reshape(-1, 3)
+        z_tgt = p_tgt[:, 2]
+        z_cur = p_cur[:, 2]
+        dyn = np.asarray(dyn_mask, dtype=np.float64).reshape(-1)
+        ct = np.asarray(conf_tgt, dtype=np.float64).reshape(-1)
+        cc = np.asarray(conf_cur, dtype=np.float64).reshape(-1)
+
+        valid = (
+            np.isfinite(p_tgt).all(axis=1)
+            & np.isfinite(p_cur).all(axis=1)
+            & (z_tgt > 0.05)
+            & (z_cur > 0.05)
+        )
+        n_valid = int(valid.sum())
+        if n_valid < 32:
+            return None, 0.0, float("inf")
+
+        stat = valid & (dyn < tau_motion) & (ct > 0.15) & (cc > 0.15)
+        static_ratio = float(stat.sum() / max(n_valid, 1))
+        mask = stat if int(stat.sum()) >= 64 else valid
+        ratios = z_tgt[mask] / z_cur[mask]
+        good_r = np.isfinite(ratios) & (ratios > 0.05) & (ratios < 20.0)
+        if int(good_r.sum()) < 32:
+            return None, static_ratio, float("inf")
+        s_med = float(np.median(ratios[good_r]))
+
+        # Relative camera-frame 3D residual (invariant to global pose drift; catches collapsed/corrupt GCR frames)
+        p_t_m = p_tgt[mask][good_r]
+        p_c_m = p_cur[mask][good_r] * s_med
+        denom = np.maximum(np.linalg.norm(p_t_m, axis=1), 0.25)
+        rel_err = np.linalg.norm(p_c_m - p_t_m, axis=1) / denom
+        rel_res = float(np.median(rel_err))
+        return s_med, static_ratio, rel_res
 
     @staticmethod
     def _robust_static_depth_ratio(
@@ -157,21 +258,10 @@ class AsymStreamPi4Pipeline:
         tau_motion: float = 0.35,
     ) -> Optional[float]:
         """Compute robust median static depth ratio median(z_num / z_den) for one keyframe."""
-        z_num = np.asarray(num_local[..., 2], dtype=np.float64).reshape(-1)
-        z_den = np.asarray(den_local[..., 2], dtype=np.float64).reshape(-1)
-        dyn = np.asarray(dyn_mask, dtype=np.float64).reshape(-1)
-        ca = np.asarray(conf_a, dtype=np.float64).reshape(-1)
-        cb = np.asarray(conf_b, dtype=np.float64).reshape(-1)
-        valid = np.isfinite(z_num) & np.isfinite(z_den) & (z_num > 0.05) & (z_den > 0.05)
-        if valid.sum() < 32:
-            return None
-        stat = valid & (dyn < tau_motion) & (ca > 0.15) & (cb > 0.15)
-        mask = stat if stat.sum() >= 64 else valid
-        ratios = z_num[mask] / z_den[mask]
-        ratios = ratios[np.isfinite(ratios) & (ratios > 0.05) & (ratios < 20.0)]
-        if len(ratios) < 32:
-            return None
-        return float(np.median(ratios))
+        s_med, _, _ = AsymStreamPi4Pipeline._verify_pose_gcr_keyframe(
+            num_local, den_local, dyn_mask, conf_a, conf_b, tau_motion=tau_motion
+        )
+        return s_med
 
     @torch.inference_mode()
     def _run_bidirectional_gcr(
@@ -244,15 +334,31 @@ class AsymStreamPi4Pipeline:
             accepted_targets: List[np.ndarray] = []
             accepted_scales: List[float] = []
             accepted_r_pos: Dict[int, int] = {}
-            s_lo = float(np.exp(-float(self.cfg.gcr.max_scale_log_diff)))
-            s_hi = float(np.exp(float(self.cfg.gcr.max_scale_log_diff)))
+            max_res = float(self.cfg.gcr.max_residual)
+            max_log_s = float(self.cfg.gcr.max_scale_log_diff)
+
+            # Low-parallax guard: keep local scale unchanged when camera barely translates
+            valid_kf_pos = [global_poses[f, :3, 3].astype(np.float64) for f in recon_frames if f < committed_end]
+            traj_span = (
+                float(max(np.linalg.norm(p - valid_kf_pos[0]) for p in valid_kf_pos))
+                if len(valid_kf_pos) >= 2
+                else 0.0
+            )
+            low_parallax = traj_span < 0.05
 
             for r_i, f in enumerate(recon_frames):
                 if f >= committed_end:
                     continue
                 if not (np.isfinite(target_poses_all[r_i]).all() and np.isfinite(global_poses[f]).all()):
                     continue
-                s_f = self._robust_static_depth_ratio(
+                if r_i == 0:
+                    accepted_frames.append(f)
+                    accepted_targets.append(target_poses_all[r_i])
+                    accepted_scales.append(1.0)
+                    accepted_r_pos[f] = r_i
+                    continue
+
+                s_f, static_ratio, rel_res = self._verify_pose_gcr_keyframe(
                     target_local_all[r_i],
                     global_local_pts[f],
                     global_dyn[f],
@@ -260,13 +366,19 @@ class AsymStreamPi4Pipeline:
                     global_conf[f],
                     tau_motion=self.cfg.sim3.tau_motion,
                 )
-                s_f_clamped = float(np.clip(s_f, s_lo, s_hi)) if s_f is not None else 1.0
+                if s_f is None:
+                    continue
+                scale_log_diff = abs(float(np.log(max(s_f, 1e-6))))
+                if rel_res > max_res or scale_log_diff > max_log_s:
+                    continue
+                s_eff = 1.0 if (low_parallax or static_ratio < 0.12) else float(s_f)
                 accepted_frames.append(f)
                 accepted_targets.append(target_poses_all[r_i])
-                accepted_scales.append(s_f_clamped)
+                accepted_scales.append(s_eff)
                 accepted_r_pos[f] = r_i
 
-            if len(accepted_frames) < 2:
+            min_accept = max(2, int(0.40 * len(recon_frames)))
+            if len(accepted_frames) < min_accept:
                 return {"applied": 0.0, "accepted_kfs": float(len(accepted_frames))}
 
             new_poses, scales_per_frame, deltas_per_frame = warp_trajectory_to_keyframe_poses(
@@ -1071,7 +1183,11 @@ class AsymStreamPi4Pipeline:
                         )
                 if periodic_hit or loop_hit or surprise_hit:
                     r_frames = self._select_gcr_keyframes(
-                        chunk_keyframes, self.cfg.gcr.max_keyframes, committed_end=prev_end
+                        chunk_keyframes,
+                        self.cfg.gcr.max_keyframes,
+                        committed_end=prev_end,
+                        global_dyn=global_dyn,
+                        global_conf=global_conf,
                     )
                     gcr_res = self._run_bidirectional_gcr(
                         images_cpu=images_cpu,
@@ -1103,7 +1219,11 @@ class AsymStreamPi4Pipeline:
             and (chunk_idx - 1) > last_gcr_chunk
         ):
             r_frames = self._select_gcr_keyframes(
-                chunk_keyframes, self.cfg.gcr.max_keyframes, committed_end=t_len
+                chunk_keyframes,
+                self.cfg.gcr.max_keyframes,
+                committed_end=t_len,
+                global_dyn=global_dyn,
+                global_conf=global_conf,
             )
             gcr_res = self._run_bidirectional_gcr(
                 images_cpu=images_cpu,
@@ -1187,6 +1307,7 @@ class AsymStreamPi4Pipeline:
             "gcr_triggers": gcr_count,
             "twopass_triggers": twopass_count,
             "final_surprise": surprise_ema,
+            "seam_flags": seam_flags.copy(),
         }
         if has_tracks:
             if dino_cos_origin is not None:

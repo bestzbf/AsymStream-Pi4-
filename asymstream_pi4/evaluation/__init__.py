@@ -10,6 +10,7 @@ from .tracking_metrics import (
     compute_pointodyssey_metrics,
     compute_post_long_occlusion_metrics,
     compute_tapvid3d_metrics,
+    compute_tapvid3d_official_metrics,
     world_to_camera_tracks,
 )
 
@@ -17,6 +18,7 @@ __all__ = [
     "evaluate_camera_pose",
     "evaluate_video_depth",
     "compute_tapvid3d_metrics",
+    "compute_tapvid3d_official_metrics",
     "compute_pointodyssey_metrics",
     "compute_post_long_occlusion_metrics",
     "compute_ajrd_metrics",

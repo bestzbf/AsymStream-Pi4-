@@ -644,3 +644,6 @@ def test_row5g_pose_anchored_gcr_mock_e2e():
     assert out.tracks_3d is not None and out.tracks_3d.shape == (3, 24, 3) and np.isfinite(out.tracks_3d).all()
     assert out.visibility is not None and out.visibility.shape == (3, 24) and np.isfinite(out.visibility).all()
     assert out.extra is not None and int(out.extra["gcr_triggers"]) >= 1
+    assert "seam_flags" in out.extra
+    sf = np.asarray(out.extra["seam_flags"])
+    assert sf.shape == (24,) and float(sf.sum()) >= 1.0

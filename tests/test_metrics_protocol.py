@@ -120,3 +120,75 @@ def test_world_camera_track_roundtrip():
     pts_world_rt = camera_to_world_tracks(pts_cam, c2w)
     assert np.allclose(pts_world_rt, pts_world, atol=1e-6)
     assert not np.allclose(pts_cam, pts_world, atol=1e-2)
+
+
+def test_tapvid3d_official_metrics_focal_thresholds_denominator_and_post_query():
+    from asymstream_pi4.evaluation import compute_tapvid3d_official_metrics
+
+    # Raw 360x640 video with fx=fy=466.0 -> rescaled to smallest side 256: f_eval = 466 * (256/360) = 331.3778
+    orig_hw = (360, 640)
+    sx, sy = 512.0 / 640.0, 288.0 / 360.0
+    intr = np.array([[466.0 * sx, 0.0, 256.0], [0.0, 466.0 * sy, 144.0], [0.0, 0.0, 1.0]], dtype=np.float32)
+    f_eval = 466.0 * (256.0 / 360.0)
+
+    n, t = 2, 10
+    gt = np.zeros((n, t, 3), dtype=np.float32)
+    gt[..., 2] = 4.0  # depth = 4.0m
+    gt_vis = np.ones((n, t), dtype=bool)
+    q_frames = np.array([0, 5], dtype=np.int64)
+
+    # 1. Perfect prediction scaled by 2.5x -> exact 1.0 across all official thresholds
+    m_perf = compute_tapvid3d_official_metrics(
+        pred_tracks_3d=gt * 2.5,
+        pred_vis=np.ones((n, t), dtype=np.float32),
+        gt_tracks_3d=gt,
+        gt_vis=gt_vis,
+        intrinsics=intr,
+        orig_hw=orig_hw,
+        scale_xy=(sx, sy),
+        query_frames=q_frames,
+        scaling="median",
+        post_query_only=False,
+    )
+    assert np.isclose(m_perf["official_aj_3d"], 1.0)
+    assert np.isclose(m_perf["official_apd_3d"], 1.0)
+    assert np.isclose(m_perf["official_oa"], 1.0)
+
+    # 2. Controlled lateral error of 3.0 eval pixels (3.0 * 4.0 / f_eval) -> passes {4, 8, 16}, fails {1, 2}
+    # Official APD = 3/5 = 0.60. Official AJ for {1, 2}: 0; for {4, 8, 16}: 1.0 -> mean AJ = 0.60.
+    # For a single wrong track (track 0 exact, track 1 off by 3px):
+    # At thresh {1, 2}: TP=10, gt_pos=20, FP=10 -> Jaccard = 10/(20+10) = 1/3 (strictly < 10/20 = 0.5!)
+    pred_half = gt.copy()
+    pred_half[1, :, 0] += float(3.0 * 4.0 / f_eval)
+    m_half = compute_tapvid3d_official_metrics(
+        pred_tracks_3d=pred_half,
+        pred_vis=np.ones((n, t), dtype=np.float32),
+        gt_tracks_3d=gt,
+        gt_vis=gt_vis,
+        intrinsics=intr,
+        orig_hw=orig_hw,
+        scale_xy=(sx, sy),
+        query_frames=q_frames,
+        scaling="none",
+        post_query_only=False,
+    )
+    expected_apd = (0.5 + 0.5 + 1.0 + 1.0 + 1.0) / 5.0
+    expected_aj = (1.0 / 3.0 + 1.0 / 3.0 + 1.0 + 1.0 + 1.0) / 5.0
+    assert np.isclose(m_half["official_apd_3d"], expected_apd, atol=1e-6)
+    assert np.isclose(m_half["official_aj_3d"], expected_aj, atol=1e-6)
+
+    # 3. Causal online tracker leaves frames before query_frame (t < 5 on track 1) invisible/NaN:
+    # Full-sequence official score penalizes pre-query frames, while post-query score stays 1.0.
+    pred_online = gt.copy()
+    pred_online[1, :5] = np.nan
+    vis_online = np.ones((n, t), dtype=np.float32)
+    vis_online[1, :5] = 0.0
+    m_full = compute_tapvid3d_official_metrics(
+        pred_online, vis_online, gt, gt_vis, intr, orig_hw, (sx, sy), q_frames, post_query_only=False
+    )
+    m_post = compute_tapvid3d_official_metrics(
+        pred_online, vis_online, gt, gt_vis, intr, orig_hw, (sx, sy), q_frames, post_query_only=True, prefix="official_post_query_"
+    )
+    assert m_full["official_aj_3d"] < 0.80
+    assert np.isclose(m_post["official_post_query_aj_3d"], 1.0)
+    assert np.isclose(m_post["official_post_query_oa"], 1.0)
