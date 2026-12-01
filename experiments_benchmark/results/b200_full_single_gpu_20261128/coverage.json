@@ -24490,14 +24490,14 @@
     "started_utc": "2026-12-01T00:01:09+00:00",
     "priority": "P1",
     "code_revision": "9eaf86e117e7e13bcf324382b7856ad3fba911ab",
-    "attempted_scenes": 6,
+    "attempted_scenes": 7,
     "total_scenes": 13,
     "latest_scene": {
-      "seq": "test/dancingroom1_3rd",
-      "T": 4325,
+      "seq": "test/dancingroom1_3rd1",
+      "T": 3610,
       "oom": true,
-      "seconds": 33.37975901039317,
-      "peak_vram_gib": 175.36674451828003
+      "seconds": 206.18865749891847,
+      "peak_vram_gib": 176.7327971458435
     }
   },
   "queue_progress": {
