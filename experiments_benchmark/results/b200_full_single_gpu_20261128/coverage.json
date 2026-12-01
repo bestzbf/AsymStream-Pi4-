@@ -25177,23 +25177,7 @@
   "failed_jobs": [
     "tum_dynamics/monst3r"
   ],
-  "active_job": {
-    "group": "pointodyssey_test",
-    "method": "omega-spatialtrackerv2",
-    "gpu": 0,
-    "started_utc": "2026-12-01T04:35:29+00:00",
-    "priority": "P1",
-    "code_revision": "9eaf86e117e7e13bcf324382b7856ad3fba911ab",
-    "attempted_scenes": 11,
-    "total_scenes": 13,
-    "latest_scene": {
-      "seq": "test/seminar_g110_0315_3rd",
-      "T": 2540,
-      "oom": true,
-      "seconds": 1156.4848568257876,
-      "peak_vram_gib": 176.7760591506958
-    }
-  },
+  "active_job": null,
   "queue_progress": {
     "P0": {
       "total": 21,
