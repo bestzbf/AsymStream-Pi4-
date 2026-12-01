@@ -24837,8 +24837,20 @@
     "started_utc": "2026-12-01T02:20:32+00:00",
     "priority": "P1",
     "code_revision": "9eaf86e117e7e13bcf324382b7856ad3fba911ab",
-    "attempted_scenes": 0,
-    "total_scenes": 13
+    "attempted_scenes": 1,
+    "total_scenes": 13,
+    "latest_scene": {
+      "seq": "test/ani12_new_f",
+      "T": 1321,
+      "oom": false,
+      "fps": 2.870332207322204,
+      "seconds": 460.2254737727344,
+      "ate_rmse": 0.04313650274483843,
+      "aj_3d": 0.005497505213970802,
+      "apd_3d": 0.3729144083883692,
+      "oa": 0.4445614118092354,
+      "peak_vram_gib": 104.44252014160156
+    }
   },
   "queue_progress": {
     "P0": {
