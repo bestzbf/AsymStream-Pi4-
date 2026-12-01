@@ -25184,19 +25184,14 @@
     "started_utc": "2026-12-01T04:35:29+00:00",
     "priority": "P1",
     "code_revision": "9eaf86e117e7e13bcf324382b7856ad3fba911ab",
-    "attempted_scenes": 4,
+    "attempted_scenes": 5,
     "total_scenes": 13,
     "latest_scene": {
-      "seq": "test/anima5_s",
-      "T": 1171,
-      "oom": false,
-      "fps": 3.1794096772055007,
-      "seconds": 368.307364853099,
-      "ate_rmse": 0.08961687290646275,
-      "aj_3d": 0.12084218709510237,
-      "apd_3d": 0.297166804300345,
-      "oa": 0.547241940649018,
-      "peak_vram_gib": 93.39160060882568
+      "seq": "test/cab_e_3rd",
+      "T": 2999,
+      "oom": true,
+      "seconds": 483.90128910634667,
+      "peak_vram_gib": 171.87293529510498
     }
   },
   "queue_progress": {
