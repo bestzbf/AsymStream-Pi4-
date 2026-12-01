@@ -24478,6 +24478,353 @@
           ]
         }
       ]
+    },
+    {
+      "group": "pointodyssey_test",
+      "schema": "asymstream-full-scene-eval-v1",
+      "manifest_sha256": "a46ed72ac9170379ab9a02b8bf9e79cdc842ef7393dca521fcb0faf82f49d15a",
+      "config_sha256": "652d31c81245e2fd455099364d5ac958182d94cadff3e34b484319b0c3089a14",
+      "method": "omega-tapip3d",
+      "dataset": "pointodyssey",
+      "split": "test",
+      "protocol": {
+        "rgb_long_edge": 512,
+        "all_frames": true,
+        "pose_alignment": "sim3_full_seq",
+        "depth_alignment": "scale_only_seq",
+        "tapvid_query_mode": "query_first",
+        "tapvid_alignment": "median",
+        "tapvid_coordinate_frame": "camera"
+      },
+      "gpu": "NVIDIA B200",
+      "torch": "2.11.0+cu128",
+      "source_revision": "9eaf86e117e7e13bcf324382b7856ad3fba911ab",
+      "source_scope": {
+        "dataset": "pointodyssey",
+        "split": "test",
+        "sequences": [
+          "ani12_new_f",
+          "ani14_new_",
+          "ani2",
+          "anima5_s",
+          "cab_e_3rd",
+          "dancingroom1_3rd",
+          "dancingroom1_3rd1",
+          "dancingroom1_3rd2",
+          "dancingroom3_3rd",
+          "egobody_egocentric",
+          "seminar_g110_0315_3rd",
+          "seminar_g110_0315_ego1",
+          "seminar_g110_0315_ego2"
+        ],
+        "num_sequences": 13,
+        "sources": [
+          "Existing official test split (https://huggingface.co/datasets/aharley/pointodyssey/resolve/4a2ec9492ca732dc3611adbb2a94248cc2bbe3eb/test.tar.gz)"
+        ]
+      },
+      "num_sequences": 13,
+      "num_scored": 6,
+      "num_oom": 7,
+      "total_frames": 29799,
+      "means": {
+        "aj_3d": 0.3097389734942642,
+        "aj_3d_reapp": 0.389567232073988,
+        "apd_3d": 0.5191177832077304,
+        "apd_3d_reapp": 0.4887055519771149,
+        "ate_rmse": 0.07502129868727454,
+        "delta_avg_2d": 0.23869491239383386,
+        "fps": 2.7011624511919528,
+        "mte_2d": 39.73575870762067,
+        "mte_3d": 0.8915151740195458,
+        "num_long_occl_tracks": 216.83333333333334,
+        "oa": 0.6467868240522735,
+        "oa_reapp": 0.6572147994817518,
+        "peak_vram_gib": 105.9461859067281,
+        "rpe_rot_deg": 0.7556036593515122,
+        "rpe_trans": 0.027052104675266725,
+        "sim3_scale": 8.615517855681222,
+        "survival_2d": 0.4306978938750346,
+        "survival_3d": 0.5090694827089592
+      },
+      "per_sequence": [
+        {
+          "seq": "test/ani12_new_f",
+          "T": 1321,
+          "oom": false,
+          "peak_vram_gib": 104.4436526298523,
+          "fps": 2.6014055866016603,
+          "num_chunks": 1,
+          "ate_rmse": 0.04313650274483843,
+          "rpe_trans": 0.015362493051591706,
+          "rpe_rot_deg": 0.6623659008211504,
+          "sim3_scale": 14.262569953397207,
+          "aj_3d": 0.17451340202951743,
+          "apd_3d": 0.35329290023741666,
+          "oa": 0.5680000946252839,
+          "mte_3d": 1.273002966748157,
+          "survival_3d": 0.2656900548826646,
+          "mte_2d": 75.36468858702065,
+          "delta_avg_2d": 0.05779641389812764,
+          "survival_2d": 0.157527441332324,
+          "aj_3d_reapp": 0.19467563008026173,
+          "apd_3d_reapp": 0.284561116507336,
+          "oa_reapp": 0.5198226062062267,
+          "num_long_occl_tracks": 218,
+          "seconds": 507.8023999040015,
+          "input_sha256": "b3cfab3b9da3acbe1656b6341f8f38756b2ce60d46aa131620891f7d1c074f0a",
+          "gt_sha256": "36de2631e8e28e73d698f39dff9676b4229120e73eabb105d87bf49407b5481b",
+          "input_hw": [
+            288,
+            512
+          ]
+        },
+        {
+          "seq": "test/ani14_new_",
+          "T": 1753,
+          "oom": false,
+          "peak_vram_gib": 137.17110013961792,
+          "fps": 2.101361973761757,
+          "num_chunks": 1,
+          "ate_rmse": 0.06881986010924059,
+          "rpe_trans": 0.01565601360511484,
+          "rpe_rot_deg": 0.6476713946498457,
+          "sim3_scale": 9.617760398237996,
+          "aj_3d": 0.18151795141111277,
+          "apd_3d": 0.378639115396624,
+          "oa": 0.5646419823526396,
+          "mte_3d": 1.228807382945139,
+          "survival_3d": 0.5193284726183685,
+          "mte_2d": 71.15477021287377,
+          "delta_avg_2d": 0.11230683767268541,
+          "survival_2d": 0.37405519110096985,
+          "aj_3d_reapp": 0.2559324483663611,
+          "apd_3d_reapp": 0.3573161918527253,
+          "oa_reapp": 0.6935072838613975,
+          "num_long_occl_tracks": 206,
+          "seconds": 834.2208633678965,
+          "input_sha256": "8731f7fde78e831b2b2637bd87d76ed38c00f2c969232cb4e1862f8e3b122bfd",
+          "gt_sha256": "29d1dc585461e641511d7e6ac6dceea8969702a6995ec0f73363f85530fb07d6",
+          "input_hw": [
+            288,
+            512
+          ]
+        },
+        {
+          "seq": "test/ani2",
+          "T": 1451,
+          "oom": false,
+          "peak_vram_gib": 114.29219007492065,
+          "fps": 2.4933089314731625,
+          "num_chunks": 1,
+          "ate_rmse": 0.022763242027453254,
+          "rpe_trans": 0.01369370640331869,
+          "rpe_rot_deg": 0.6597495860765082,
+          "sim3_scale": 5.8853638302406,
+          "aj_3d": 0.24187469594689676,
+          "apd_3d": 0.47451263299336954,
+          "oa": 0.5961889012596328,
+          "mte_3d": 0.7204107390810746,
+          "survival_3d": 0.19667739920744312,
+          "mte_2d": 28.29244773976127,
+          "delta_avg_2d": 0.19333876687886864,
+          "survival_2d": 0.3154640118883528,
+          "aj_3d_reapp": 0.28539299710441546,
+          "apd_3d_reapp": 0.42144360587489677,
+          "oa_reapp": 0.49184235926180037,
+          "num_long_occl_tracks": 243,
+          "seconds": 581.9575671846978,
+          "input_sha256": "8386408a2e399e6b9b23205e5bd8bc42ba43f42284d70d3a15cc9797ebe6ba90",
+          "gt_sha256": "959fc12a6cc3182e1c1e2b94c09d73ec20d48bfc387b8b8941e4cf19a94f76ff",
+          "input_hw": [
+            288,
+            512
+          ]
+        },
+        {
+          "seq": "test/anima5_s",
+          "T": 1171,
+          "oom": false,
+          "peak_vram_gib": 93.07995557785034,
+          "fps": 3.016644377623208,
+          "num_chunks": 1,
+          "ate_rmse": 0.08961687290646275,
+          "rpe_trans": 0.06372871586740209,
+          "rpe_rot_deg": 1.2330631384421287,
+          "sim3_scale": 10.254609078223783,
+          "aj_3d": 0.10738521890223754,
+          "apd_3d": 0.26652723217386604,
+          "oa": 0.598536907557643,
+          "mte_3d": 1.8078906195327356,
+          "survival_3d": 0.22784679227156274,
+          "mte_2d": 54.28498776625805,
+          "delta_avg_2d": 0.11815298176289449,
+          "survival_2d": 0.16655102476515798,
+          "aj_3d_reapp": 0.1410111789086948,
+          "apd_3d_reapp": 0.24394945028570375,
+          "oa_reapp": 0.5126605064202568,
+          "num_long_occl_tracks": 254,
+          "seconds": 388.17966369725764,
+          "input_sha256": "27d40b68091b8c92b6679b96528df0a5b842108ecfd4d8b8e61ce590d8005ac1",
+          "gt_sha256": "1c70a27c15fba72b96a74ac92278fdee1e641373169701b1059c9b9ca6a69819",
+          "input_hw": [
+            288,
+            512
+          ]
+        },
+        {
+          "oom": true,
+          "seconds": 477.32142348075286,
+          "peak_vram_gib": 171.56129026412964,
+          "seq": "test/cab_e_3rd",
+          "T": 2999,
+          "input_sha256": "107a4761bbfe980de7e8489a6cd879d5dbac0bbc49c0f9f5651cdb1360ff2eb4",
+          "gt_sha256": "6c19f530428de64dbfcc73727205f8fee6f3cc6edf5d7f0fbc9987f8596f7603",
+          "input_hw": [
+            288,
+            512
+          ]
+        },
+        {
+          "oom": true,
+          "seconds": 33.37975901039317,
+          "peak_vram_gib": 175.36674451828003,
+          "seq": "test/dancingroom1_3rd",
+          "T": 4325,
+          "input_sha256": "559245b4fafe378015d74ea03c2c26d96caa41db1c36a2c07875c17b3784db66",
+          "gt_sha256": "8c86c54f6191dd66a52d22d0f976cc7f9e8c9d8df3183c8bc5297c01264470c6",
+          "input_hw": [
+            288,
+            512
+          ]
+        },
+        {
+          "oom": true,
+          "seconds": 206.18865749891847,
+          "peak_vram_gib": 176.7327971458435,
+          "seq": "test/dancingroom1_3rd1",
+          "T": 3610,
+          "input_sha256": "2d7c0b552b1df70778aa8b704d6c7de87453a13891ffb1fa668d3cd46c49ed0b",
+          "gt_sha256": "d66f6f9cda6884622055af6085493ca6c8b120a3627e93217b644146d516149d",
+          "input_hw": [
+            288,
+            512
+          ]
+        },
+        {
+          "oom": true,
+          "seconds": 554.7717034881935,
+          "peak_vram_gib": 176.46819067001343,
+          "seq": "test/dancingroom1_3rd2",
+          "T": 3200,
+          "input_sha256": "a0fea8fe4fb5b848b2952b587f7c96bd0dc70120c41ce99ea54e27ae3d1ec5f3",
+          "gt_sha256": "ea9949202a0e4ba927bdd6d75864d3620ca94650ecab64066a56f4bca6f26efc",
+          "input_hw": [
+            288,
+            512
+          ]
+        },
+        {
+          "seq": "test/dancingroom3_3rd",
+          "T": 1200,
+          "oom": false,
+          "peak_vram_gib": 95.27693700790405,
+          "fps": 2.9356103652914305,
+          "num_chunks": 1,
+          "ate_rmse": 0.2162325164665315,
+          "rpe_trans": 0.04801161483831302,
+          "rpe_rot_deg": 0.653274178887573,
+          "sim3_scale": 9.12561298198357,
+          "aj_3d": 0.5659176579464145,
+          "apd_3d": 0.80186002831392,
+          "oa": 0.8040091997281898,
+          "mte_3d": 0.21702035908790507,
+          "survival_3d": 0.9081901041666667,
+          "mte_2d": 6.459991724691751,
+          "delta_avg_2d": 0.39171046914203217,
+          "survival_2d": 0.6681575520833333,
+          "aj_3d_reapp": 0.6444363692994524,
+          "apd_3d_reapp": 0.7541775897422587,
+          "oa_reapp": 0.79406649881901,
+          "num_long_occl_tracks": 173,
+          "seconds": 408.7735941349529,
+          "input_sha256": "1c7eed158134e3a0c5551dfee20e1bf9cb933fc8f0e8de472894651df4732dd2",
+          "gt_sha256": "7d39ff35437fb144ab9d6c5c679af902ce0ba90ccf906c598a79cae191b95ae4",
+          "input_hw": [
+            288,
+            512
+          ]
+        },
+        {
+          "seq": "test/egobody_egocentric",
+          "T": 1149,
+          "oom": false,
+          "peak_vram_gib": 91.41328001022339,
+          "fps": 3.058643472400496,
+          "num_chunks": 1,
+          "ate_rmse": 0.00955879786912071,
+          "rpe_trans": 0.005860084285860005,
+          "rpe_rot_deg": 0.6774977572318676,
+          "sim3_scale": 2.547190892004179,
+          "aj_3d": 0.5872249147294065,
+          "apd_3d": 0.8398747901311857,
+          "oa": 0.7493438587902524,
+          "mte_3d": 0.10195897672226406,
+          "survival_3d": 0.9366840731070496,
+          "mte_2d": 2.8576662151185057,
+          "delta_avg_2d": 0.5588640050083947,
+          "survival_2d": 0.9024321420800696,
+          "aj_3d_reapp": 0.8159547686847427,
+          "apd_3d_reapp": 0.8707853575997688,
+          "oa_reapp": 0.9313895423218191,
+          "num_long_occl_tracks": 207,
+          "seconds": 375.6567283398472,
+          "input_sha256": "4d4cbc42f2117c07eaed9d91465cc2e802c0d3d61de097a74368bf1e195d8e2f",
+          "gt_sha256": "31a689d9e99e17852add33204079f04abf230e9875ac0df0ae3bda6c26449900",
+          "input_hw": [
+            288,
+            512
+          ]
+        },
+        {
+          "oom": true,
+          "seconds": 1152.017203771975,
+          "peak_vram_gib": 177.11738443374634,
+          "seq": "test/seminar_g110_0315_3rd",
+          "T": 2540,
+          "input_sha256": "76d3b9448b43fd8b561954f1a4e9b5890b7731de86ed91e215a62715bd3dd4f2",
+          "gt_sha256": "ac4e4a56d63e71227f3eb54b4584a988eb9bf3d02c28c3678a53521aab03e173",
+          "input_hw": [
+            288,
+            512
+          ]
+        },
+        {
+          "oom": true,
+          "seconds": 1151.597498767078,
+          "peak_vram_gib": 177.11738443374634,
+          "seq": "test/seminar_g110_0315_ego1",
+          "T": 2540,
+          "input_sha256": "7c9bacae9842a568e93ce5dc6c7eb0529dea1338d27a373711ae4b3078612d48",
+          "gt_sha256": "5b5b5fa32bcd121aab627e3aec97a65c4a29793bced9f59935734ff64e691dae",
+          "input_hw": [
+            288,
+            512
+          ]
+        },
+        {
+          "oom": true,
+          "seconds": 1152.3203871920705,
+          "peak_vram_gib": 177.11738443374634,
+          "seq": "test/seminar_g110_0315_ego2",
+          "T": 2540,
+          "input_sha256": "1ca2bcbe9c8099740cf234ed8a54721f0d1abebe36f6a90a9925f7879cbcf906",
+          "gt_sha256": "b53b79468ca52832447d20a24443043a345f407193bce7f014941ec11b68d93e",
+          "input_hw": [
+            288,
+            512
+          ]
+        }
+      ]
     }
   ],
   "failed_jobs": [
@@ -24485,20 +24832,13 @@
   ],
   "active_job": {
     "group": "pointodyssey_test",
-    "method": "omega-tapip3d",
-    "gpu": 0,
-    "started_utc": "2026-12-01T00:01:09+00:00",
+    "method": "omega-cotracker3",
+    "gpu": 1,
+    "started_utc": "2026-12-01T02:20:32+00:00",
     "priority": "P1",
     "code_revision": "9eaf86e117e7e13bcf324382b7856ad3fba911ab",
-    "attempted_scenes": 12,
-    "total_scenes": 13,
-    "latest_scene": {
-      "seq": "test/seminar_g110_0315_ego1",
-      "T": 2540,
-      "oom": true,
-      "seconds": 1151.597498767078,
-      "peak_vram_gib": 177.11738443374634
-    }
+    "attempted_scenes": 0,
+    "total_scenes": 13
   },
   "queue_progress": {
     "P0": {
@@ -24507,7 +24847,7 @@
     },
     "P1": {
       "total": 9,
-      "complete": 6
+      "complete": 7
     },
     "P2": {
       "total": 8,
