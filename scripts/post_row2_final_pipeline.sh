@@ -98,7 +98,6 @@ backup_and_rerun_pointodyssey_tier2() {
     record_failure "Missing checkpoint for ${cfg_name}: ${ckpt_path}"
     return 0
   fi
-  # Re-run once cleanly with O(1) streaming Tier-2 + vis_prior fusion (skip if already re-run after backup exists)
   if [[ -f "${out_json}" && ! -f "${bak_json}" ]]; then
     log "[BACKUP] Archiving pre-fix ${out_json} -> ${bak_json}"
     mv "${out_json}" "${bak_json}"
@@ -119,27 +118,31 @@ specs = [
         "row0_full_joint", "row1_stride", "row2_naive_chunk", "row3_masked_sim3",
         "row5_asymstream_tier1", "row5b_asymstream_gcr", "row5c_asymstream_gcr_trajbank",
         "row5d_asymstream_wave1_gcr_2pass", "row5e_asymstream_wave2_salad_fast",
-        "row5f_asymstream_wave3_trackon2",
+        "row5f_asymstream_wave3_trackon2", "row5g_asymstream_pose_gcr",
     ]),
     ("ablation_bonn_test", "bonn", "test", [
         "row2_naive_chunk", "row3_masked_sim3", "row5_asymstream_tier1",
         "row5b_asymstream_gcr", "row5c_asymstream_gcr_trajbank",
         "row5d_asymstream_wave1_gcr_2pass", "row5e_asymstream_wave2_salad_fast",
-        "row5f_asymstream_wave3_trackon2",
+        "row5f_asymstream_wave3_trackon2", "row5g_asymstream_pose_gcr",
+    ]),
+    ("ablation_tum_long_test", "tum_long", "test", [
+        "row5_asymstream_tier1", "row5g_asymstream_pose_gcr",
     ]),
     ("ablation_pointodyssey_test", "pointodyssey", "test", [
         "row0_full_joint", "row1_stride", "row2_naive_chunk", "row3_masked_sim3",
         "row4_hybrid_window", "row5_asymstream_tier1", "row5b_asymstream_gcr",
-        "row5d_asymstream_wave1_gcr_2pass", "row6_asymstream_tier2",
-        "row6b_asymstream_tier2_deltanet", "row6c_asymstream_best_tier1_deltanet",
-        "row6d_asymstream_gcr_ssm",
+        "row5d_asymstream_wave1_gcr_2pass", "row5g_asymstream_pose_gcr",
+        "row6_asymstream_tier2", "row6b_asymstream_tier2_deltanet",
+        "row6c_asymstream_best_tier1_deltanet", "row6d_asymstream_gcr_ssm",
     ]),
     ("ablation_tapvid3d_pstudio_test", "tapvid3d_pstudio", "test", [
         "row2_naive_chunk", "row5_asymstream_tier1", "row6_asymstream_tier2",
+        "row6d_asymstream_gcr_ssm",
     ]),
     ("ablation_sintel_test", "sintel", "test", [
         "row2_naive_chunk", "row5_asymstream_tier1", "row5b_asymstream_gcr",
-        "row5d_asymstream_wave1_gcr_2pass",
+        "row5d_asymstream_wave1_gcr_2pass", "row5g_asymstream_pose_gcr",
     ]),
 ]
 
@@ -169,34 +172,35 @@ PYEOF
 }
 
 main() {
-  log "=== Streamlined Post-Row2 Final Pipeline Started (waiting for live row2 PStudio to finish) ==="
+  log "=== Upgraded Post-Row2 Final Pipeline Started (waiting for live row2 PStudio to finish) ==="
   wait_for_gpu_free
-  log "[INFO] Live row2 PStudio finished! Starting streamlined high-ROI final queue."
+  log "[INFO] Live row2 PStudio finished! Stage 1: Fast Pose-Anchored GCR verification (~20 min)."
 
-  # 1. Fast MPI-Sintel (21 seqs) internal ablations (~15 min total; row5 already synced from B200)
+  # Stage 1 (~20 min): Verify Pose-Anchored GCR + Clean Sim(3) vs pi4-joint & LingBot-Map 2.0
   run_eval_if_needed "${ROOT}/configs/ablations/row2_naive_chunk.yaml" "sintel" "test" 21
-  run_eval_if_needed "${ROOT}/configs/ablations/row5b_asymstream_gcr.yaml" "sintel" "test" 21
-  run_eval_if_needed "${ROOT}/configs/ablations/row5d_asymstream_wave1_gcr_2pass.yaml" "sintel" "test" 21
+  run_eval_if_needed "${ROOT}/configs/ablations/row5g_asymstream_pose_gcr.yaml" "sintel" "test" 21
+  run_eval_if_needed "${ROOT}/configs/ablations/row5g_asymstream_pose_gcr.yaml" "tum_dynamics" "test" 4
+  run_eval_if_needed "${ROOT}/configs/ablations/row5g_asymstream_pose_gcr.yaml" "bonn" "test" 8
+  if [[ -d "${ROOT}/data/tum_long" ]]; then
+    run_eval_if_needed "${ROOT}/configs/ablations/row5g_asymstream_pose_gcr.yaml" "tum_long" "test" 2
+  fi
   rebuild_all_tables
 
-  # 2. Re-evaluate Tier-2 with O(1) streaming VRAM + fixed vis_prior fusion on full PointOdyssey test (13 seqs)
+  # Stage 2 (~10.5h): Full 13-seq PointOdyssey test (Pose + Depth + 3D Tracking)
+  run_eval_if_needed "${ROOT}/configs/ablations/row5g_asymstream_pose_gcr.yaml" "pointodyssey" "test" 13
+  rebuild_all_tables
+
+  run_eval_if_needed "${ROOT}/configs/ablations/row6d_asymstream_gcr_ssm.yaml" "pointodyssey" "test" 13 \
+    "ssm_refiner.checkpoint=${ROOT}/checkpoints/tier2_ssm/best.pt"
+  rebuild_all_tables
+
   backup_and_rerun_pointodyssey_tier2 \
     "${ROOT}/configs/ablations/row6_asymstream_tier2.yaml" \
     "${ROOT}/checkpoints/tier2_ssm/best.pt"
   rebuild_all_tables
 
-  backup_and_rerun_pointodyssey_tier2 \
-    "${ROOT}/configs/ablations/row6b_asymstream_tier2_deltanet.yaml" \
-    "${ROOT}/checkpoints/tier2_deltanet/best.pt"
-  rebuild_all_tables
-
-  # 3. Full system: Best Pose/Depth (row5b GCR) + Best Tier-2 Tracking (fixed SSM) on PointOdyssey test (13 seqs)
-  run_eval_if_needed "${ROOT}/configs/ablations/row6d_asymstream_gcr_ssm.yaml" "pointodyssey" "test" 13 \
-    "ssm_refiner.checkpoint=${ROOT}/checkpoints/tier2_ssm/best.pt"
-  rebuild_all_tables
-
-  # 4. Single final zero-shot TAPVid-3D PStudio (156 seqs) run of fixed row6 (saves ~3.6 days vs 4 redundant runs)
-  run_eval_if_needed "${ROOT}/configs/ablations/row6_asymstream_tier2.yaml" "tapvid3d_pstudio" "test" 150 \
+  # Stage 3 (~29h): Single final zero-shot TAPVid-3D PStudio (156 seqs) run of flagship row6d
+  run_eval_if_needed "${ROOT}/configs/ablations/row6d_asymstream_gcr_ssm.yaml" "tapvid3d_pstudio" "test" 150 \
     "ssm_refiner.checkpoint=${ROOT}/checkpoints/tier2_ssm/best.pt"
   rebuild_all_tables
 

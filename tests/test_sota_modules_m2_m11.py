@@ -603,3 +603,44 @@ def test_tier2_vis_prior_fusion_protects_reappearance_and_zbuf():
     assert float(out_no_prior["visibility"].mean()) < 0.15
     # Physical Z-buffer occlusion significantly reduces fused visibility
     assert float(out_occl["visibility"].mean()) < float(out_clear["visibility"].mean()) - 0.35
+
+
+def test_row5g_pose_anchored_gcr_mock_e2e():
+    """End-to-end mock pipeline run for row5g (Pose-Anchored GCR + Clean Sim3) & row6d (+ O(1) Tier-2 SSM)."""
+    cfg_6d = load_config(
+        ROOT / "configs/ablations/row6d_asymstream_gcr_ssm.yaml",
+        overrides=[
+            "window.w_max=16",
+            "window.k_static=2",
+            "window.k_dynamic=2",
+            "window.overlap=2",
+            "window.chunk_new=6",
+            "gcr.max_keyframes=12",
+            "gcr.interval_chunks=2",
+            "gcr.min_chunks_to_trigger=2",
+            "gcr.min_gap_chunks=1",
+            "ssm_refiner.hidden_dim=32",
+            "ssm_refiner.num_layers=1",
+            "ssm_refiner.n2n_k_neighbors=2",
+            "ssm_refiner.num_virtual_tracks=2",
+            "ssm_refiner.checkpoint=null",
+        ],
+    )
+    assert cfg_6d.gcr.use_pose_anchored_gcr is True
+    assert cfg_6d.sim3.inverse_depth_weighting is True
+    assert cfg_6d.sim3.pose_consistency_weight > 0.0
+    assert cfg_6d.sim3.blend_overlap_poses is True
+
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    ssm = CrossChunkDualStateSSMRefiner(cfg_6d.ssm_refiner).to(dev).eval()
+    pipe = AsymStreamPi4Pipeline(_MockAdapter(), cfg_6d, ssm_refiner=ssm)  # type: ignore[arg-type]
+    imgs = torch.rand((24, 3, 32, 32))
+    q_pts = np.array([[8.0, 8.0], [20.0, 20.0], [16.0, 24.0]], dtype=np.float32)
+    q_frames = np.array([0, 0, 10], dtype=np.int64)
+
+    out = pipe.run(imgs, query_points_2d=q_pts, query_frames=q_frames)
+    assert out.camera_poses.shape == (24, 4, 4) and np.isfinite(out.camera_poses).all()
+    assert out.depths.shape == (24, 32, 32) and np.isfinite(out.depths).all()
+    assert out.tracks_3d is not None and out.tracks_3d.shape == (3, 24, 3) and np.isfinite(out.tracks_3d).all()
+    assert out.visibility is not None and out.visibility.shape == (3, 24) and np.isfinite(out.visibility).all()
+    assert out.extra is not None and int(out.extra["gcr_triggers"]) >= 1

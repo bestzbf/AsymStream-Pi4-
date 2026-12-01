@@ -127,3 +127,46 @@ def test_select_gcr_keyframes_and_ablation_configs():
     for sa in pipe.anchor_mgr.static_anchors:
         assert sa in sel
     assert sel == sorted(set(sel))
+
+
+def test_row5g_pose_gcr_and_single_chunk_fast_path():
+    from asymstream_pi4.config import WindowConfig
+    from asymstream_pi4.memory import HybridWindowScheduler
+
+    # Short videos (T <= w_max, e.g. Sintel T=50) run in a single chunk with zero artificial seam
+    sched = HybridWindowScheduler(WindowConfig(w_max=64, chunk_new=44, overlap=8, single_chunk_if_fits=True))
+    steps_50 = sched.plan_contiguous_chunks(50)
+    assert len(steps_50) == 1
+    assert steps_50[0].global_indices == list(range(50))
+
+    steps_80 = sched.plan_contiguous_chunks(80)
+    assert len(steps_80) == 2
+    assert all(s.size <= 64 for s in steps_80)
+
+    # Upgraded row5g & row6d configs enable Pose-Anchored GCR & clean Sim(3) while row5 stays legacy
+    cfg_t1 = load_config("/home/zbf/Desktop/codecode/configs/ablations/row5_asymstream_tier1.yaml")
+    assert cfg_t1.gcr.use_pose_anchored_gcr is False
+    assert cfg_t1.sim3.inverse_depth_weighting is False
+
+    cfg_5g = load_config("/home/zbf/Desktop/codecode/configs/ablations/row5g_asymstream_pose_gcr.yaml")
+    assert cfg_5g.gcr.enabled is True
+    assert cfg_5g.gcr.use_pose_anchored_gcr is True
+    assert cfg_5g.gcr.dense_uniform_keyframes is True
+    assert cfg_5g.gcr.max_keyframes == 60
+    assert cfg_5g.sim3.lambda_scale_prior == 0.0
+    assert cfg_5g.sim3.inverse_depth_weighting is True
+    assert cfg_5g.sim3.pose_consistency_weight > 0.0
+    assert cfg_5g.sim3.blend_overlap_poses is True
+    assert cfg_5g.sim3.align_overlap_only is True
+
+    cfg_6d = load_config("/home/zbf/Desktop/codecode/configs/ablations/row6d_asymstream_gcr_ssm.yaml")
+    assert cfg_6d.gcr.use_pose_anchored_gcr is True
+    assert cfg_6d.ssm_refiner.enabled is True
+    assert cfg_6d.ssm_refiner.use_gated_deltanet is False
+
+    # Dense uniform GCR keyframe selection covers [0, committed_end - 1] evenly up to max_k
+    pipe = AsymStreamPi4Pipeline(FrozenPi4Adapter(nn.Identity(), cfg_5g.asym_kv), cfg_5g)
+    sel = pipe._select_gcr_keyframes({0: 0, 1: 44}, max_k=60, committed_end=450)
+    assert len(sel) == 60
+    assert sel[0] == 0 and sel[-1] == 449
+    assert sel == sorted(set(sel))

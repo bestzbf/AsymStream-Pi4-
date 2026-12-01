@@ -7,10 +7,12 @@ from .sim3_stitcher import (
     Sim3Edge,
     Sim3PoseGraphOptimizer,
     Sim3Transform,
+    blend_se3_pose,
     interpolate_poses_se3,
     sim3_exp,
     sim3_log,
     solve_weighted_sim3,
+    warp_trajectory_to_keyframe_poses,
 )
 
 __all__ = [
@@ -18,8 +20,10 @@ __all__ = [
     "Sim3Transform",
     "Sim3Edge",
     "Sim3PoseGraphOptimizer",
+    "blend_se3_pose",
     "sim3_exp",
     "sim3_log",
     "solve_weighted_sim3",
     "interpolate_poses_se3",
+    "warp_trajectory_to_keyframe_poses",
 ]

@@ -64,7 +64,15 @@ class HybridWindowScheduler:
 
         anchor_union = set(m_stat) | set(m_dyn) | set(overlap)
         remaining = max(1, self.cfg.w_max - len(anchor_union))
-        step_new_count = min(self.cfg.chunk_new, remaining, total_frames - new_start)
+        if (
+            chunk_idx == 0
+            and self.cfg.single_chunk_if_fits
+            and total_frames <= self.cfg.w_max
+            and not anchor_union
+        ):
+            step_new_count = total_frames
+        else:
+            step_new_count = min(self.cfg.chunk_new, remaining, total_frames - new_start)
         new_indices = list(range(new_start, new_start + step_new_count))
 
         global_indices = sorted(anchor_union | set(new_indices))

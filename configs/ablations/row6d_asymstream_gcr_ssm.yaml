@@ -1,4 +1,4 @@
-base: row5b_asymstream_gcr.yaml
+base: row5g_asymstream_pose_gcr.yaml
 name: row6d_asymstream_gcr_ssm
 ssm_refiner:
   enabled: true

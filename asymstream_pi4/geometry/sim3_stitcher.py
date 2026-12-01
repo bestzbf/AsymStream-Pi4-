@@ -18,6 +18,14 @@ def _skew(w: np.ndarray) -> np.ndarray:
     return np.array([[0.0, -wz, wy], [wz, 0.0, -wx], [-wy, wx, 0.0]], dtype=np.float64)
 
 
+def _orth_rot(rot: np.ndarray) -> np.ndarray:
+    """Project a 3x3 matrix onto SO(3) via SVD to guard against fp32 numerical drift."""
+    u, _, vt = np.linalg.svd(np.asarray(rot, dtype=np.float64))
+    if np.linalg.det(u @ vt) < 0:
+        u[:, -1] *= -1.0
+    return u @ vt
+
+
 def _sim3_left_jacobian(omega: np.ndarray, sigma: float) -> np.ndarray:
     """Exact integral W(w, s) = int_0^1 exp(sigma*t) exp(t * [w]_x) dt for Sim(3)."""
     theta = float(np.linalg.norm(omega))
@@ -395,14 +403,26 @@ class DynamicMaskedSim3Stitcher:
         max_samples: int = 50000,
         scale_anchor_target: Optional[float] = None,
         scale_anchor_weight: float = 0.0,
+        chunk_poses: Optional[np.ndarray] = None,
+        global_poses: Optional[np.ndarray] = None,
     ) -> Tuple[Sim3Transform, Dict[str, float]]:
-        """Estimate Sim(3) from shared frames (O_k U M_stat) with dynamic masking and scale prior."""
+        """Estimate Sim(3) from shared frames (O_k U M_stat) with dynamic masking, inverse-depth & pose constraints."""
         src = chunk_world_pts.reshape(-1, 3).astype(np.float64)
         dst = global_world_pts.reshape(-1, 3).astype(np.float64)
         c_src = chunk_geo_conf.reshape(-1).astype(np.float64)
         c_dst = global_geo_conf.reshape(-1).astype(np.float64)
 
-        valid = np.isfinite(src).all(axis=1) & np.isfinite(dst).all(axis=1)
+        if (
+            chunk_poses is not None
+            and chunk_world_pts.ndim == 4
+            and len(chunk_poses) == chunk_world_pts.shape[0]
+        ):
+            cam_c = np.asarray(chunk_poses, dtype=np.float64)[:, None, None, :3, 3]
+            dist_all = np.linalg.norm(chunk_world_pts.astype(np.float64) - cam_c, axis=-1).reshape(-1)
+        else:
+            dist_all = np.linalg.norm(src, axis=1)
+
+        valid = np.isfinite(src).all(axis=1) & np.isfinite(dst).all(axis=1) & np.isfinite(dist_all)
         if valid.sum() < 16:
             return Sim3Transform.identity(), {"static_ratio": 0.0, "num_inliers": 0.0, "scale": 1.0}
 
@@ -426,24 +446,52 @@ class DynamicMaskedSim3Stitcher:
                     * np.clip(c_src * c_dst, 1e-6, 1.0)
                 )
 
-        keep = valid & (base_w > 1e-8)
+        if self.cfg.inverse_depth_weighting:
+            base_w = base_w / (dist_all ** 2 + 1.0)
+
+        keep = valid & (base_w > 1e-12)
         if keep.sum() < 16:
             return Sim3Transform.identity(), {"static_ratio": static_ratio, "num_inliers": 0.0, "scale": 1.0}
 
         src_k = src[keep]
         dst_k = dst[keep]
         w_k = base_w[keep]
+        dist_k = dist_all[keep]
 
         if src_k.shape[0] > max_samples:
             rng = np.random.default_rng(0)
             sel = rng.choice(src_k.shape[0], size=max_samples, replace=False)
-            src_k, dst_k, w_k = src_k[sel], dst_k[sel], w_k[sel]
+            src_k, dst_k, w_k, dist_k = src_k[sel], dst_k[sel], w_k[sel], dist_k[sel]
 
         fix_scale = (
             self.cfg.mode == "masked_dual_anchor"
             and static_ratio < self.cfg.min_static_ratio
         )
         transform = solve_weighted_sim3(src_k, dst_k, w_k, fix_scale=fix_scale)
+
+        use_pose_cons = (
+            float(self.cfg.pose_consistency_weight) > 0.0
+            and chunk_poses is not None
+            and global_poses is not None
+            and len(chunk_poses) > 0
+            and len(chunk_poses) == len(global_poses)
+        )
+        pose_src_c: Optional[np.ndarray] = None
+        pose_dst_c: Optional[np.ndarray] = None
+        pose_src_r: Optional[np.ndarray] = None
+        pose_dst_r: Optional[np.ndarray] = None
+        tripod_r = max(0.25 * float(np.median(dist_k)) if len(dist_k) > 0 else 0.5, 0.15)
+        if use_pose_cons:
+            cp = np.asarray(chunk_poses, dtype=np.float64)
+            gp = np.asarray(global_poses, dtype=np.float64)
+            fin_p = np.isfinite(cp).all(axis=(1, 2)) & np.isfinite(gp).all(axis=(1, 2))
+            if np.any(fin_p):
+                pose_src_c = cp[fin_p, :3, 3]
+                pose_dst_c = gp[fin_p, :3, 3]
+                pose_src_r = np.stack([_orth_rot(r) for r in cp[fin_p, :3, :3]], axis=0)
+                pose_dst_r = np.stack([_orth_rot(r) for r in gp[fin_p, :3, :3]], axis=0)
+            else:
+                use_pose_cons = False
 
         use_salad_anchor = (
             not fix_scale
@@ -459,7 +507,27 @@ class DynamicMaskedSim3Stitcher:
             pred = transform.apply_points(src_k)
             res = np.linalg.norm(pred - dst_k, axis=1)
             huber = np.where(res <= delta, 1.0, delta / np.maximum(res, 1e-8))
-            transform = solve_weighted_sim3(src_k, dst_k, w_k * huber, fix_scale=fix_scale)
+            w_pts = w_k * huber
+            if use_pose_cons and pose_src_c is not None and pose_dst_c is not None:
+                assert pose_src_r is not None and pose_dst_r is not None
+                s_cur = float(transform.scale)
+                m_p = pose_src_c.shape[0]
+                p_src_list = [pose_src_c]
+                p_dst_list = [pose_dst_c]
+                for ax in range(3):
+                    p_src_list.append(pose_src_c + tripod_r * pose_src_r[:, :, ax])
+                    p_dst_list.append(pose_dst_c + (s_cur * tripod_r) * pose_dst_r[:, :, ax])
+                p_src = np.concatenate(p_src_list, axis=0)
+                p_dst = np.concatenate(p_dst_list, axis=0)
+                w_pose_total = float(self.cfg.pose_consistency_weight) * max(float(w_pts.sum()), 1e-12)
+                w_pose = np.full(4 * m_p, w_pose_total / float(4 * m_p), dtype=np.float64)
+                src_fit = np.concatenate((src_k, p_src), axis=0)
+                dst_fit = np.concatenate((dst_k, p_dst), axis=0)
+                w_fit = np.concatenate((w_pts, w_pose), axis=0)
+            else:
+                src_fit, dst_fit, w_fit = src_k, dst_k, w_pts
+
+            transform = solve_weighted_sim3(src_fit, dst_fit, w_fit, fix_scale=fix_scale)
             s_log = float(np.log(max(transform.scale, 1e-6)))
             if not fix_scale and self.cfg.mode == "masked_dual_anchor" and self.cfg.lambda_scale_prior > 0:
                 damp = 1.0 / (1.0 + self.cfg.lambda_scale_prior * (1.0 - static_ratio))
@@ -469,8 +537,8 @@ class DynamicMaskedSim3Stitcher:
                 s_log = (1.0 - w_anchor) * s_log + w_anchor * float(np.log(float(scale_anchor_target)))
             if (not fix_scale and self.cfg.mode == "masked_dual_anchor" and self.cfg.lambda_scale_prior > 0) or use_salad_anchor:
                 s_reg = float(np.exp(s_log))
-                mu_s = np.average(src_k, axis=0, weights=w_k * huber)
-                mu_d = np.average(dst_k, axis=0, weights=w_k * huber)
+                mu_s = np.average(src_fit, axis=0, weights=w_fit)
+                mu_d = np.average(dst_fit, axis=0, weights=w_fit)
                 transform = Sim3Transform(
                     scale=s_reg,
                     rotation=transform.rotation,
@@ -551,3 +619,103 @@ def interpolate_sim3_keyframes(
             w = float(t - t0) / float(t1 - t0)
             out.append(kf_del[seg].compose(sim3_exp(w * seg_logs[seg])))
     return out
+
+
+def blend_se3_pose(pose_old: np.ndarray, pose_new: np.ndarray, w_new: float) -> np.ndarray:
+    """Smoothly interpolate two [4, 4] c2w SE(3) poses using SLERP rotation and linear translation."""
+    w = float(np.clip(w_new, 0.0, 1.0))
+    p_old = np.asarray(pose_old, dtype=np.float64)
+    p_new = np.asarray(pose_new, dtype=np.float64)
+    r_old = _orth_rot(p_old[:3, :3])
+    r_new = _orth_rot(p_new[:3, :3])
+    slerp = Slerp(np.array([0.0, 1.0]), Rotation.from_matrix(np.stack((r_old, r_new), axis=0)))
+    out = np.eye(4, dtype=np.float64)
+    out[:3, :3] = slerp(w).as_matrix()
+    out[:3, 3] = (1.0 - w) * p_old[:3, 3] + w * p_new[:3, 3]
+    return out
+
+
+def warp_trajectory_to_keyframe_poses(
+    cur_poses: np.ndarray,
+    keyframe_indices: Sequence[int],
+    target_poses: np.ndarray,
+    keyframe_scales: Sequence[float],
+) -> Tuple[np.ndarray, np.ndarray, List[Sim3Transform]]:
+    """Anchor a streaming trajectory exactly to global bidirectional keyframe poses while preserving local motion.
+
+    For every frame t in [0, T), computes an exact world-space Sim(3) correction delta_t such that:
+      1. At every keyframe f_j, delta_{f_j}.apply_camera_poses(cur_poses[f_j]) == target_poses[j].
+      2. Between consecutive keyframes [f_j, f_{j+1}], local inter-frame displacement is propagated forward
+         from f_j and backward from f_{j+1} with SLERP rotation & log-linear scale (eliminating origin
+         lever-arm sag while preserving exact camera-ray reprojection invariance for 3D points/tracks).
+    """
+    poses_in = np.asarray(cur_poses, dtype=np.float64)
+    t_len = poses_in.shape[0]
+    if t_len == 0:
+        return poses_in.copy(), np.ones((0,), dtype=np.float64), []
+    if len(keyframe_indices) == 0:
+        return poses_in.copy(), np.ones((t_len,), dtype=np.float64), [Sim3Transform.identity() for _ in range(t_len)]
+
+    # Deduplicate and sort keyframes strictly ascending within [0, t_len)
+    seen: Dict[int, int] = {}
+    for pos, kf in enumerate(keyframe_indices):
+        f = int(kf)
+        if 0 <= f < t_len:
+            seen[f] = pos
+    kf_list = sorted(seen.keys())
+    if not kf_list:
+        return poses_in.copy(), np.ones((t_len,), dtype=np.float64), [Sim3Transform.identity() for _ in range(t_len)]
+
+    tgt_in = np.asarray(target_poses, dtype=np.float64)
+    k_num = len(kf_list)
+    kf_idx = np.asarray(kf_list, dtype=np.int64)
+    tgt_r = np.stack([_orth_rot(tgt_in[seen[f], :3, :3]) for f in kf_list], axis=0)
+    tgt_c = np.stack([tgt_in[seen[f], :3, 3] for f in kf_list], axis=0)
+    cur_r_kf = np.stack([_orth_rot(poses_in[f, :3, :3]) for f in kf_list], axis=0)
+    cur_c_kf = np.stack([poses_in[f, :3, 3] for f in kf_list], axis=0)
+    dr_kf = np.einsum("kij,klj->kil", tgt_r, cur_r_kf)  # tgt_r @ cur_r_kf^T
+    dr_kf = np.stack([_orth_rot(r) for r in dr_kf], axis=0)
+    log_s_kf = np.array(
+        [np.log(float(np.clip(keyframe_scales[seen[f]], 1e-3, 1e3))) for f in kf_list],
+        dtype=np.float64,
+    )
+
+    slerp_dr = Slerp(kf_idx.astype(np.float64), Rotation.from_matrix(dr_kf)) if k_num >= 2 else None
+    new_poses = np.repeat(np.eye(4, dtype=np.float64)[None], t_len, axis=0)
+    scales_out = np.ones((t_len,), dtype=np.float64)
+    deltas_out: List[Sim3Transform] = []
+
+    seg = 0
+    for t in range(t_len):
+        r_cur = _orth_rot(poses_in[t, :3, :3])
+        c_cur = poses_in[t, :3, 3]
+
+        if k_num == 1 or t <= int(kf_idx[0]):
+            dr_t = dr_kf[0]
+            s_t = float(np.exp(log_s_kf[0]))
+            c_new = tgt_c[0] + s_t * (dr_t @ (c_cur - cur_c_kf[0]))
+        elif t >= int(kf_idx[-1]):
+            dr_t = dr_kf[-1]
+            s_t = float(np.exp(log_s_kf[-1]))
+            c_new = tgt_c[-1] + s_t * (dr_t @ (c_cur - cur_c_kf[-1]))
+        else:
+            while seg + 1 < k_num - 1 and t > int(kf_idx[seg + 1]):
+                seg += 1
+            f0 = int(kf_idx[seg])
+            f1 = int(kf_idx[seg + 1])
+            w = float(t - f0) / float(max(f1 - f0, 1))
+            assert slerp_dr is not None
+            dr_t = slerp_dr(float(t)).as_matrix()
+            s_t = float(np.exp((1.0 - w) * log_s_kf[seg] + w * log_s_kf[seg + 1]))
+            p_fwd = tgt_c[seg] + s_t * (dr_kf[seg] @ (c_cur - cur_c_kf[seg]))
+            p_bwd = tgt_c[seg + 1] + s_t * (dr_kf[seg + 1] @ (c_cur - cur_c_kf[seg + 1]))
+            c_new = (1.0 - w) * p_fwd + w * p_bwd
+
+        r_new = _orth_rot(dr_t @ r_cur)
+        t_delta = c_new - s_t * (dr_t @ c_cur)
+        new_poses[t, :3, :3] = r_new
+        new_poses[t, :3, 3] = c_new
+        scales_out[t] = s_t
+        deltas_out.append(Sim3Transform(scale=s_t, rotation=dr_t, translation=t_delta))
+
+    return new_poses, scales_out, deltas_out

@@ -15,8 +15,11 @@ from ..geometry.sim3_stitcher import (
     Sim3Edge,
     Sim3PoseGraphOptimizer,
     Sim3Transform,
+    _orth_rot,
+    blend_se3_pose,
     compute_salad_root_scale,
     interpolate_sim3_keyframes,
+    warp_trajectory_to_keyframe_poses,
 )
 from ..memory.anchor_manager import (
     AnchorManager,
@@ -94,14 +97,32 @@ class AsymStreamPi4Pipeline:
         scores[fin] = sub_scores
         return scores
 
-    def _select_gcr_keyframes(self, chunk_keyframes: Dict[int, int], max_k: int) -> List[int]:
+    def _select_gcr_keyframes(
+        self,
+        chunk_keyframes: Dict[int, int],
+        max_k: int,
+        committed_end: Optional[int] = None,
+    ) -> List[int]:
         """Select a bounded diverse subset R (|R| <= max_k) of keyframes for GCR."""
         max_k = max(2, int(max_k))
+        if (
+            self.cfg.gcr.dense_uniform_keyframes
+            and committed_end is not None
+            and committed_end >= 2
+        ):
+            cap = min(max_k, int(committed_end))
+            # Start from an even stride grid spanning [0, committed_end - 1], preserving frame 0 & latest frame
+            grid = np.linspace(0, int(committed_end) - 1, cap, dtype=np.int64).tolist()
+            return sorted(set(int(f) for f in grid))
+
         must: set[int] = {0}
         for sa in self.anchor_mgr.static_anchors:
-            must.add(int(sa))
+            if committed_end is None or int(sa) < committed_end:
+                must.add(int(sa))
         if chunk_keyframes:
-            must.add(int(chunk_keyframes[max(chunk_keyframes.keys())]))
+            last_kf = int(chunk_keyframes[max(chunk_keyframes.keys())])
+            if committed_end is None or last_kf < committed_end:
+                must.add(last_kf)
 
         selected = sorted(must)
         if len(selected) > max_k:
@@ -112,7 +133,11 @@ class AsymStreamPi4Pipeline:
             take = np.linspace(0, len(middle) - 1, max_k - 2, dtype=np.int64)
             return sorted({first_f, last_f, *(middle[int(i)] for i in take)})
 
-        pool = [f for f in sorted(set(chunk_keyframes.values())) if f not in must]
+        pool = [
+            f
+            for f in sorted(set(chunk_keyframes.values()))
+            if f not in must and (committed_end is None or f < committed_end)
+        ]
         if pool and len(selected) < max_k:
             need = max_k - len(selected)
             if len(pool) <= need:
@@ -121,6 +146,32 @@ class AsymStreamPi4Pipeline:
                 pick = np.linspace(0, len(pool) - 1, need, dtype=np.int64)
                 selected.extend(pool[int(i)] for i in pick)
         return sorted(set(selected))
+
+    @staticmethod
+    def _robust_static_depth_ratio(
+        num_local: np.ndarray,
+        den_local: np.ndarray,
+        dyn_mask: np.ndarray,
+        conf_a: np.ndarray,
+        conf_b: np.ndarray,
+        tau_motion: float = 0.35,
+    ) -> Optional[float]:
+        """Compute robust median static depth ratio median(z_num / z_den) for one keyframe."""
+        z_num = np.asarray(num_local[..., 2], dtype=np.float64).reshape(-1)
+        z_den = np.asarray(den_local[..., 2], dtype=np.float64).reshape(-1)
+        dyn = np.asarray(dyn_mask, dtype=np.float64).reshape(-1)
+        ca = np.asarray(conf_a, dtype=np.float64).reshape(-1)
+        cb = np.asarray(conf_b, dtype=np.float64).reshape(-1)
+        valid = np.isfinite(z_num) & np.isfinite(z_den) & (z_num > 0.05) & (z_den > 0.05)
+        if valid.sum() < 32:
+            return None
+        stat = valid & (dyn < tau_motion) & (ca > 0.15) & (cb > 0.15)
+        mask = stat if stat.sum() >= 64 else valid
+        ratios = z_num[mask] / z_den[mask]
+        ratios = ratios[np.isfinite(ratios) & (ratios > 0.05) & (ratios < 20.0)]
+        if len(ratios) < 32:
+            return None
+        return float(np.median(ratios))
 
     @torch.inference_mode()
     def _run_bidirectional_gcr(
@@ -160,69 +211,148 @@ class AsymStreamPi4Pipeline:
         recon_world = _world_points_from_local(recon_local, recon_poses, recon_mscale)
         recon_poses_scaled = recon_poses.copy()
         recon_poses_scaled[:, :3, 3] *= recon_mscale
+        recon_local_scaled = (recon_local * recon_mscale).astype(np.float32)
 
-        # Gauge-anchor bidirectional reconstruction to Frame 0 / earliest reconsolidated frame
-        f0 = recon_frames[0]
-        sim3_gauge, _ = self.stitcher.align_chunk(
-            chunk_world_pts=recon_world[0:1],
-            global_world_pts=global_world_pts[f0 : f0 + 1],
-            chunk_geo_conf=recon_conf[0:1],
-            global_geo_conf=global_conf[f0 : f0 + 1],
-            chunk_dyn_mask=global_dyn[f0 : f0 + 1],
-            global_dyn_mask=global_dyn[f0 : f0 + 1],
-        )
-        recon_world = sim3_gauge.apply_points(recon_world).astype(np.float32)
-
-        accepted_frames: List[int] = []
-        accepted_deltas: List[Sim3Transform] = []
-        accepted_r_pos: Dict[int, int] = {}
-
-        for r_i, f in enumerate(recon_frames):
-            if f >= committed_end:
-                continue
-            if r_i == 0:
-                accepted_frames.append(f)
-                accepted_deltas.append(Sim3Transform.identity())
-                accepted_r_pos[f] = r_i
-                continue
-
-            delta_f, f_stats = self.stitcher.align_chunk(
-                chunk_world_pts=global_world_pts[f : f + 1],
-                global_world_pts=recon_world[r_i : r_i + 1],
-                chunk_geo_conf=global_conf[f : f + 1],
-                global_geo_conf=recon_conf[r_i : r_i + 1],
-                chunk_dyn_mask=global_dyn[f : f + 1],
-                global_dyn_mask=global_dyn[f : f + 1],
+        if self.cfg.gcr.use_pose_anchored_gcr:
+            # Exact Pose-Anchored Bidirectional GCR: preserve global bidirectional Pi4 camera poses directly
+            # instead of noisy 1-frame pointmap refitting, while scaling per-frame dense depth cleanly.
+            f0 = recon_frames[0]
+            gauge_ratios: List[float] = []
+            for r_i, f in enumerate(recon_frames):
+                if f < committed_end:
+                    rat = self._robust_static_depth_ratio(
+                        global_local_pts[f],
+                        recon_local_scaled[r_i],
+                        global_dyn[f],
+                        global_conf[f],
+                        recon_conf[r_i],
+                        tau_motion=self.cfg.sim3.tau_motion,
+                    )
+                    if rat is not None:
+                        gauge_ratios.append(rat)
+            s_gauge = float(np.clip(np.median(gauge_ratios), 0.1, 10.0)) if gauge_ratios else 1.0
+            r_gauge = _orth_rot(global_poses[f0, :3, :3]) @ _orth_rot(recon_poses_scaled[0, :3, :3]).T
+            t_gauge = global_poses[f0, :3, 3].astype(np.float64) - s_gauge * (
+                r_gauge @ recon_poses_scaled[0, :3, 3].astype(np.float64)
             )
-            scale_log_diff = abs(float(np.log(max(float(delta_f.scale), 1e-6))))
-            if (
-                f_stats.get("static_ratio", 0.0) >= 0.10
-                and f_stats.get("median_residual", 1.0) <= float(self.cfg.gcr.max_residual)
-                and scale_log_diff <= float(self.cfg.gcr.max_scale_log_diff)
-            ):
+            sim3_gauge = Sim3Transform(scale=s_gauge, rotation=r_gauge, translation=t_gauge)
+            target_poses_all = sim3_gauge.apply_camera_poses(recon_poses_scaled)
+            recon_world = sim3_gauge.apply_points(recon_world).astype(np.float32)
+            target_local_all = (recon_local_scaled * s_gauge).astype(np.float32)
+
+            accepted_frames: List[int] = []
+            accepted_targets: List[np.ndarray] = []
+            accepted_scales: List[float] = []
+            accepted_r_pos: Dict[int, int] = {}
+            s_lo = float(np.exp(-float(self.cfg.gcr.max_scale_log_diff)))
+            s_hi = float(np.exp(float(self.cfg.gcr.max_scale_log_diff)))
+
+            for r_i, f in enumerate(recon_frames):
+                if f >= committed_end:
+                    continue
+                if not (np.isfinite(target_poses_all[r_i]).all() and np.isfinite(global_poses[f]).all()):
+                    continue
+                s_f = self._robust_static_depth_ratio(
+                    target_local_all[r_i],
+                    global_local_pts[f],
+                    global_dyn[f],
+                    recon_conf[r_i],
+                    global_conf[f],
+                    tau_motion=self.cfg.sim3.tau_motion,
+                )
+                s_f_clamped = float(np.clip(s_f, s_lo, s_hi)) if s_f is not None else 1.0
                 accepted_frames.append(f)
-                accepted_deltas.append(delta_f)
+                accepted_targets.append(target_poses_all[r_i])
+                accepted_scales.append(s_f_clamped)
                 accepted_r_pos[f] = r_i
 
-        if len(accepted_frames) < 2:
-            return {"applied": 0.0, "accepted_kfs": float(len(accepted_frames))}
+            if len(accepted_frames) < 2:
+                return {"applied": 0.0, "accepted_kfs": float(len(accepted_frames))}
 
-        deltas_per_frame = interpolate_sim3_keyframes(committed_end, accepted_frames, accepted_deltas)
-        for t in range(committed_end):
-            dt = deltas_per_frame[t]
-            global_poses[t] = dt.apply_camera_poses(global_poses[t]).astype(np.float32)
-            global_local_pts[t] = (global_local_pts[t] * float(dt.scale)).astype(np.float32)
-            if self.cfg.gcr.update_tracks_3d:
-                if out_3d is not None:
-                    pts_t = out_3d[:, t]
-                    fin = np.isfinite(pts_t).all(axis=-1)
-                    if np.any(fin):
-                        out_3d[fin, t] = dt.apply_points(pts_t[fin]).astype(np.float32)
-                if ref_3d is not None:
-                    rpts_t = ref_3d[:, t]
-                    rfin = np.isfinite(rpts_t).all(axis=-1)
-                    if np.any(rfin):
-                        ref_3d[rfin, t] = dt.apply_points(rpts_t[rfin]).astype(np.float32)
+            new_poses, scales_per_frame, deltas_per_frame = warp_trajectory_to_keyframe_poses(
+                global_poses[:committed_end],
+                accepted_frames,
+                np.stack(accepted_targets, axis=0),
+                accepted_scales,
+            )
+            global_poses[:committed_end] = new_poses.astype(np.float32)
+            for t in range(committed_end):
+                dt = deltas_per_frame[t]
+                global_local_pts[t] = (global_local_pts[t] * float(scales_per_frame[t])).astype(np.float32)
+                if self.cfg.gcr.update_tracks_3d:
+                    if out_3d is not None:
+                        pts_t = out_3d[:, t]
+                        fin = np.isfinite(pts_t).all(axis=-1)
+                        if np.any(fin):
+                            out_3d[fin, t] = dt.apply_points(pts_t[fin]).astype(np.float32)
+                    if ref_3d is not None:
+                        rpts_t = ref_3d[:, t]
+                        rfin = np.isfinite(rpts_t).all(axis=-1)
+                        if np.any(rfin):
+                            ref_3d[rfin, t] = dt.apply_points(rpts_t[rfin]).astype(np.float32)
+        else:
+            # Gauge-anchor bidirectional reconstruction to Frame 0 / earliest reconsolidated frame
+            f0 = recon_frames[0]
+            sim3_gauge, _ = self.stitcher.align_chunk(
+                chunk_world_pts=recon_world[0:1],
+                global_world_pts=global_world_pts[f0 : f0 + 1],
+                chunk_geo_conf=recon_conf[0:1],
+                global_geo_conf=global_conf[f0 : f0 + 1],
+                chunk_dyn_mask=global_dyn[f0 : f0 + 1],
+                global_dyn_mask=global_dyn[f0 : f0 + 1],
+            )
+            recon_world = sim3_gauge.apply_points(recon_world).astype(np.float32)
+
+            accepted_frames = []
+            accepted_deltas: List[Sim3Transform] = []
+            accepted_r_pos = {}
+
+            for r_i, f in enumerate(recon_frames):
+                if f >= committed_end:
+                    continue
+                if r_i == 0:
+                    accepted_frames.append(f)
+                    accepted_deltas.append(Sim3Transform.identity())
+                    accepted_r_pos[f] = r_i
+                    continue
+
+                delta_f, f_stats = self.stitcher.align_chunk(
+                    chunk_world_pts=global_world_pts[f : f + 1],
+                    global_world_pts=recon_world[r_i : r_i + 1],
+                    chunk_geo_conf=global_conf[f : f + 1],
+                    global_geo_conf=recon_conf[r_i : r_i + 1],
+                    chunk_dyn_mask=global_dyn[f : f + 1],
+                    global_dyn_mask=global_dyn[f : f + 1],
+                )
+                scale_log_diff = abs(float(np.log(max(float(delta_f.scale), 1e-6))))
+                if (
+                    f_stats.get("static_ratio", 0.0) >= 0.10
+                    and f_stats.get("median_residual", 1.0) <= float(self.cfg.gcr.max_residual)
+                    and scale_log_diff <= float(self.cfg.gcr.max_scale_log_diff)
+                ):
+                    accepted_frames.append(f)
+                    accepted_deltas.append(delta_f)
+                    accepted_r_pos[f] = r_i
+
+            if len(accepted_frames) < 2:
+                return {"applied": 0.0, "accepted_kfs": float(len(accepted_frames))}
+
+            deltas_per_frame = interpolate_sim3_keyframes(committed_end, accepted_frames, accepted_deltas)
+            for t in range(committed_end):
+                dt = deltas_per_frame[t]
+                global_poses[t] = dt.apply_camera_poses(global_poses[t]).astype(np.float32)
+                global_local_pts[t] = (global_local_pts[t] * float(dt.scale)).astype(np.float32)
+                if self.cfg.gcr.update_tracks_3d:
+                    if out_3d is not None:
+                        pts_t = out_3d[:, t]
+                        fin = np.isfinite(pts_t).all(axis=-1)
+                        if np.any(fin):
+                            out_3d[fin, t] = dt.apply_points(pts_t[fin]).astype(np.float32)
+                    if ref_3d is not None:
+                        rpts_t = ref_3d[:, t]
+                        rfin = np.isfinite(rpts_t).all(axis=-1)
+                        if np.any(rfin):
+                            ref_3d[rfin, t] = dt.apply_points(rpts_t[rfin]).astype(np.float32)
 
         # Rewrite internal working geometry memory (true GCR state reconsolidation)
         ov_start = max(0, committed_end - self.cfg.window.overlap)
@@ -423,7 +553,9 @@ class AsymStreamPi4Pipeline:
             align_stats: Dict[str, float] = {"static_ratio": 1.0, "median_residual": 0.0}
             if chunk_idx > 0:
                 shared_global = list(step.overlap_indices)
-                if self.cfg.sim3.use_global_static_anchors:
+                if self.cfg.sim3.use_global_static_anchors and (
+                    not self.cfg.sim3.align_overlap_only or not shared_global
+                ):
                     for sa in step.static_anchors:
                         if sa not in shared_global:
                             shared_global.append(sa)
@@ -454,6 +586,8 @@ class AsymStreamPi4Pipeline:
                             if self.cfg.sim3.enable_salad_scale_anchor
                             else 0.0
                         ),
+                        chunk_poses=raw_poses_scaled[shared_local],
+                        global_poses=global_poses[shared_global],
                     )
                     world_pts = sim3.apply_points(raw_world_pts).astype(np.float32)
                     poses_scaled = sim3.apply_camera_poses(raw_poses_scaled).astype(np.float32)
@@ -535,6 +669,10 @@ class AsymStreamPi4Pipeline:
                     global_world_pts[t_global] = (
                         (1.0 - w_new) * global_world_pts[t_global] + w_new * world_pts[l_i]
                     )
+                    if self.cfg.sim3.blend_overlap_poses:
+                        global_poses[t_global] = blend_se3_pose(
+                            global_poses[t_global], poses_scaled[l_i], w_new
+                        ).astype(np.float32)
 
             if chunk_idx > 0 and step.new_indices:
                 seam_flags[step.new_indices[0]] = 1.0
@@ -932,7 +1070,9 @@ class AsymStreamPi4Pipeline:
                             )
                         )
                 if periodic_hit or loop_hit or surprise_hit:
-                    r_frames = self._select_gcr_keyframes(chunk_keyframes, self.cfg.gcr.max_keyframes)
+                    r_frames = self._select_gcr_keyframes(
+                        chunk_keyframes, self.cfg.gcr.max_keyframes, committed_end=prev_end
+                    )
                     gcr_res = self._run_bidirectional_gcr(
                         images_cpu=images_cpu,
                         recon_frames=r_frames,
@@ -962,7 +1102,9 @@ class AsymStreamPi4Pipeline:
             and chunk_idx >= self.cfg.gcr.min_chunks_to_trigger
             and (chunk_idx - 1) > last_gcr_chunk
         ):
-            r_frames = self._select_gcr_keyframes(chunk_keyframes, self.cfg.gcr.max_keyframes)
+            r_frames = self._select_gcr_keyframes(
+                chunk_keyframes, self.cfg.gcr.max_keyframes, committed_end=t_len
+            )
             gcr_res = self._run_bidirectional_gcr(
                 images_cpu=images_cpu,
                 recon_frames=r_frames,

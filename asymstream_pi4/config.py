@@ -27,6 +27,7 @@ class WindowConfig:
     anchor_min_planarity: float = 0.015
     anchor_min_depth_span: float = 0.08
     anchor_novelty_threshold: float = 0.12
+    single_chunk_if_fits: bool = True
 
 
 @dataclass
@@ -99,6 +100,10 @@ class Sim3Config:
     salad_scale_weight: float = 0.50
     salad_min_static_ratio: float = 0.20
     enable_triplet_loop_check: bool = False
+    inverse_depth_weighting: bool = False
+    pose_consistency_weight: float = 0.0
+    blend_overlap_poses: bool = False
+    align_overlap_only: bool = False
 
 
 @dataclass
@@ -182,6 +187,8 @@ class GCRConfig:
     use_surprise_trigger: bool = False
     surprise_momentum: float = 0.60
     surprise_thresh: float = 0.22
+    use_pose_anchored_gcr: bool = False
+    dense_uniform_keyframes: bool = False
 
 
 @dataclass

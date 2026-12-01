@@ -156,3 +156,135 @@ def test_canonicalize_world_to_frame0():
     assert np.allclose(poses_c[0], np.eye(4), atol=1e-5)
     assert tr_c is not None and np.isnan(tr_c[1, 3]).all()
     assert evaluate_camera_pose(poses_c, poses, align_sim3=True)["ate_rmse"] < 1e-5
+
+
+def test_inverse_depth_and_pose_consistency_sim3_rejects_far_noise():
+    from asymstream_pi4.geometry import blend_se3_pose
+
+    rng = np.random.default_rng(123)
+    m, h, w = 6, 24, 24
+    rot_gt = Rotation.from_euler("xyz", [0.18, -0.32, 0.25]).as_matrix()
+    gt = Sim3Transform(scale=1.65, rotation=rot_gt, translation=np.array([1.2, -0.7, 0.9]))
+
+    # Build overlap camera poses + near static points + noisy far background
+    c_poses = np.repeat(np.eye(4, dtype=np.float64)[None], m, axis=0)
+    for i in range(m):
+        c_poses[i, :3, :3] = Rotation.from_euler("y", 0.05 * i).as_matrix()
+        c_poses[i, :3, 3] = np.array([0.12 * i, 0.02 * i, 0.05 * i])
+    g_poses = gt.apply_camera_poses(c_poses)
+
+    # Local points: top half near (1.5m), bottom half far (25m)
+    local_pts = np.zeros((m, h, w, 3), dtype=np.float64)
+    local_pts[:, :12, :, 0] = rng.uniform(-1.0, 1.0, size=(m, 12, w))
+    local_pts[:, :12, :, 1] = rng.uniform(-1.0, 1.0, size=(m, 12, w))
+    local_pts[:, :12, :, 2] = rng.uniform(1.0, 2.2, size=(m, 12, w))
+    local_pts[:, 12:, :, 0] = rng.uniform(-8.0, 8.0, size=(m, 12, w))
+    local_pts[:, 12:, :, 1] = rng.uniform(-8.0, 8.0, size=(m, 12, w))
+    local_pts[:, 12:, :, 2] = rng.uniform(22.0, 30.0, size=(m, 12, w))
+
+    src_pts = np.einsum("mij,mhwj->mhwi", c_poses[:, :3, :3], local_pts) + c_poses[:, None, None, :3, 3]
+    dst_clean = gt.apply_points(src_pts.reshape(-1, 3)).reshape(m, h, w, 3)
+    conf = np.ones((m, h, w), dtype=np.float32)
+    dyn = np.zeros((m, h, w), dtype=np.float32)
+
+    # 1. Exact recovery with non-unit scale 1.65 when noiseless
+    upgraded = DynamicMaskedSim3Stitcher(
+        Sim3Config(
+            mode="masked_dual_anchor",
+            lambda_scale_prior=0.0,
+            inverse_depth_weighting=True,
+            pose_consistency_weight=0.35,
+        )
+    )
+    est_exact, _ = upgraded.align_chunk(
+        src_pts.astype(np.float32),
+        dst_clean.astype(np.float32),
+        conf,
+        conf,
+        chunk_dyn_mask=dyn,
+        global_dyn_mask=dyn,
+        chunk_poses=c_poses.astype(np.float32),
+        global_poses=g_poses.astype(np.float32),
+    )
+    assert abs(est_exact.scale - gt.scale) < 1e-4
+    assert np.linalg.norm(est_exact.translation - gt.translation) < 1e-4
+
+    # 2. Inject heavy far-background depth noise (mimicking Sintel cave_2 / sky walls) + dynamic mask
+    dst_noisy = dst_clean.copy()
+    dst_noisy[:, 12:, :, :] += rng.normal(0.0, 2.5, size=(m, 12, w, 3))
+    dyn[:, :4, :] = 0.90  # dynamic foreground lowers static_ratio -> triggers legacy lambda_scale_prior drift
+
+    legacy = DynamicMaskedSim3Stitcher(Sim3Config(mode="masked_dual_anchor", lambda_scale_prior=0.25))
+    est_leg, _ = legacy.align_chunk(
+        src_pts.astype(np.float32), dst_noisy.astype(np.float32), conf, conf, dyn, dyn
+    )
+    est_upg, _ = upgraded.align_chunk(
+        src_pts.astype(np.float32),
+        dst_noisy.astype(np.float32),
+        conf,
+        conf,
+        dyn,
+        dyn,
+        chunk_poses=c_poses.astype(np.float32),
+        global_poses=g_poses.astype(np.float32),
+    )
+    err_leg = float(np.linalg.norm(est_leg.apply_camera_poses(c_poses)[:, :3, 3] - g_poses[:, :3, 3]))
+    err_upg = float(np.linalg.norm(est_upg.apply_camera_poses(c_poses)[:, :3, 3] - g_poses[:, :3, 3]))
+    assert err_upg < 0.05
+    assert err_upg < err_leg * 0.20
+
+    # 3. Verify SE(3) pose midpoint blend
+    mid = blend_se3_pose(c_poses[0], c_poses[-1], 0.5)
+    assert np.allclose(mid[:3, 3], 0.5 * (c_poses[0, :3, 3] + c_poses[-1, :3, 3]), atol=1e-6)
+    assert abs(np.linalg.det(mid[:3, :3]) - 1.0) < 1e-6
+
+
+def test_warp_trajectory_to_keyframe_poses_exactness_and_reprojection_invariance():
+    from asymstream_pi4.evaluation import evaluate_camera_pose
+    from asymstream_pi4.geometry import warp_trajectory_to_keyframe_poses
+
+    t_len = 200
+    t_arr = np.linspace(0.0, 2.0 * np.pi, t_len)
+    gt_poses = np.repeat(np.eye(4, dtype=np.float64)[None], t_len, axis=0)
+    for t in range(t_len):
+        gt_poses[t, :3, :3] = Rotation.from_euler("xyz", [0.1 * np.sin(t_arr[t]), t_arr[t], 0.05 * t_arr[t]]).as_matrix()
+        gt_poses[t, :3, 3] = np.array([3.0 * np.cos(t_arr[t]) + 20.0, 3.0 * np.sin(t_arr[t]) - 15.0, 0.4 * np.sin(2 * t_arr[t])])
+
+    # 1. Exact global Sim(3) recovery far from origin (20m offset!)
+    global_tf = Sim3Transform(scale=1.42, rotation=Rotation.from_euler("xyz", [0.3, -0.4, 0.5]).as_matrix(), translation=np.array([5.0, -3.0, 2.0]))
+    shifted = global_tf.inverse().apply_camera_poses(gt_poses)
+    kf_idx = list(np.linspace(0, t_len - 1, 25, dtype=np.int64))
+    warped_exact, scales_exact, deltas_exact = warp_trajectory_to_keyframe_poses(
+        shifted, kf_idx, gt_poses[kf_idx], [global_tf.scale] * len(kf_idx)
+    )
+    assert np.allclose(warped_exact, gt_poses, atol=1e-6)
+    assert np.allclose(scales_exact, global_tf.scale, atol=1e-6)
+
+    # 2. Smooth cumulative drift elimination + exact keyframe pose anchoring + exact camera-ray invariance
+    drifted = gt_poses.copy()
+    for t in range(t_len):
+        frac = t / float(t_len - 1)
+        d_rot = Rotation.from_euler("z", 0.45 * frac).as_matrix()
+        d_s = 1.0 + 0.35 * frac
+        drifted[t, :3, :3] = d_rot @ gt_poses[t, :3, :3]
+        drifted[t, :3, 3] = d_s * (d_rot @ (gt_poses[t, :3, 3] - gt_poses[0, :3, 3])) + gt_poses[0, :3, 3] + np.array([0.8 * frac, -0.5 * frac, 0.2 * frac])
+
+    kf_scales = [1.0 / (1.0 + 0.35 * (f / float(t_len - 1))) for f in kf_idx]
+    warped, scales_w, deltas_w = warp_trajectory_to_keyframe_poses(drifted, kf_idx, gt_poses[kf_idx], kf_scales)
+
+    # Keyframes match target poses to machine precision
+    for j, f in enumerate(kf_idx):
+        assert np.allclose(warped[f], gt_poses[f], atol=1e-10)
+
+    ate_before = evaluate_camera_pose(drifted, gt_poses, align_sim3=True)["ate_rmse"]
+    ate_after = evaluate_camera_pose(warped, gt_poses, align_sim3=True)["ate_rmse"]
+    assert ate_after < 0.01
+    assert ate_after < ate_before * 0.05
+
+    # Exact camera-ray reprojection invariance for any 3D local point under delta_t
+    p_local = np.array([[0.4, -0.3, 2.5], [-0.8, 0.6, 4.0]], dtype=np.float64)
+    for t in (0, 37, 113, t_len - 1):
+        p_world_old = (p_local @ drifted[t, :3, :3].T) + drifted[t, :3, 3]
+        p_world_new = deltas_w[t].apply_points(p_world_old)
+        p_cam_new = (p_world_new - warped[t, :3, 3]) @ warped[t, :3, :3]
+        assert np.allclose(p_cam_new / scales_w[t], p_local, atol=1e-9)

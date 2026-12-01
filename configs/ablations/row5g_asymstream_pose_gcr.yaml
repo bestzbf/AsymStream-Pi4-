@@ -1,0 +1,23 @@
+base: row5_asymstream_tier1.yaml
+name: row5g_asymstream_pose_gcr
+window:
+  single_chunk_if_fits: true
+sim3:
+  lambda_scale_prior: 0.0
+  inverse_depth_weighting: true
+  pose_consistency_weight: 0.35
+  blend_overlap_poses: true
+  align_overlap_only: true
+gcr:
+  enabled: true
+  use_pose_anchored_gcr: true
+  dense_uniform_keyframes: true
+  max_keyframes: 60
+  interval_chunks: 8
+  min_chunks_to_trigger: 2
+  min_gap_chunks: 2
+  loop_cos_thresh: 0.82
+  final_pass: true
+  max_residual: 0.35
+  max_scale_log_diff: 0.60
+  update_tracks_3d: true
