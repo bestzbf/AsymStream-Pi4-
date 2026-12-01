@@ -47,7 +47,7 @@ Tier‑1 的单卡跟踪任务可用显存常驻缓冲区。B200 实测和复现
 | tapvid3d_adt | 156 |
 | tapvid3d_drivetrack | 56 |
 
-按已归档的完整报告计，单卡补评进度为 P0 20/21 · P1 9/9 · P2 5/8。
+按已归档的完整报告计，单卡补评进度为 P0 20/21 · P1 9/9 · P2 6/8。
 
 旧版 ADT 归档 6 段，平均 69.9 分钟每段。同场景 AJ-3D 为 25.36% / 71.10%，APD-3D 为 63.06% / 83.30%，OA 为 52.92% / 93.50%（旧 Tier-1 / VGGT-Ω + TAPIP3D）。加速版独立计分。
 
@@ -104,6 +104,7 @@ Tier‑1 的单卡跟踪任务可用显存常驻缓冲区。B200 实测和复现
 | tapvid3d_drivetrack | omega-cotracker3 | 56/56 | 0 | 24.4 | — | — | — | 81.05% | 87.47% |
 | tapvid3d_drivetrack | omega-spatialtrackerv2 | 56/56 | 0 | 42.6 | — | — | — | 81.39% | 86.83% |
 | tapvid3d_adt | omega-cotracker3 | 156/156 | 0 | 35.0 | — | — | — | 72.88% | 82.68% |
+| tapvid3d_adt | omega-spatialtrackerv2 | 156/156 | 0 | 70.0 | — | — | — | 60.99% | 79.68% |
 
 ADT 的 VGGT-Ω + CoTracker3 与已归档的 VGGT-Ω + TAPIP3D 使用相同的 156 条全长序列，逐条核对了输入、GT 指纹与分辨率。其 OA 为 93.57%。
 
