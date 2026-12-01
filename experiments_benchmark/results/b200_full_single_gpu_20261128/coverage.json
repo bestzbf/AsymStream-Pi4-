@@ -25184,14 +25184,19 @@
     "started_utc": "2026-12-01T04:35:29+00:00",
     "priority": "P1",
     "code_revision": "9eaf86e117e7e13bcf324382b7856ad3fba911ab",
-    "attempted_scenes": 8,
+    "attempted_scenes": 9,
     "total_scenes": 13,
     "latest_scene": {
-      "seq": "test/dancingroom1_3rd2",
-      "T": 3200,
-      "oom": true,
-      "seconds": 557.4475302612409,
-      "peak_vram_gib": 176.77983570098877
+      "seq": "test/dancingroom3_3rd",
+      "T": 1200,
+      "oom": false,
+      "fps": 3.09274787769203,
+      "seconds": 388.0044696354307,
+      "ate_rmse": 0.2162325164665315,
+      "aj_3d": 0.3130332560992231,
+      "apd_3d": 0.6117068247760817,
+      "oa": 0.6222100256128796,
+      "peak_vram_gib": 95.5885820388794
     }
   },
   "queue_progress": {
