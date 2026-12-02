@@ -45507,6 +45507,142 @@
           "depth_scale": 2.8652452175643073
         }
       ]
+    },
+    {
+      "group": "tum_dynamics",
+      "method": "stable3r-bounded",
+      "schema": "asymstream-full-scene-eval-v1",
+      "dataset": "tum_dynamics",
+      "split": "test",
+      "source_scope": {
+        "dataset": "tum_dynamics",
+        "split": "test",
+        "sequences": [
+          "rgbd_dataset_freiburg3_walking_halfsphere",
+          "rgbd_dataset_freiburg3_walking_rpy",
+          "rgbd_dataset_freiburg3_walking_static",
+          "rgbd_dataset_freiburg3_walking_xyz"
+        ],
+        "num_sequences": 4,
+        "sources": [
+          "Previously staged official TUM RGB-D dynamics"
+        ]
+      },
+      "config_sha256": "71179792395861215b6544d29eb5b9c1c80cd31d2552aff6b8553f1065ca0db8",
+      "torch": "2.11.0+cu128",
+      "gpu": "NVIDIA B200",
+      "source_revision": "970da4498722dede5b37f5087d6a0cfc42c5b9e0",
+      "protocol": {
+        "rgb_long_edge": 512,
+        "all_frames": true,
+        "pose_alignment": "sim3_full_seq",
+        "depth_alignment": "scale_only_seq",
+        "tapvid_query_mode": "query_first",
+        "tapvid_alignment": "median",
+        "tapvid_coordinate_frame": "camera"
+      },
+      "manifest_sha256": "f89984c548bd7a0699fe104a2a38f6641845e3002365b2c607c5db4a83eaf3c0",
+      "num_sequences": 4,
+      "num_scored": 4,
+      "num_oom": 0,
+      "total_frames": 3571,
+      "means": {
+        "ate_rmse": 0.04084847450267542,
+        "rpe_trans": 0.011652081763287397,
+        "rpe_rot_deg": 0.31783719672382044,
+        "sim3_scale": 3.5968046130492954,
+        "abs_rel": 0.06670550110645573,
+        "delta_125": 0.9481330761651023,
+        "delta_125_2": 0.9802919640616666,
+        "delta_125_3": 0.9870691043411548,
+        "depth_scale": 3.8218137038321047
+      },
+      "per_sequence": [
+        {
+          "seq": "rgbd_dataset_freiburg3_walking_halfsphere",
+          "T": 1065,
+          "input_sha256": "e115a482ebbca514c97426d27fd226aba68e9f060d124e91432aeb950fab5bbf",
+          "gt_sha256": "da190bf412468038807c9f19d67af74027edb3fedfafa9f55e070a7bc639957d",
+          "input_hw": [
+            384,
+            512
+          ],
+          "oom": false,
+          "peak_vram_gib": 22.40334177017212,
+          "ate_rmse": 0.06350756788138635,
+          "rpe_trans": 0.015155644975375663,
+          "rpe_rot_deg": 0.37140386558698224,
+          "sim3_scale": 4.5985316189967556,
+          "abs_rel": 0.07556970240690954,
+          "delta_125": 0.9466981420354942,
+          "delta_125_2": 0.9773494223138434,
+          "delta_125_3": 0.9848623148942077,
+          "depth_scale": 4.403958506743683
+        },
+        {
+          "seq": "rgbd_dataset_freiburg3_walking_rpy",
+          "T": 907,
+          "input_sha256": "371dfa5d6c2dc45c1a91ff5eb85c177bc22f955f751a0fe80b57790f980544ec",
+          "gt_sha256": "d66cb563e2ac9094fe98dd00b66b5b69f4dbc1fef81365c304220a0ad93a4ef6",
+          "input_hw": [
+            384,
+            512
+          ],
+          "oom": false,
+          "peak_vram_gib": 21.281668186187744,
+          "ate_rmse": 0.05368563729234132,
+          "rpe_trans": 0.014052900974445125,
+          "rpe_rot_deg": 0.37582711561972915,
+          "sim3_scale": 3.2110181084687133,
+          "abs_rel": 0.07850601442100794,
+          "delta_125": 0.9390683456007108,
+          "delta_125_2": 0.9768224552103171,
+          "delta_125_3": 0.9841824592708971,
+          "depth_scale": 3.4118400584426283
+        },
+        {
+          "seq": "rgbd_dataset_freiburg3_walking_static",
+          "T": 741,
+          "input_sha256": "8e64d6f57dc1e3d89a9891eed27237724736d437884db9fb9adb7606d7d5256e",
+          "gt_sha256": "2fd4e498c416e33874b3f07eb468004d39b24e74cce8077c379ed57a47cb0027",
+          "input_hw": [
+            384,
+            512
+          ],
+          "oom": false,
+          "peak_vram_gib": 20.103200912475586,
+          "ate_rmse": 0.015181020996634504,
+          "rpe_trans": 0.004359737755841006,
+          "rpe_rot_deg": 0.1578317839697616,
+          "sim3_scale": 2.4302820447024103,
+          "abs_rel": 0.055389230917546044,
+          "delta_125": 0.9539614309313563,
+          "delta_125_2": 0.9869579368409557,
+          "delta_125_3": 0.9910837303256159,
+          "depth_scale": 3.622683898298729
+        },
+        {
+          "seq": "rgbd_dataset_freiburg3_walking_xyz",
+          "T": 858,
+          "input_sha256": "85aaee1a0a13d1dcd75dd1628b1265e99ad5daea13690359b3d8225449c33c75",
+          "gt_sha256": "760e64eaf11850093a2fe03b7bdd0dc05a1d42806756d27a75d35d405678e526",
+          "input_hw": [
+            384,
+            512
+          ],
+          "oom": false,
+          "peak_vram_gib": 20.933807373046875,
+          "ate_rmse": 0.031019671840339488,
+          "rpe_trans": 0.013040043347487793,
+          "rpe_rot_deg": 0.3662860217188088,
+          "sim3_scale": 4.147386680029302,
+          "abs_rel": 0.05735705668035939,
+          "delta_125": 0.9528043860928481,
+          "delta_125_2": 0.9800380418815503,
+          "delta_125_3": 0.988147912873899,
+          "depth_scale": 3.8487723518433783
+        }
+      ]
     }
   ],
   "failed_jobs": [
