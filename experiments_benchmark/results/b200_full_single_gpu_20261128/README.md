@@ -137,3 +137,5 @@ ADT 的 VGGT-Ω + CoTracker3 与已归档的 VGGT-Ω + TAPIP3D 使用相同的 1
 [Row 5h 配对结果及 Stable3R 两种记忆配置](../b200_row5h_stable3r_20261202/README.md)
 
 The MonST3R TUM Dynamics retry uses disk-backed host intermediates. Native and file-backed paths produced identical poses and depths across five real frames with 300 optimization iterations. [Implementation and B200 equivalence check](monst3r_host_storage/README.md)
+
+MonST3R 在 TUM Dynamics 的首次运行于 OpenCV SQPnP 初始化中退出。补评沿用相同的四段视频、权重、求解器和 300 轮全局优化。遇到原异常时采用上游的未拟合分支。补评计分 0/4 段，显存不足 4 段。[逐场景结果与异常次数](monst3r_tum_sqpnp_retry.json)
