@@ -845,6 +845,85 @@
         }
       ]
     },
+    "tum_long/stable3r-bounded": {
+      "method": "stable3r-bounded",
+      "group": "tum_long",
+      "sequences": 2,
+      "scored": 2,
+      "oom": 0,
+      "frames": 4918,
+      "manifest_sha256": "5a9328a648e58c194dd465e5afac2f982c226215555c8687e9c9dc3cb0bd186c",
+      "protocol": {
+        "rgb_long_edge": 512,
+        "all_frames": true,
+        "pose_alignment": "sim3_full_seq",
+        "depth_alignment": "scale_only_seq",
+        "tapvid_query_mode": "query_first",
+        "tapvid_alignment": "median",
+        "tapvid_coordinate_frame": "camera"
+      },
+      "weights_sha256": "47a5afa5c1fa61c89ab5843261a453259d676f932bf60b616f80d2000ac47567",
+      "source_revision": "970da4498722dede5b37f5087d6a0cfc42c5b9e0",
+      "means": {
+        "ate_rmse": 0.08157281148349825,
+        "rpe_trans": 0.013204797892471228,
+        "rpe_rot_deg": 0.371364703924312,
+        "sim3_scale": 3.1104127303106237,
+        "abs_rel": 0.04372129513039196,
+        "delta_125": 0.9717836546889219,
+        "delta_125_2": 0.9836618070126397,
+        "delta_125_3": 0.9920996860994205,
+        "depth_scale": 2.9549504933377877
+      },
+      "per_sequence": [
+        {
+          "seq": "rgbd_dataset_freiburg2_desk",
+          "T": 2334,
+          "input_sha256": "5f681afa309da4c6c85fcda93cf7841c0203901cc6a18db362a5121003651811",
+          "gt_sha256": "7b3d11b8034443d5e7794a2e6e8826f6c6216624c3cdf04d237ed18d3adab9a6",
+          "input_hw": [
+            384,
+            512
+          ],
+          "oom": false,
+          "peak_vram_gib": 34.88311815261841,
+          "metrics": {
+            "ate_rmse": 0.05959302179434875,
+            "rpe_trans": 0.01193102256871507,
+            "rpe_rot_deg": 0.34390270178274024,
+            "sim3_scale": 3.1082235294199774,
+            "abs_rel": 0.04590054884121875,
+            "delta_125": 0.9698424295628021,
+            "delta_125_2": 0.9816983068469638,
+            "delta_125_3": 0.9915469918180435,
+            "depth_scale": 3.044655769111268
+          }
+        },
+        {
+          "seq": "rgbd_dataset_freiburg3_long_office_household",
+          "T": 2584,
+          "input_sha256": "28e3e56c7e376139e6d052e4428fa3cd9e467b7d3006bd9af1d074c39e19b4fe",
+          "gt_sha256": "6ac66548669a27406897acc5bb34bf7a670cffd0bbcdf1cb9b489dadb86c5962",
+          "input_hw": [
+            384,
+            512
+          ],
+          "oom": false,
+          "peak_vram_gib": 37.72250175476074,
+          "metrics": {
+            "ate_rmse": 0.10355260117264775,
+            "rpe_trans": 0.014478573216227386,
+            "rpe_rot_deg": 0.3988267060658837,
+            "sim3_scale": 3.11260193120127,
+            "abs_rel": 0.041542041419565176,
+            "delta_125": 0.9737248798150417,
+            "delta_125_2": 0.9856253071783158,
+            "delta_125_3": 0.9926523803807973,
+            "depth_scale": 2.8652452175643073
+          }
+        }
+      ]
+    },
     "sintel/stable3r-full": {
       "method": "stable3r-full",
       "group": "sintel",
