@@ -20,3 +20,5 @@ CUDA_VISIBLE_DEVICES='' python test_monst3r_host_storage.py \
 ```
 
 Use the new tree as the evaluator's `--asset-root`. The TUM compatibility run also uses the documented OpenCV SQPnP failed-fit handling. [Original MonST3R source](https://github.com/Junyi42/monst3r/tree/574cc77ad278bad582f470e5382624e01f8769a7) · [Matched benchmark revision](https://github.com/bestzbf/AsymStream-Pi4-/tree/970da4498722dede5b37f5087d6a0cfc42c5b9e0)
+
+The four full TUM Dynamics videos contain 3,571 matched frames. The evaluator scored 0 of the four videos and recorded CUDA out-of-memory errors on 4. [Per-scene results and allocator measurements](formal_run.json) · [Frozen benchmark output](../monst3r_tum_sqpnp_retry.json)

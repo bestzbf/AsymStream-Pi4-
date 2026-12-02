@@ -1,0 +1,65 @@
+{
+  "method": "MonST3R with SQPnP failed-fit handling and file-backed host storage",
+  "dataset": "tum_dynamics",
+  "manifest_sha256": "f89984c548bd7a0699fe104a2a38f6641845e3002365b2c607c5db4a83eaf3c0",
+  "report_sha256": "07cf9456e625107738dd5bb3e095d7371763ac855298be86f0d25cc4be7d4bb5",
+  "scored": 0,
+  "cuda_oom": 4,
+  "frames": 3571,
+  "no_fit_calls_by_scene": {
+    "rgbd_dataset_freiburg3_walking_halfsphere": 1,
+    "rgbd_dataset_freiburg3_walking_rpy": 0,
+    "rgbd_dataset_freiburg3_walking_static": 0,
+    "rgbd_dataset_freiburg3_walking_xyz": 0
+  },
+  "per_sequence": [
+    {
+      "seq": "rgbd_dataset_freiburg3_walking_halfsphere",
+      "T": 1065,
+      "input_sha256": "e115a482ebbca514c97426d27fd226aba68e9f060d124e91432aeb950fab5bbf",
+      "gt_sha256": "da190bf412468038807c9f19d67af74027edb3fedfafa9f55e070a7bc639957d",
+      "oom": true,
+      "seconds": 1630.2232388788834,
+      "peak_vram_gib": 177.25147104263306,
+      "cuda_capacity_bytes": 191545606144,
+      "pytorch_peak_allocated_bytes": 190322317824,
+      "cuda_allocation_error": "CUDA out of memory. Tried to allocate 1.56 GiB. GPU 0 has a total capacity of 178.39 GiB of which 4.25 MiB is free. Including non-PyTorch memory, this process has 178.37 GiB memory in use. Of the allocated memory 177.25 GiB is allocated by PyTorch, and 8.49 MiB is reserved by PyTorch but unallocated."
+    },
+    {
+      "seq": "rgbd_dataset_freiburg3_walking_rpy",
+      "T": 907,
+      "input_sha256": "371dfa5d6c2dc45c1a91ff5eb85c177bc22f955f751a0fe80b57790f980544ec",
+      "gt_sha256": "d66cb563e2ac9094fe98dd00b66b5b69f4dbc1fef81365c304220a0ad93a4ef6",
+      "oom": true,
+      "seconds": 1442.420322114136,
+      "peak_vram_gib": 175.625,
+      "cuda_capacity_bytes": 191545606144,
+      "pytorch_peak_allocated_bytes": 188575907840,
+      "cuda_allocation_error": "CUDA out of memory. Tried to allocate 26.43 GiB. GPU 0 has a total capacity of 178.39 GiB of which 1.59 GiB is free. Including non-PyTorch memory, this process has 176.79 GiB memory in use. Of the allocated memory 175.62 GiB is allocated by PyTorch, and 48.00 MiB is reserved by PyTorch but unallocated."
+    },
+    {
+      "seq": "rgbd_dataset_freiburg3_walking_static",
+      "T": 741,
+      "input_sha256": "8e64d6f57dc1e3d89a9891eed27237724736d437884db9fb9adb7606d7d5256e",
+      "gt_sha256": "2fd4e498c416e33874b3f07eb468004d39b24e74cce8077c379ed57a47cb0027",
+      "oom": true,
+      "seconds": 1029.207351447083,
+      "peak_vram_gib": 165.27170133590698,
+      "cuda_capacity_bytes": 191545606144,
+      "pytorch_peak_allocated_bytes": 177459138048,
+      "cuda_allocation_error": "CUDA out of memory. Tried to allocate 21.56 GiB. GPU 0 has a total capacity of 178.39 GiB of which 11.93 GiB is free. Including non-PyTorch memory, this process has 166.45 GiB memory in use. Of the allocated memory 165.27 GiB is allocated by PyTorch, and 67.78 MiB is reserved by PyTorch but unallocated."
+    },
+    {
+      "seq": "rgbd_dataset_freiburg3_walking_xyz",
+      "T": 858,
+      "input_sha256": "85aaee1a0a13d1dcd75dd1628b1265e99ad5daea13690359b3d8225449c33c75",
+      "gt_sha256": "760e64eaf11850093a2fe03b7bdd0dc05a1d42806756d27a75d35d405678e526",
+      "oom": true,
+      "seconds": 1287.9809377184138,
+      "peak_vram_gib": 166.20407009124756,
+      "cuda_capacity_bytes": 191545606144,
+      "pytorch_peak_allocated_bytes": 178460261376,
+      "cuda_allocation_error": "CUDA out of memory. Tried to allocate 24.99 GiB. GPU 0 has a total capacity of 178.39 GiB of which 11.03 GiB is free. Including non-PyTorch memory, this process has 167.34 GiB memory in use. Of the allocated memory 166.20 GiB is allocated by PyTorch, and 27.03 MiB is reserved by PyTorch but unallocated."
+    }
+  ]
+}
