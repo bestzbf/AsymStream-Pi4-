@@ -20,11 +20,11 @@ B200 此前已完成并在 [`coverage.json`](results/b200_full_single_gpu_202611
 | **`pointodyssey_test (13)`** | 训练 Stage-2 + `row0–row6c` 我方消融 | `asymstream-tier1` | **P1**：6 个 Pose+Depth + 3 个 3D Tracker |
 | **`tapvid3d_pstudio (156)`** | 仅跑 `row2`/`row5d`/`row6`/`row6b`/`row6c`（**已同步跳过 `row5`**） | `asymstream-tier1`, `omega-tapip3d` | **P2**：`omega-cotracker3`, `omega-spatialtrackerv2` |
 | **`tapvid3d_drivetrack (56)`** | 不跑 | `omega-tapip3d` | **P2**：加速版 `asymstream-tier1`, `cotracker3`, `spatialtrackerv2` |
-| **`tapvid3d_adt (156)`** | 不跑 | `omega-tapip3d` | **P2**：加速版 `asymstream-tier1`, `cotracker3`, `spatialtrackerv2` |
+| **`tapvid3d_adt`** | 不跑 | 三个 `omega-*` 追踪器均已完成分包 156 段 | Row 5 使用固定 12 段开发集，从归档按场景读取 |
 
 > **零重复同步命令（RTX 3090 侧已执行）**：运行 [`sync_b200_coverage_to_outputs.py`](sync_b200_coverage_to_outputs.py) 后，B200 已完成的 `row5_asymstream_tier1`（`tapvid3d_pstudio` 156/156 与 `sintel` 21/21）会自动写入 `outputs/`（不覆盖 3090 已跑出的 `tum_dynamics`/`bonn`/`pointodyssey`），让 `master_experiment_pipeline.sh` 自动 `[SKIP]`，直接省下 ~28 小时重复评测。
 
-B200 实际启用单卡调度器，按 P0 → P1 → P2 运行并发布到 [全量评估报告](results/b200_full_single_gpu_20261128/README.md)。旧 ADT 已在第 6 段写完后归档。旧运行使用了 `--tracker-window-on-gpu`，实测平均每段 69.9 分钟。P2 的新 ADT 使用包含 `287b708` 的代码和 GPU 跟踪缓冲，独立计算全部 156 段。
+B200 按 P0 → P1 → P2 发布评估结果。早期 Row 5 使用 GPU 跟踪缓冲，最早 6 段平均每段 69.9 分钟。后续归档的 71 段中位数为 15.5 分钟。当前开发队列已移除该方法的 ADT 156 段全跑任务。[全量评估报告](results/b200_full_single_gpu_20261128/README.md) · [ADT 开发集与计时](results/adt_quick_20261202/README.md)
 
 ---
 
@@ -42,10 +42,10 @@ B200 实际启用单卡调度器，按 P0 → P1 → P2 运行并发布到 [全�
 * **Pose + Depth 组（6 个外部方法）**：`pi4-joint`, `lingbot-map-v2-causal`, `infinitevggt`, `streamvggt`, `cut3r`, `page4d`（直接拿到 180 GB B200 下原版 $\pi^4$ 精确断崖与长程漂移对比）
 * **3D Tracking 组（3 个外部追踪器）**包括 `omega-tapip3d`、`omega-cotracker3` 和 `omega-spatialtrackerv2`。3D 轨迹使用预测首帧作为世界坐标基准，2D 轨迹投影使用预测内参。
 
-### P2（补齐三域追踪 + 加速版 ADT/DriveTrack）
+### P2（三域追踪对比与 ADT 开发筛选）
 * `tapvid3d_pstudio (156)`：`omega-cotracker3`, `omega-spatialtrackerv2`
 * `tapvid3d_drivetrack (56)`：`asymstream-tier1`（必开加速）、`omega-cotracker3`, `omega-spatialtrackerv2`
-* `tapvid3d_adt (156)` 使用双加速版 `asymstream-tier1` 全新跑一次，并补 `omega-cotracker3` 和 `omega-spatialtrackerv2`。
+* ADT 的三个外部方法已各完成 `adt_batch_9` 的 156 段。Row 5 从中复用已完成的 12 段。最终候选按上游 `minival` 50 段评估。[固定名单](results/adt_quick_20261202/panel.json)
 
 ---
 
@@ -74,7 +74,7 @@ bash experiments_benchmark/run_b200_external_queue.sh \
   --mvmc-root "$MVMC_LIB" \
   --output-root "$OUTPUT_B200"
 
-# 3. 最后补齐 P2（其余 TAPVid-3D 追踪器 + 开启双加速的 ADT/DriveTrack Tier-1）
+# 3. 补齐其余 TAPVid-3D 追踪任务和 DriveTrack Tier-1
 bash experiments_benchmark/run_b200_external_queue.sh \
   --tier p2 \
   --gpu 0 \
@@ -91,4 +91,4 @@ bash experiments_benchmark/run_b200_external_queue.sh \
 
 ## 四、RTX 3090 正式版 Tier-2 权重就绪后的 P3 收官（明日）
 
-本机 RTX 3090 训完正式版 Stage-2 权重（`checkpoints/tier2_ssm/best.pt` 与 `checkpoints/tier2_deltanet/best.pt`，各 ~5 MB）后，可把两个权重拷上 B200，用 [run_eval.py](../scripts/run_eval.py) 在高并发/快速单卡上直接补齐 `row5b`（GCR）与 `row6 / row6b / row6c` 在全量 `PStudio / ADT / DriveTrack / TUM Long / Sintel` 上的终稿结果。
+RTX 3090 产出的正式版 Stage-2 权重可拷到 B200 评估。ADT 先用固定开发集选择版本，最终候选再用官方 `minival`。其他数据集继续按各自的计划运行。[评估入口](../scripts/run_eval.py)

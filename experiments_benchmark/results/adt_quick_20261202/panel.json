@@ -1,0 +1,334 @@
+{
+  "dataset": "tapvid3d_adt",
+  "name": "ADT development panel (12 complete clips from batch 9)",
+  "purpose": "Draft-model screening; one vote per complete clip. Primary 156-clip archive stays separate.",
+  "split_role": "internal development",
+  "source_archive": "adt_batch_9.tar.gz",
+  "source_manifest_sha256": "9980fd982b75950670713be207f90237326560d33e841138c1ce59398205a6d2",
+  "cache_snapshot_utc": "2026-12-02T10:14:06.512219+00:00",
+  "cache_candidate_indices": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55,
+    56,
+    57,
+    58,
+    59,
+    60,
+    61,
+    62,
+    63,
+    64,
+    150,
+    151,
+    152,
+    153,
+    154,
+    155
+  ],
+  "stratification": {
+    "Apartment other": {
+      "full_shard": 67,
+      "finished_candidates": 49,
+      "panel": 5
+    },
+    "Apartment multiuser or multiskeleton": {
+      "full_shard": 54,
+      "finished_candidates": 16,
+      "panel": 4
+    },
+    "Lite recognition": {
+      "full_shard": 35,
+      "finished_candidates": 6,
+      "panel": 3
+    }
+  },
+  "selection": "Start from the 71 completed clips. Within each declared group sort by (scheduled_origin_calls, filename). For slot j in 0..k-1 exclude already used recordings, prefer unused activity/object labels, then minimize rank distance to (j+0.5)*group_count/k-0.5. Break ties by filename. No scores enter selection.",
+  "input_policy": "Use the full 300 frames and original queries_xyt for every selected clip. Preserve the scorer identifier on each result.",
+  "limitations": "The cached candidates cover only part of the apartment activities. The cached Lite recordings cover wooden fork and spoon only. Sampling by tracker workload does not stratify by accuracy or occlusion.",
+  "members": [
+    {
+      "index": 6,
+      "seq": "adt/Apartment_release_clean_seq141_4.npz",
+      "recording": "Apartment_release_clean_seq141",
+      "stratum": "Apartment other",
+      "activity": "clean",
+      "frames": 300,
+      "queries": 699,
+      "distinct_query_frames": 273,
+      "scheduled_origin_calls": 1138,
+      "official_split": "full_eval",
+      "input_sha256": "e8c75d9c7ee5b40487894be3d66a7d1c26a14f3b025f38b37ffd77ab532739b4",
+      "gt_sha256": "ca622cc4e16c4e4175641738dc77ed68c15902ffb487fc0f7aa5b1f29ddf3e94",
+      "input_hw": [
+        512,
+        512
+      ]
+    },
+    {
+      "index": 15,
+      "seq": "adt/Apartment_release_decoration_seq133_0.npz",
+      "recording": "Apartment_release_decoration_seq133",
+      "stratum": "Apartment other",
+      "activity": "decoration",
+      "frames": 300,
+      "queries": 893,
+      "distinct_query_frames": 285,
+      "scheduled_origin_calls": 1157,
+      "official_split": "full_eval",
+      "input_sha256": "79e25b5781bfaea0221ae2e2849f57f78092c1063e1ee88817e6f5fb71e92708",
+      "gt_sha256": "050a29904b5976a74b7130bc477e4d7f88701b4dff6adc331e28f32eaa48693c",
+      "input_hw": [
+        512,
+        512
+      ]
+    },
+    {
+      "index": 28,
+      "seq": "adt/Apartment_release_decoration_skeleton_seq139_5.npz",
+      "recording": "Apartment_release_decoration_skeleton_seq139",
+      "stratum": "Apartment other",
+      "activity": "decoration_skeleton",
+      "frames": 300,
+      "queries": 973,
+      "distinct_query_frames": 289,
+      "scheduled_origin_calls": 1176,
+      "official_split": "full_eval",
+      "input_sha256": "cd00b1ad7322911470789e49cc7277af47e0842bff7014d189820b0bfab26b44",
+      "gt_sha256": "0846d900efe073a2c1da8f872e1273aab04a3acc7ff3a16d41051390d855ed62",
+      "input_hw": [
+        512,
+        512
+      ]
+    },
+    {
+      "index": 29,
+      "seq": "adt/Apartment_release_golden_skeleton_seq100_0.npz",
+      "recording": "Apartment_release_golden_skeleton_seq100",
+      "stratum": "Apartment other",
+      "activity": "golden_skeleton",
+      "frames": 300,
+      "queries": 474,
+      "distinct_query_frames": 235,
+      "scheduled_origin_calls": 959,
+      "official_split": "full_eval",
+      "input_sha256": "2aa8d1c7041e6f1a29f0b0b1997ac62427e4946273097eb6aa2db3ea2bbbe566",
+      "gt_sha256": "a69eefb925ba3f24cdcce35ffe3746a8018177926761fc22c4746e68f4ee72fa",
+      "input_hw": [
+        512,
+        512
+      ]
+    },
+    {
+      "index": 30,
+      "seq": "adt/Apartment_release_meal_seq133_3.npz",
+      "recording": "Apartment_release_meal_seq133",
+      "stratum": "Apartment other",
+      "activity": "meal",
+      "frames": 300,
+      "queries": 786,
+      "distinct_query_frames": 265,
+      "scheduled_origin_calls": 1097,
+      "official_split": "full_eval",
+      "input_sha256": "e7dfc0e7c64a1d47bd3930d18c4d98af065bd4b6d4bb1fa9c22195319ff230ff",
+      "gt_sha256": "4332c56802ed24b4ba65a3a547f8b2c69bed0471f1fcb6513b8ef88bcc7a46b8",
+      "input_hw": [
+        512,
+        512
+      ]
+    },
+    {
+      "index": 49,
+      "seq": "adt/Apartment_release_multiskeleton_party_seq101_6.npz",
+      "recording": "Apartment_release_multiskeleton_party_seq101",
+      "stratum": "Apartment multiuser or multiskeleton",
+      "activity": "multiskeleton_party",
+      "frames": 300,
+      "queries": 751,
+      "distinct_query_frames": 258,
+      "scheduled_origin_calls": 1113,
+      "official_split": "full_eval",
+      "input_sha256": "43a16c5171e56ea2962ae714ec973abc647a6ede633ddc695b226e3480e74271",
+      "gt_sha256": "e401f2e18e66310cd4d2d9e5ed72651f2482563189efde0a967ab15ec3f018ca",
+      "input_hw": [
+        512,
+        512
+      ]
+    },
+    {
+      "index": 53,
+      "seq": "adt/Apartment_release_multiskeleton_party_seq104_4.npz",
+      "recording": "Apartment_release_multiskeleton_party_seq104",
+      "stratum": "Apartment multiuser or multiskeleton",
+      "activity": "multiskeleton_party",
+      "frames": 300,
+      "queries": 339,
+      "distinct_query_frames": 111,
+      "scheduled_origin_calls": 443,
+      "official_split": "full_eval",
+      "input_sha256": "de5f3bb247159e495cfb0c35b644897dcfb3f045b18aa9bc293fdc1d04b94736",
+      "gt_sha256": "a43e6cb6de9c555c2851496306fd35111c28e9ffcc37f2333e110b4a5f438abe",
+      "input_hw": [
+        512,
+        512
+      ]
+    },
+    {
+      "index": 56,
+      "seq": "adt/Apartment_release_multiskeleton_party_seq117_1.npz",
+      "recording": "Apartment_release_multiskeleton_party_seq117",
+      "stratum": "Apartment multiuser or multiskeleton",
+      "activity": "multiskeleton_party",
+      "frames": 300,
+      "queries": 637,
+      "distinct_query_frames": 263,
+      "scheduled_origin_calls": 1068,
+      "official_split": "full_eval",
+      "input_sha256": "22bead4c707b597f517f8e18a3240665c2c632840c3802f2f320cebca07dc167",
+      "gt_sha256": "fe03f0389134128cd893555d03a144988962deecd25148a0dacf967b13462774",
+      "input_hw": [
+        512,
+        512
+      ]
+    },
+    {
+      "index": 64,
+      "seq": "adt/Apartment_release_multiuser_clean_seq112_6.npz",
+      "recording": "Apartment_release_multiuser_clean_seq112",
+      "stratum": "Apartment multiuser or multiskeleton",
+      "activity": "multiuser_clean",
+      "frames": 300,
+      "queries": 637,
+      "distinct_query_frames": 254,
+      "scheduled_origin_calls": 1050,
+      "official_split": "full_eval",
+      "input_sha256": "0674263f439ad71a9d37a222419d578647a75020e9df761f9eced49725e3201d",
+      "gt_sha256": "9b348857242cd0c811c8a43efc29177b9b26c0ef53ed4117a63ea0d740b05fff",
+      "input_hw": [
+        512,
+        512
+      ]
+    },
+    {
+      "index": 150,
+      "seq": "adt/Lite_release_recognition_WoodenFork_seq030_5.npz",
+      "recording": "Lite_release_recognition_WoodenFork_seq030",
+      "stratum": "Lite recognition",
+      "activity": "recognition_WoodenFork",
+      "frames": 300,
+      "queries": 882,
+      "distinct_query_frames": 283,
+      "scheduled_origin_calls": 1151,
+      "official_split": "full_eval",
+      "input_sha256": "718f947828e27491205be2a67da7ab9baddec2ae2a414761f73bf2c0768633d7",
+      "gt_sha256": "12b28e247e02a8e20935dc5a0c5eafc291dc0f01072338ccf69d46659e8278e3",
+      "input_hw": [
+        512,
+        512
+      ]
+    },
+    {
+      "index": 152,
+      "seq": "adt/Lite_release_recognition_WoodenSpoon_seq033_6.npz",
+      "recording": "Lite_release_recognition_WoodenSpoon_seq033",
+      "stratum": "Lite recognition",
+      "activity": "recognition_WoodenSpoon",
+      "frames": 300,
+      "queries": 882,
+      "distinct_query_frames": 284,
+      "scheduled_origin_calls": 1151,
+      "official_split": "full_eval",
+      "input_sha256": "09bbd974b8f491afa779f658c576cffc181ffb37a8578b94d10348a6d203f7ed",
+      "gt_sha256": "09f5f25a3b0f2c0e1a10149295d516740bb109e0f2f35cddb1740a7ba6997c8d",
+      "input_hw": [
+        512,
+        512
+      ]
+    },
+    {
+      "index": 155,
+      "seq": "adt/Lite_release_recognition_WoodenSpoon_seq034_5.npz",
+      "recording": "Lite_release_recognition_WoodenSpoon_seq034",
+      "stratum": "Lite recognition",
+      "activity": "recognition_WoodenSpoon",
+      "frames": 300,
+      "queries": 878,
+      "distinct_query_frames": 283,
+      "scheduled_origin_calls": 1157,
+      "official_split": "full_eval",
+      "input_sha256": "9a31fe19a7715d8e4026deafef236fa71fd95b250dc7d9eb90220b28990f8d14",
+      "gt_sha256": "ed09c5da98f623a3766b218f5119ccff72bd97da500854c4e657f76fbe6a041f",
+      "input_hw": [
+        512,
+        512
+      ]
+    }
+  ],
+  "upstream": {
+    "source_revision": "ceedd60bb9f6c9f7c74796e4445aff6c6ddf7c9b",
+    "split_source": "https://github.com/google-deepmind/tapnet/blob/ceedd60bb9f6c9f7c74796e4445aff6c6ddf7c9b/tapnet/tapvid3d/splits/tapvid3d_splits.py",
+    "adt_all": 1956,
+    "adt_minival": 50,
+    "adt_full_eval": 1906,
+    "shard_intersection_with_minival": [
+      "adt/Apartment_release_multiuser_cook_seq111_7.npz",
+      "adt/Apartment_release_work_seq108_5.npz",
+      "adt/Lite_release_recognition_WoodenBoxSmall_seq031_2.npz"
+    ],
+    "shard_overlap_full_eval": 153,
+    "panel_overlap_minival": 0
+  }
+}

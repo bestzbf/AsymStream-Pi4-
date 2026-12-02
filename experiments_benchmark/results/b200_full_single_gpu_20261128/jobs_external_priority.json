@@ -43,7 +43,6 @@
     {"priority": "P2", "group": "tapvid3d_drivetrack", "method": "omega-cotracker3", "requires_mvmc": true, "reason": "Complete full 56-seq DriveTrack 3D tracker comparison"},
     {"priority": "P2", "group": "tapvid3d_drivetrack", "method": "omega-spatialtrackerv2", "requires_mvmc": true, "reason": "Complete full 56-seq DriveTrack 3D tracker comparison"},
 
-    {"priority": "P2", "group": "tapvid3d_adt", "method": "asymstream-tier1", "requires_mvmc": false, "reason": "Score all 156 ADT sequences anew with sparse-first 287b708 and GPU tracker buffers"},
     {"priority": "P2", "group": "tapvid3d_adt", "method": "omega-cotracker3", "requires_mvmc": true, "reason": "Complete full 156-seq ADT 3D tracker comparison"},
     {"priority": "P2", "group": "tapvid3d_adt", "method": "omega-spatialtrackerv2", "requires_mvmc": true, "reason": "Complete full 156-seq ADT 3D tracker comparison"}
   ]
