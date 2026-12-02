@@ -415,6 +415,16 @@ def main() -> None:
         prev = _read_json(MILESTONE_STATE) or {}
         changed = (prev.get("fingerprint") != fp) or bool(args.force)
 
+        disk_note = ""
+        if live_5090.get("reachable"):
+            used_gb = live_5090["project_local_nvme_gib"]
+            status_tag = "PASS" if live_5090.get("within_100gib_budget") else "EXCEEDED"
+            disk_note = f", 5090_nvme={used_gb:.2f}/100GiB({status_tag})"
+
+        if args.push and not changed:
+            print(f"[sync] Milestone unchanged ({label}{disk_note}); keeping worktree clean.", flush=True)
+            return
+
         SNAP_5090.parent.mkdir(parents=True, exist_ok=True)
         SNAP_TIER2.parent.mkdir(parents=True, exist_ok=True)
         SNAP_5090.write_text(
@@ -441,17 +451,14 @@ def main() -> None:
         )
 
         if args.push:
-            if changed:
-                pushed = _git_push_snapshots(f"Sync multi-server progress ({label})")
-                if pushed:
-                    MILESTONE_STATE.write_text(
-                        json.dumps({"fingerprint": fp, "label": label, "updated_utc": now_utc}, indent=2) + "\n",
-                        encoding="utf-8",
-                    )
-            else:
-                print(f"[sync] Milestone unchanged ({label}); skip git push.", flush=True)
+            pushed = _git_push_snapshots(f"Sync multi-server progress ({label})")
+            if pushed:
+                MILESTONE_STATE.write_text(
+                    json.dumps({"fingerprint": fp, "label": label, "updated_utc": now_utc}, indent=2) + "\n",
+                    encoding="utf-8",
+                )
         else:
-            print(f"[sync] Updated local snapshots ({label}, changed={changed}).", flush=True)
+            print(f"[sync] Updated local snapshots ({label}{disk_note}, changed={changed}).", flush=True)
 
 
 if __name__ == "__main__":
