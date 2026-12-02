@@ -6,6 +6,7 @@ Each sequence uses its frozen RGB frames and GT. We use full-sequence Sim(3) pos
 
 | Dataset | Scenes | Row 5g ATE ↓ | Row 5h ATE ↓ | Δ ATE | Row 5g AbsRel ↓ | Row 5h AbsRel ↓ | Δ AbsRel |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| bonn | 8/8 | 0.038577 | 0.040016 | +0.001439 | 0.034233 | 0.034281 | +0.000048 |
 | tum_long | 2/2 | 0.014392 | 0.014806 | +0.000413 | 0.030082 | 0.030392 | +0.000310 |
 
 A negative paired difference means that Row 5h reduced the error. The TUM Long control reuses the archived Row 5g run. Bonn uses a B200 Row 5g control. The pairing checks sequence ID, frame count, image size and hashes of the inputs and GT.
