@@ -17,6 +17,8 @@ The reference backend runs in BF16. Full uses the complete history. Bounded reta
 
 | Dataset | Method | Scored / total | GPU OOM | ATE ↓ | AbsRel ↓ |
 | --- | --- | ---: | ---: | ---: | ---: |
+| sintel | stable3r-full | 21/21 | 0 | 0.076658 | 0.271797 |
+| sintel | stable3r-bounded | 21/21 | 0 | 0.105095 | 0.273195 |
 
 Tables include completed dataset–method groups. Means for groups with OOM use the scored sequences. [Per-sequence results and input fingerprints](results.json) · [Benchmark code](https://github.com/bestzbf/AsymStream-Pi4-/tree/970da4498722dede5b37f5087d6a0cfc42c5b9e0)
 
