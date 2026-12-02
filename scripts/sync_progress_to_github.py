@@ -116,6 +116,8 @@ def collect_tier2_status() -> Dict[str, Any]:
         "state": status.get("state", "unknown"),
         "stage": status.get("stage", "unknown"),
         "updated_utc": status.get("utc"),
+        "resume_at_local": status.get("resume_at_local"),
+        "resume_at_utc": status.get("resume_at_utc"),
         "completed_stages": completed,
         "full_cache_train_npz": train_npz,
         "full_cache_val_npz": val_npz,
@@ -303,11 +305,12 @@ def render_schedule_markdown(
     else:
         lines.append(f"- Live SSH check skipped/unavailable (`{live_5090.get('error', 'not probed')}`); hard cap enforced in `scripts/run_5090_job_queue.sh` (`MAX_LOCAL_GB=95`).")
 
+    resume_note = f" (scheduled resume: `{tier2['resume_at_local']}`)" if tier2.get("resume_at_local") else ""
     lines.extend([
         "",
         "## 3. Tier-2 v2 Paired Training Status (`zbf-3090`, `tier2_paired_20261201`)",
         "",
-        f"- **State**: `{tier2['state']}` | **Current Stage**: `{tier2['stage']}`",
+        f"- **State**: `{tier2['state']}`{resume_note} | **Current Stage**: `{tier2['stage']}`",
         f"- **Stereo4D Cache Progress**: `{tier2['stereo4d_cache_progress']}` (Total cached `.npz`: train=`{tier2['full_cache_train_npz']}`, val=`{tier2['full_cache_val_npz']}`)",
         f"- **Completed Stages ({len(tier2['completed_stages'])})**: "
         + (", ".join(f"`{s}`" for s in tier2["completed_stages"]) if tier2["completed_stages"] else "none"),
