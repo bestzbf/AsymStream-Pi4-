@@ -222,11 +222,12 @@ def test_propagated_zbuffer_detects_occluder_snap_and_out_of_frame():
 
 
 def test_tier2_v2_2d_reproj_scale_invariance_and_unified_vis_prior_grad(tmp_path):
+    from pathlib import Path
     import numpy as np
     from asymstream_pi4.config import load_config
     from asymstream_pi4.datasets import CachedTier2TrackDataset
 
-    cfg_6e = load_config("/home/zbf/Desktop/codecode/configs/ablations/row6e_asymstream_gcr_ssm_v2.yaml")
+    cfg_6e = load_config(Path(__file__).resolve().parents[1] / "configs/ablations/row6e_asymstream_gcr_ssm_v2.yaml")
     assert cfg_6e.ssm_refiner.enabled is True
     assert cfg_6e.ssm_refiner.use_propagated_zbuf is True
     assert cfg_6e.gcr.use_pose_anchored_gcr is True

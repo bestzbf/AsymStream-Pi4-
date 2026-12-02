@@ -122,6 +122,8 @@ class TrackerConfig:
     template_min_novelty_cos: float = 0.92
     enable_zbuf_candidate_rerank: bool = False
     zbuf_rerank_tau: float = 0.15
+    use_target_surface_anchor: bool = False
+    po_static_visibility: bool = False
 
 
 @dataclass

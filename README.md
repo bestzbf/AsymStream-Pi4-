@@ -53,3 +53,31 @@ python experiments_benchmark/run_full_benchmark.py \
   --manifest "$SCOPE_JSON" --data-root "$DATA" --asset-root "$ASSETS" \
   --method asymstream-row5g --output "$OUTPUT"
 ```
+
+### Row5g with PointOdyssey visibility calibration
+
+`row5g_po_static_visibility.yaml` applies a frozen seven-feature logistic visibility readout after Row5g finishes stitching camera poses and trajectories. The Pi4 weights and XYZ output are those of Row5g. Run from the repository root with the usual Pi4 environment and TAPVid-3D data layout.
+
+```bash
+python scripts/run_eval.py --config configs/ablations/row5g_po_static_visibility.yaml \
+  --dataset tapvid3d_adt --data-root /path/to/benchmark-data \
+  --override weights_path=/path/to/pi4/model.safetensors output_dir=outputs/row5g_po_static_visibility
+```
+
+The readout was fitted on 536,576 query–frame samples from 131 PointOdyssey training sequences. It takes the logit of the Row5g prior clipped to [0.001, 0.999], motion confidence, geometry confidence, origin and refresh similarities, the seam flag, and the log-scaled disagreement between the two anchors. The denominator for anchor disagreement is the query point's distance from the reference origin, floored at 0.5 in model coordinates. Features are standardized with the training statistics and clipped to [−8, 8] before logistic regression. The fitted coefficients ship in `asymstream_pi4/models/po_static_visibility.py`. The source fit artifact has SHA-256 `6af9cc05c27fb4aea9d73cb769a8c44cc5a1c571de6677dd3af60f7808433905`.
+
+Each query–frame pair receives one probability, including the prefix before that query. The evaluator applies the time mask for each protocol. The visibility readout uses the current pair's features; the underlying Row5g geometry uses its normal windows and final pose pass. On three prespecified ADT clips (300 frames and 48 fixed queries per clip), scene-mean focal-adaptive AJ rose from 18.19% to 18.62% over all frames and from 32.98% to 34.36% after the query. These figures cover the fixed 144-query diagnostic.
+
+### Row5g 目标帧表面筛选
+
+运行 `row5g_target_surface.yaml` 可比较原始锚与刷新锚的三维位置。两者都能投到目标帧有效深度时，程序分别计算它们在各自投影像素处的相对深度误差。原锚误差减去备用锚误差大于 0.03 时才替换三维位置。筛选从各查询的下一帧开始，二维轨迹和可见性仍由原来的分支输出。返回值的 `extra["target_surface_anchor"]` 记录可比较和实际替换的点次数。
+
+```bash
+python scripts/run_eval.py --config configs/ablations/row5g_target_surface.yaml \
+  --dataset pointodyssey --split val --data-root "$DATA" \
+  --override weights_path="$PI4_WEIGHTS" output_dir=outputs/row5g_target_surface
+```
+
+同一组 PointOdyssey 三段开发片段的缓存回放中，以冻结教师的尺度评估，PCK@10% 从 82.90% 变为 83.25%，EPE 从 31.29 cm 变为 30.93 cm。PCK 的阈值是 GT 三维距离的 10%。如需做两项改动的联合对照，在同一条 `--override` 后追加 `tracker.po_static_visibility=true`。可见性读出使用训练时的原始锚特征。
+
+[查看 PointOdyssey 三段配对结果、ADT 固定查询结果与独立验证进度](experiments_benchmark/results/row5g_refinements_20261201/README.md)

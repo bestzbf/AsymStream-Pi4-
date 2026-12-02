@@ -1,0 +1,4 @@
+base: row5g_asymstream_pose_gcr.yaml
+name: row5g_po_static_visibility
+tracker:
+  po_static_visibility: true

@@ -1,0 +1,188 @@
+{
+  "scenes": [
+    {
+      "scene": "val/ani10_new_f",
+      "valid_visible_3d": 34642,
+      "legal_switched": 278,
+      "scored_switched": 158,
+      "original_query_switches": 0,
+      "fingerprint": "b4b23592ebaeebd782907527dbd900d69aea103f9b94d63016e487dee25f8d24",
+      "scores": {
+        "teacher": {
+          "pck10": 0.7626869118411177,
+          "epe_m": 0.5425808429718018,
+          "apd": 0.7984700652387275
+        },
+        "surface": {
+          "pck10": 0.7649673806362219,
+          "epe_m": 0.5376585125923157,
+          "apd": 0.7995150395473702
+        }
+      },
+      "factorial": {
+        "teacher": {
+          "aj_3d": 0.5687663644429056,
+          "apd_3d": 0.7984700652387275,
+          "oa": 0.7868499755859375,
+          "reappearance_1_joint_hit": 0.38
+        },
+        "surface": {
+          "aj_3d": 0.5690433427823339,
+          "apd_3d": 0.7995208128860921,
+          "oa": 0.7868499755859375,
+          "reappearance_1_joint_hit": 0.38
+        },
+        "visibility": {
+          "aj_3d": 0.5894294613323032,
+          "apd_3d": 0.7984700652387275,
+          "oa": 0.8122711181640625,
+          "reappearance_1_joint_hit": 0.36
+        },
+        "both": {
+          "aj_3d": 0.5895695004466764,
+          "apd_3d": 0.7995208128860921,
+          "oa": 0.8122711181640625,
+          "reappearance_1_joint_hit": 0.36
+        }
+      }
+    },
+    {
+      "scene": "val/cnb_dlab_0225_ego2",
+      "valid_visible_3d": 32312,
+      "legal_switched": 836,
+      "scored_switched": 439,
+      "original_query_switches": 0,
+      "fingerprint": "99388f6243b8ca569ac34c2006c3e2ce6790e9dd55a2d0becbec776c172315cc",
+      "scores": {
+        "teacher": {
+          "pck10": 0.9398365932161427,
+          "epe_m": 0.20528186857700348,
+          "apd": 0.8847301312205991
+        },
+        "surface": {
+          "pck10": 0.9469856400099035,
+          "epe_m": 0.1997133493423462,
+          "apd": 0.8894652141619213
+        }
+      },
+      "factorial": {
+        "teacher": {
+          "aj_3d": 0.5749233486974354,
+          "apd_3d": 0.8847301312205991,
+          "oa": 0.7322235107421875,
+          "reappearance_1_joint_hit": 0.5
+        },
+        "surface": {
+          "aj_3d": 0.5770188227172126,
+          "apd_3d": 0.8878744738796731,
+          "oa": 0.7322235107421875,
+          "reappearance_1_joint_hit": 0.5
+        },
+        "visibility": {
+          "aj_3d": 0.575274513385699,
+          "apd_3d": 0.8847301312205991,
+          "oa": 0.732025146484375,
+          "reappearance_1_joint_hit": 0.5
+        },
+        "both": {
+          "aj_3d": 0.577020032880716,
+          "apd_3d": 0.8878744738796731,
+          "oa": 0.732025146484375,
+          "reappearance_1_joint_hit": 0.5
+        }
+      }
+    },
+    {
+      "scene": "val/scene_recording_20210910_S05_S06_0_ego1",
+      "valid_visible_3d": 29947,
+      "legal_switched": 275,
+      "scored_switched": 158,
+      "original_query_switches": 0,
+      "fingerprint": "fd5785504f9029e49c1e5230571b65859c3abdca4b871bc7da8b46b5326f1f31",
+      "scores": {
+        "teacher": {
+          "pck10": 0.7845193174608475,
+          "epe_m": 0.19085508584976196,
+          "apd": 0.8317160316559254
+        },
+        "surface": {
+          "pck10": 0.7854209102748189,
+          "epe_m": 0.19061006605625153,
+          "apd": 0.832343807393061
+        }
+      },
+      "factorial": {
+        "teacher": {
+          "aj_3d": 0.7445998304879525,
+          "apd_3d": 0.8317160316559254,
+          "oa": 0.94091796875,
+          "reappearance_1_joint_hit": 0.5234375
+        },
+        "surface": {
+          "aj_3d": 0.7437401622472455,
+          "apd_3d": 0.8310548635923466,
+          "oa": 0.94091796875,
+          "reappearance_1_joint_hit": 0.515625
+        },
+        "visibility": {
+          "aj_3d": 0.7454589784225283,
+          "apd_3d": 0.8317160316559254,
+          "oa": 0.93994140625,
+          "reappearance_1_joint_hit": 0.5078125
+        },
+        "both": {
+          "aj_3d": 0.7446482994026576,
+          "apd_3d": 0.8310548635923466,
+          "oa": 0.93994140625,
+          "reappearance_1_joint_hit": 0.5
+        }
+      }
+    }
+  ],
+  "macro": {
+    "teacher": {
+      "pck10": 0.8290142741727026,
+      "apd": 0.8383054093717507,
+      "epe_m": 0.3129059324661891
+    },
+    "surface": {
+      "pck10": 0.8324579769736481,
+      "apd": 0.8404413537007841,
+      "epe_m": 0.30932730933030445
+    }
+  },
+  "factorial_macro": {
+    "teacher": {
+      "aj_3d": 0.6294298478760979,
+      "apd_3d": 0.8383054093717507,
+      "oa": 0.8199971516927084,
+      "reappearance_1_joint_hit": 0.46781249999999996
+    },
+    "surface": {
+      "aj_3d": 0.6299341092489307,
+      "apd_3d": 0.8394833834527039,
+      "oa": 0.8199971516927084,
+      "reappearance_1_joint_hit": 0.4652083333333333
+    },
+    "visibility": {
+      "aj_3d": 0.6367209843801768,
+      "apd_3d": 0.8383054093717507,
+      "oa": 0.8280792236328125,
+      "reappearance_1_joint_hit": 0.45593749999999994
+    },
+    "both": {
+      "aj_3d": 0.6370792775766834,
+      "apd_3d": 0.8394833834527039,
+      "oa": 0.8280792236328125,
+      "reappearance_1_joint_hit": 0.4533333333333333
+    }
+  },
+  "thresholds": [
+    0.05,
+    0.1,
+    0.2,
+    0.4,
+    0.8
+  ],
+  "protocol": "Frozen teacher evaluation scale per clip, visible and valid GT. Cached float16 surface evidence; native inference computes float32. No fit or threshold selection."
+}

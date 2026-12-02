@@ -1,0 +1,366 @@
+{
+  "scope": "Three frozen ADT clips, twelve query times per clip, equally weighted scene means. Metric values are fractions. Post-query subset includes the query frame and recomputes the median alignment.",
+  "full_table_eligible": false,
+  "training_scenes": 131,
+  "plan_sha256": "38c923b61c2c2ad5fda50e8b70d9bc1e03de24f1e96a1bf72958c7eca9d0730e",
+  "weights_sha256": "6af9cc05c27fb4aea9d73cb769a8c44cc5a1c571de6677dd3af60f7808433905",
+  "scenes": [
+    {
+      "sequence": {
+        "file": "adt/Apartment_release_clean_seq131_1.npz",
+        "i": 0,
+        "frames": 300,
+        "n_full": 806,
+        "n_selected": 48,
+        "track_ids": [
+          6,
+          21,
+          46,
+          59,
+          141,
+          163,
+          164,
+          177,
+          183,
+          195,
+          234,
+          239,
+          246,
+          271,
+          292,
+          313,
+          318,
+          325,
+          336,
+          338,
+          358,
+          383,
+          395,
+          414,
+          425,
+          435,
+          437,
+          444,
+          480,
+          481,
+          516,
+          548,
+          558,
+          568,
+          575,
+          577,
+          614,
+          626,
+          634,
+          648,
+          665,
+          670,
+          687,
+          749,
+          771,
+          780,
+          784,
+          805
+        ]
+      },
+      "counts": {
+        "all_slots": 14400,
+        "all_visible": 5572,
+        "post_slots": 7256,
+        "post_visible": 2209
+      },
+      "scores": {
+        "teacher": {
+          "upstream_full_aj_3d": 0.1586352915179045,
+          "upstream_full_apd_3d": 0.2416726489590811,
+          "upstream_full_oa": 0.6432638888888889,
+          "upstream_post_query_aj_3d": 0.2819894086665883,
+          "upstream_post_query_apd_3d": 0.5550928021729289,
+          "upstream_post_query_oa": 0.7555126791620728
+        },
+        "train_only_static": {
+          "upstream_full_aj_3d": 0.17227500239863078,
+          "upstream_full_apd_3d": 0.24447236180904525,
+          "upstream_full_oa": 0.6802777777777778,
+          "upstream_post_query_aj_3d": 0.3253711886396472,
+          "upstream_post_query_apd_3d": 0.5610683567224989,
+          "upstream_post_query_oa": 0.8289691289966924
+        }
+      },
+      "confusion": {
+        "teacher": {
+          "full": {
+            "tp": 2209,
+            "tn": 7054,
+            "fp": 1774,
+            "fn": 3363
+          },
+          "post": {
+            "tp": 2209,
+            "tn": 3273,
+            "fp": 1774,
+            "fn": 0
+          }
+        },
+        "train_only_static": {
+          "full": {
+            "tp": 2208,
+            "tn": 7588,
+            "fp": 1240,
+            "fn": 3364
+          },
+          "post": {
+            "tp": 2208,
+            "tn": 3807,
+            "fp": 1240,
+            "fn": 1
+          }
+        }
+      }
+    },
+    {
+      "sequence": {
+        "file": "adt/Apartment_release_multiuser_cook_seq142_4.npz",
+        "i": 77,
+        "frames": 300,
+        "n_full": 899,
+        "n_selected": 48,
+        "track_ids": [
+          2,
+          11,
+          14,
+          29,
+          35,
+          108,
+          134,
+          144,
+          148,
+          166,
+          167,
+          174,
+          179,
+          206,
+          216,
+          228,
+          234,
+          296,
+          299,
+          300,
+          308,
+          345,
+          367,
+          369,
+          379,
+          388,
+          389,
+          395,
+          411,
+          429,
+          436,
+          459,
+          498,
+          508,
+          514,
+          548,
+          553,
+          591,
+          595,
+          647,
+          650,
+          687,
+          720,
+          753,
+          754,
+          763,
+          835,
+          881
+        ]
+      },
+      "counts": {
+        "all_slots": 14400,
+        "all_visible": 12255,
+        "post_slots": 7252,
+        "post_visible": 6231
+      },
+      "scores": {
+        "teacher": {
+          "upstream_full_aj_3d": 0.2674679533275112,
+          "upstream_full_apd_3d": 0.3039902080783354,
+          "upstream_full_oa": 0.563125,
+          "upstream_post_query_aj_3d": 0.48501873049427663,
+          "upstream_post_query_apd_3d": 0.5850104317124056,
+          "upstream_post_query_oa": 0.9631825703254274
+        },
+        "train_only_static": {
+          "upstream_full_aj_3d": 0.26660056494314965,
+          "upstream_full_apd_3d": 0.3037127702978376,
+          "upstream_full_oa": 0.5613194444444445,
+          "upstream_post_query_aj_3d": 0.4824381147434581,
+          "upstream_post_query_apd_3d": 0.5844326753330124,
+          "upstream_post_query_oa": 0.9595973524544953
+        }
+      },
+      "confusion": {
+        "teacher": {
+          "full": {
+            "tp": 6213,
+            "tn": 1896,
+            "fp": 249,
+            "fn": 6042
+          },
+          "post": {
+            "tp": 6213,
+            "tn": 772,
+            "fp": 249,
+            "fn": 18
+          }
+        },
+        "train_only_static": {
+          "full": {
+            "tp": 6218,
+            "tn": 1865,
+            "fp": 280,
+            "fn": 6037
+          },
+          "post": {
+            "tp": 6218,
+            "tn": 741,
+            "fp": 280,
+            "fn": 13
+          }
+        }
+      }
+    },
+    {
+      "sequence": {
+        "file": "adt/Lite_release_recognition_WoodenSpoon_seq034_5.npz",
+        "i": 155,
+        "frames": 300,
+        "n_full": 878,
+        "n_selected": 48,
+        "track_ids": [
+          28,
+          41,
+          69,
+          78,
+          82,
+          83,
+          103,
+          120,
+          133,
+          140,
+          142,
+          165,
+          179,
+          187,
+          191,
+          230,
+          235,
+          256,
+          270,
+          283,
+          290,
+          307,
+          320,
+          341,
+          357,
+          441,
+          442,
+          445,
+          472,
+          489,
+          491,
+          500,
+          502,
+          526,
+          535,
+          538,
+          541,
+          550,
+          598,
+          612,
+          670,
+          713,
+          727,
+          739,
+          746,
+          756,
+          823,
+          843
+        ]
+      },
+      "counts": {
+        "all_slots": 14400,
+        "all_visible": 11354,
+        "post_slots": 7200,
+        "post_visible": 5493
+      },
+      "scores": {
+        "teacher": {
+          "upstream_full_aj_3d": 0.11951159508498713,
+          "upstream_full_apd_3d": 0.1410075744231108,
+          "upstream_full_oa": 0.566875,
+          "upstream_post_query_aj_3d": 0.2223874287198838,
+          "upstream_post_query_apd_3d": 0.2820680866557437,
+          "upstream_post_query_oa": 0.9477777777777778
+        },
+        "train_only_static": {
+          "upstream_full_aj_3d": 0.11966784019711799,
+          "upstream_full_apd_3d": 0.1409899594856438,
+          "upstream_full_oa": 0.5679861111111111,
+          "upstream_post_query_aj_3d": 0.22296700967523658,
+          "upstream_post_query_apd_3d": 0.28203167667941015,
+          "upstream_post_query_oa": 0.95
+        }
+      },
+      "confusion": {
+        "teacher": {
+          "full": {
+            "tp": 5450,
+            "tn": 2713,
+            "fp": 333,
+            "fn": 5904
+          },
+          "post": {
+            "tp": 5450,
+            "tn": 1374,
+            "fp": 333,
+            "fn": 43
+          }
+        },
+        "train_only_static": {
+          "full": {
+            "tp": 5449,
+            "tn": 2730,
+            "fp": 316,
+            "fn": 5905
+          },
+          "post": {
+            "tp": 5449,
+            "tn": 1391,
+            "fp": 316,
+            "fn": 44
+          }
+        }
+      }
+    }
+  ],
+  "macro": {
+    "teacher": {
+      "upstream_full_aj_3d": 0.18187161331013427,
+      "upstream_full_apd_3d": 0.22889014382017572,
+      "upstream_full_oa": 0.591087962962963,
+      "upstream_post_query_aj_3d": 0.3297985226269163,
+      "upstream_post_query_apd_3d": 0.47405710684702607,
+      "upstream_post_query_oa": 0.8888243424217593
+    },
+    "train_only_static": {
+      "upstream_full_aj_3d": 0.18618113584629947,
+      "upstream_full_apd_3d": 0.22972503053084226,
+      "upstream_full_oa": 0.6031944444444445,
+      "upstream_post_query_aj_3d": 0.3435921043527806,
+      "upstream_post_query_apd_3d": 0.4758442362449738,
+      "upstream_post_query_oa": 0.9128554938170627
+    }
+  }
+}

@@ -10,6 +10,7 @@ import torch
 import torch.nn.functional as F
 
 from ..config import ExperimentConfig
+from ..geometry.target_surface import select_surface_tracks
 from ..geometry.sim3_stitcher import (
     DynamicMaskedSim3Stitcher,
     Sim3Edge,
@@ -28,9 +29,11 @@ from ..memory.anchor_manager import (
 )
 from ..memory.asym_kv_routing import QueryTokenBank, StaticTrajectoryBank
 from ..memory.window_scheduler import HybridWindowScheduler
+from ..models.po_static_visibility import po_static_visibility_from_channels
 from ..models.ssm_refiner import (
     CrossChunkDualStateSSMRefiner,
     build_tier2_refiner_features,
+    tracking_visibility_channels,
 )
 from ..pi4_adapter import FrozenPi4Adapter
 from .base import Streaming4DOutput, canonicalize_world_to_frame0
@@ -54,6 +57,8 @@ class AsymStreamPi4Pipeline:
     ):
         self.adapter = adapter
         self.cfg = cfg
+        if cfg.tracker.po_static_visibility and cfg.ssm_refiner.enabled:
+            raise ValueError("PO static visibility requires Tier-1 trajectories")
         self.scheduler = HybridWindowScheduler(cfg.window)
         self.anchor_mgr = AnchorManager(cfg.window, cfg.tracker)
         self.stitcher = DynamicMaskedSim3Stitcher(cfg.sim3)
@@ -1456,11 +1461,18 @@ class AsymStreamPi4Pipeline:
             world_pts=None,
         )
         pre_tier2_vis = out_vis.copy() if out_vis is not None else None
+        original_tier1_tracks = out_3d
+        surface_stats = None
+        if (self.cfg.tracker.use_target_surface_anchor and out_3d is not None
+                and origin_3d is not None and ref_3d is not None):
+            out_3d, surface_stats = select_surface_tracks(
+                out_3d, origin_3d, ref_3d, query_frames, global_poses,
+                global_local_pts, global_conf, self._estimate_pinhole_from_local_pts,
+            )
 
         # 6. Tier 2 Cross-Chunk Parallel-Scan 3D N2N SSM + Z-Buffer Refiner
         if (
-            self.cfg.ssm_refiner.enabled
-            and self.ssm_refiner is not None
+            (self.cfg.tracker.po_static_visibility or (self.cfg.ssm_refiner.enabled and self.ssm_refiner is not None))
             and has_tracks
             and out_2d is not None
             and out_3d is not None
@@ -1468,16 +1480,19 @@ class AsymStreamPi4Pipeline:
             and out_tconf is not None
         ):
             alt_anchor_3d = ref_3d
-            if self.cfg.ssm_refiner.use_propagated_zbuf and origin_3d is not None and ref_3d is not None:
+            # The frozen PO readout was fit on the unmodified Tier-1 candidate pair.
+            feature_tracks = original_tier1_tracks if self.cfg.tracker.po_static_visibility else out_3d
+            use_anchor_pair = self.cfg.tracker.po_static_visibility or self.cfg.ssm_refiner.use_propagated_zbuf
+            if use_anchor_pair and origin_3d is not None and ref_3d is not None:
                 # Provide the genuinely distinct alternative anchor whenever refresh overwrote out_3d
                 diff_r = np.linalg.norm(
-                    np.nan_to_num(ref_3d, nan=0.0) - np.nan_to_num(out_3d, nan=0.0), axis=-1
+                    np.nan_to_num(ref_3d, nan=0.0) - np.nan_to_num(feature_tracks, nan=0.0), axis=-1
                 )
                 use_orig_as_alt = (diff_r < 1e-4) & np.isfinite(origin_3d).all(axis=-1)
                 alt_anchor_3d = np.where(use_orig_as_alt[..., None], origin_3d, ref_3d)
-            out_3d, out_vis = self._apply_tier2_refiner(
+            refined_tracks, out_vis = self._apply_tier2_refiner(
                 out_2d=out_2d,
-                out_3d=out_3d,
+                out_3d=feature_tracks,
                 ref_3d=alt_anchor_3d,
                 out_vis=out_vis,
                 out_tconf=out_tconf,
@@ -1489,6 +1504,8 @@ class AsymStreamPi4Pipeline:
                 dino_cos_origin=dino_cos_origin,
                 dino_cos_refresh=dino_cos_refresh,
             )
+            if not self.cfg.tracker.po_static_visibility:
+                out_3d = refined_tracks
 
         elapsed = time.perf_counter() - t0
         extra: Dict[str, object] = {
@@ -1502,6 +1519,8 @@ class AsymStreamPi4Pipeline:
             "seam_flags": seam_flags.copy(),
         }
         if has_tracks:
+            if surface_stats is not None:
+                extra["target_surface_anchor"] = surface_stats
             if dino_cos_origin is not None:
                 extra["dino_cos_origin"] = dino_cos_origin
             if dino_cos_refresh is not None:
@@ -1547,19 +1566,14 @@ class AsymStreamPi4Pipeline:
         dino_cos_origin: Optional[np.ndarray] = None,
         dino_cos_refresh: Optional[np.ndarray] = None,
     ) -> tuple[np.ndarray, np.ndarray]:
-        assert self.ssm_refiner is not None
-        device = next(self.ssm_refiner.parameters()).device
         # Build features on CPU so huge T x H x W dense point/conf maps never blow up GPU VRAM
         t2d_cpu = torch.from_numpy(np.nan_to_num(out_2d, nan=0.0))
         raw3d_clean = np.nan_to_num(out_3d, nan=0.0)
         t3d_cpu = torch.from_numpy(raw3d_clean)
-        poses_cpu = torch.from_numpy(global_poses)
-        lpts_cpu = torch.from_numpy(global_local_pts)
         gconf_cpu = torch.from_numpy(global_conf)
         mconf_cpu = torch.from_numpy(out_tconf)
         vis_cpu = torch.from_numpy(out_vis)
         seam_cpu = torch.from_numpy(seam_flags)
-        qf_cpu = torch.from_numpy(query_frames) if query_frames is not None else None
         r3d_cpu = (
             torch.from_numpy(np.where(np.isfinite(ref_3d), ref_3d, raw3d_clean))
             if ref_3d is not None
@@ -1576,22 +1590,35 @@ class AsymStreamPi4Pipeline:
             else None
         )
 
+        if self.cfg.tracker.po_static_visibility:
+            channels = tracking_visibility_channels(
+                torch.nan_to_num(t2d_cpu.float(), nan=0.0), torch.nan_to_num(t3d_cpu.float(), nan=0.0),
+                mconf_cpu, gconf_cpu, vis_cpu, seam_cpu,
+                r3d_cpu, do_cpu, dr_cpu,
+            )
+            visibility = po_static_visibility_from_channels(
+                out_vis, raw3d_clean, *(channel.numpy() for channel in channels)
+            )
+            return out_3d, visibility
+
         feats_cpu = build_tier2_refiner_features(
             tracks_2d=t2d_cpu,
             tracks_3d=t3d_cpu,
-            camera_poses=poses_cpu,
-            local_points=lpts_cpu,
+            camera_poses=torch.from_numpy(global_poses),
+            local_points=torch.from_numpy(global_local_pts),
             mot_conf=mconf_cpu,
             geo_conf_map=gconf_cpu,
             vis_prior=vis_cpu,
             seam_flags=seam_cpu,
-            query_frames=qf_cpu,
+            query_frames=torch.from_numpy(query_frames) if query_frames is not None else None,
             refresh_tracks_3d=r3d_cpu,
             dino_cos_origin=do_cpu,
             dino_cos_refresh=dr_cpu,
             metric_scale=1.0,
             use_propagated_zbuf=self.cfg.ssm_refiner.use_propagated_zbuf,
         )
+        assert self.ssm_refiner is not None
+        device = next(self.ssm_refiner.parameters()).device
         pred = self.ssm_refiner.forward_streaming(
             feats_cpu,
             t3d_cpu,

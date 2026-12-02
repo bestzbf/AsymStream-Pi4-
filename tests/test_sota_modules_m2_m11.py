@@ -31,7 +31,7 @@ from asymstream_pi4.models import CrossChunkDualStateSSMRefiner, GatedDeltaNetBl
 from asymstream_pi4.pi4_adapter import _routed_global_block_forward
 from asymstream_pi4.pipelines import AsymStreamPi4Pipeline
 
-ROOT = Path("/home/zbf/Desktop/codecode")
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class _TinyAttn(nn.Module):
@@ -391,6 +391,51 @@ def test_m11_periodic_roll_aug_and_ajrd_metric(tmp_path: Path):
     bad_vis = np.zeros((2, 10), dtype=np.float32)
     res_miss = compute_ajrd_metrics(gt_3d, bad_vis, gt_3d, gt_vis, min_occl_gap=1)
     assert res_miss["ajrd_3d"] == 0.0
+
+
+def test_target_surface_row_routes_through_streaming_inference():
+    from contextlib import ExitStack
+    from unittest.mock import patch
+
+    images = torch.zeros(8, 3, 32, 32)
+    queries = np.array([[12., 11.], [18., 20.]], dtype=np.float32)
+    frames = np.array([0, 3])
+    cfg = load_config(ROOT / "configs/ablations/row5g_target_surface.yaml")
+    baseline_cfg = load_config(ROOT / "configs/ablations/row5g_asymstream_pose_gcr.yaml")
+    results = []
+    with ExitStack() as device:
+        if not torch.cuda.is_available():
+            # Only redirect the production pipeline's CUDA placement for this CPU mock.
+            make_tensor = torch.tensor
+            def tensor_on_cpu(*args, **kwargs):
+                if kwargs.get("device") == "cuda":
+                    kwargs["device"] = "cpu"
+                return make_tensor(*args, **kwargs)
+            device.enter_context(patch.object(torch, "tensor", tensor_on_cpu))
+            device.enter_context(patch.object(torch.Tensor, "cuda", lambda tensor, *args, **kwargs: tensor))
+        for settings in (baseline_cfg, cfg):
+            torch.manual_seed(1201)
+            results.append(AsymStreamPi4Pipeline(_MockAdapter(), settings).run(images, queries, frames))
+        static = load_config(ROOT / "configs/ablations/row5g_po_static_visibility.yaml")
+        torch.manual_seed(1201)
+        static_output = AsymStreamPi4Pipeline(_MockAdapter(), static).run(images, queries, frames)
+        static.tracker.use_target_surface_anchor = True
+        # Force a measurable coordinate change to detect leakage into the frozen readout.
+        def change_depth(tracks, *args):
+            changed = tracks.copy()
+            changed[..., 2] += 0.75
+            return changed, {"supported": 1, "switched": 1}
+        with patch("asymstream_pi4.pipelines.streaming_pipeline.select_surface_tracks", change_depth):
+            torch.manual_seed(1201)
+            both = AsymStreamPi4Pipeline(_MockAdapter(), static).run(images, queries, frames)
+        np.testing.assert_array_equal(static_output.visibility, both.visibility)
+        np.testing.assert_array_equal(static_output.tracks_3d[..., 2] + .75, both.tracks_3d[..., 2])
+    baseline, surface = results
+    assert "target_surface_anchor" not in baseline.extra
+    assert "target_surface_anchor" in surface.extra
+    np.testing.assert_array_equal(surface.tracks_2d, baseline.tracks_2d)
+    np.testing.assert_array_equal(surface.visibility, baseline.visibility)
+    np.testing.assert_array_equal(surface.tracks_3d[np.arange(2), frames], baseline.tracks_3d[np.arange(2), frames])
 
 
 def test_legacy_configs_keep_new_switches_off_and_mock_full_pipeline_e2e():

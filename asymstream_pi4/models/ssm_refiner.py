@@ -219,6 +219,35 @@ def compute_propagated_zbuffer_depth_diff(
     )
 
 
+def tracking_visibility_channels(
+    t2d: torch.Tensor, t3d: torch.Tensor, mot_conf: torch.Tensor, geo_conf_map: torch.Tensor,
+    vis_prior: torch.Tensor, seam_flags: torch.Tensor, refresh_tracks_3d: Optional[torch.Tensor],
+    dino_cos_origin: Optional[torch.Tensor], dino_cos_refresh: Optional[torch.Tensor],
+) -> tuple[torch.Tensor, ...]:
+    """Shared scalar observations and alternate-anchor delta for tracks with sanitized XY and XYZ."""
+    n_q, t_len = t3d.shape[:2]
+    h, w = geo_conf_map.shape[1:]
+    gconf_t = geo_conf_map.unsqueeze(1).float()
+    gx = (t2d[..., 0] + 0.5) * (2.0 / w) - 1.0
+    gy = (t2d[..., 1] + 0.5) * (2.0 / h) - 1.0
+    grid = torch.stack((gx, gy), dim=-1).transpose(0, 1).unsqueeze(2).clamp(-1.5, 1.5)
+    gconf_pts = F.grid_sample(gconf_t, grid, align_corners=False)[:, 0, :, 0].transpose(0, 1)
+
+    mc = torch.nan_to_num(mot_conf.float(), nan=0.0)
+    vp = torch.nan_to_num(vis_prior.float(), nan=0.0)
+    dino_o = torch.nan_to_num(dino_cos_origin.float(), nan=0.0) if dino_cos_origin is not None else vp
+    dino_r = torch.nan_to_num(dino_cos_refresh.float(), nan=0.0) if dino_cos_refresh is not None else mc
+    seam_exp = seam_flags.float().view(1, t_len, 1).expand(n_q, -1, 1)
+
+    if refresh_tracks_3d is not None:
+        r3d = torch.where(torch.isfinite(refresh_tracks_3d), refresh_tracks_3d.float(), t3d)
+        anchor_delta = r3d - t3d
+    else:
+        anchor_delta = torch.zeros_like(t3d)
+
+    return mc, gconf_pts, dino_o, dino_r, seam_exp[..., 0], anchor_delta
+
+
 def build_tier2_refiner_features(
     tracks_2d: torch.Tensor,
     tracks_3d: torch.Tensor,
@@ -260,13 +289,6 @@ def build_tier2_refiner_features(
             t2d, t3d, camera_poses.float(), local_points.float(), metric_scale=metric_scale
         )
 
-    h, w = geo_conf_map.shape[1:]
-    gconf_t = geo_conf_map.unsqueeze(1).float()
-    gx = (t2d[..., 0] + 0.5) * (2.0 / w) - 1.0
-    gy = (t2d[..., 1] + 0.5) * (2.0 / h) - 1.0
-    grid = torch.stack((gx, gy), dim=-1).transpose(0, 1).unsqueeze(2).clamp(-1.5, 1.5)
-    gconf_pts = F.grid_sample(gconf_t, grid, align_corners=False)[:, 0, :, 0].transpose(0, 1)
-
     if query_frames is not None and len(query_frames) == n_q:
         qf = query_frames.long().clamp(0, t_len - 1)
         origin_xyz = t3d[torch.arange(n_q, device=device), qf].unsqueeze(1)
@@ -274,18 +296,10 @@ def build_tier2_refiner_features(
         origin_xyz = t3d[:, :1, :]
     rel_xyz = t3d - origin_xyz
 
-    mc = torch.nan_to_num(mot_conf.float(), nan=0.0)
-    vp = torch.nan_to_num(vis_prior.float(), nan=0.0)
-    dino_o = torch.nan_to_num(dino_cos_origin.float(), nan=0.0) if dino_cos_origin is not None else vp
-    dino_r = torch.nan_to_num(dino_cos_refresh.float(), nan=0.0) if dino_cos_refresh is not None else mc
-    seam_exp = seam_flags.float().view(1, t_len, 1).expand(n_q, -1, 1)
-
-    if refresh_tracks_3d is not None:
-        r3d = torch.where(torch.isfinite(refresh_tracks_3d), refresh_tracks_3d.float(), t3d)
-        anchor_delta = r3d - t3d
-    else:
-        anchor_delta = torch.zeros_like(t3d)
-
+    mc, gconf_pts, dino_o, dino_r, seam, anchor_delta = tracking_visibility_channels(
+        t2d, t3d, mot_conf, geo_conf_map, vis_prior, seam_flags, refresh_tracks_3d,
+        dino_cos_origin, dino_cos_refresh,
+    )
     return torch.cat(
         (
             rel_xyz,
@@ -294,7 +308,7 @@ def build_tier2_refiner_features(
             gconf_pts.unsqueeze(-1),
             dino_o.unsqueeze(-1),
             dino_r.unsqueeze(-1),
-            seam_exp,
+            seam.unsqueeze(-1),
             anchor_delta,
         ),
         dim=-1,
