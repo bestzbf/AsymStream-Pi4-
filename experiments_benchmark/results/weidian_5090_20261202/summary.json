@@ -1,10 +1,10 @@
 {
-  "updated_utc": "2026-12-02T10:24:10Z",
+  "updated_utc": "2026-12-02T10:36:01Z",
   "live_5090": {
     "reachable": true,
     "gpus": [
-      "0, 6091 MiB, 32607 MiB, 9 %",
-      "1, 6091 MiB, 32607 MiB, 35 %"
+      "0, 5691 MiB, 32607 MiB, 8 %",
+      "1, 5691 MiB, 32607 MiB, 27 %"
     ],
     "project_local_nvme_gib": 14.01,
     "local_nvme_breakdown_gib": {
@@ -18,10 +18,14 @@
     "within_100gib_budget": true,
     "root_avail_gib": 136,
     "gpu0_tail": [
-      "[2026-12-02 10:14:48] [GPU 0] [START] config=row5g_asymstream_pose_gcr dataset=tapvid3d_pstudio split=test"
+      "[2026-12-02 10:14:48] [GPU 0] [START] config=row5g_asymstream_pose_gcr dataset=tapvid3d_pstudio split=test",
+      "[1/156] pstudio/basketball_1.npz: {'seq': 'pstudio/basketball_1.npz', 'T': 150, 'oom': False, 'peak_vram_gib': 4.716971397399902, 'fps': 0.21641213492501576, 'num_chunks': 4, 'aj_3d': 0.7382135661517798, 'apd_3d': 0.8753767093458759, 'oa': 0.8612686615815894, 'official_aj_3d': 0.03517357834641803, 'official_apd_3d': 0.04786790638025008, 'official_oa': 0.5229663608562691, 'official_post_query_aj_3d': 0.0594136334250453, 'official_post_query_apd_3d': 0.10209912028568939, 'official_post_query_oa': 0.8612686615815894, 'aj_3d_reapp': 0.0, 'apd_3d_reapp': 0.2, 'oa_reapp': 0.0, 'num_long_occl_tracks': 1}",
+      "[2/156] pstudio/basketball_11.npz: {'seq': 'pstudio/basketball_11.npz', 'T': 150, 'oom': False, 'peak_vram_gib': 4.729113578796387, 'fps': 0.3425897026071662, 'num_chunks': 4, 'aj_3d': 0.674455732946299, 'apd_3d': 0.9166627274875916, 'oa': 0.7966679784861603, 'official_aj_3d': 0.08659952589159126, 'official_apd_3d': 0.11618901772041128, 'official_oa': 0.6084242424242424, 'official_post_query_aj_3d': 0.14726117762613894, 'official_post_query_apd_3d': 0.247364689198771, 'official_post_query_oa': 0.7966679784861603, 'aj_3d_reapp': 0.1912621359223301, 'apd_3d_reapp': 0.5689320388349515, 'oa_reapp': 0.27184466019417475, 'num_long_occl_tracks': 12}"
     ],
     "gpu1_tail": [
-      "[2026-12-02 10:14:48] [GPU 1] [START] config=row5g_focal_surface dataset=tapvid3d_pstudio split=test"
+      "[2026-12-02 10:14:48] [GPU 1] [START] config=row5g_focal_surface dataset=tapvid3d_pstudio split=test",
+      "[1/156] pstudio/basketball_1.npz: {'seq': 'pstudio/basketball_1.npz', 'T': 150, 'oom': False, 'peak_vram_gib': 4.716971397399902, 'fps': 0.2173311902801304, 'num_chunks': 4, 'aj_3d': 0.7447802402805761, 'apd_3d': 0.8831112272450135, 'oa': 0.8612686615815894, 'official_aj_3d': 0.03726939964364777, 'official_apd_3d': 0.050264507855081755, 'official_oa': 0.5229663608562691, 'official_post_query_aj_3d': 0.06327651783245729, 'official_post_query_apd_3d': 0.10739482623464855, 'official_post_query_oa': 0.8612686615815894, 'aj_3d_reapp': 0.0, 'apd_3d_reapp': 0.2, 'oa_reapp': 0.0, 'num_long_occl_tracks': 1}",
+      "[2/156] pstudio/basketball_11.npz: {'seq': 'pstudio/basketball_11.npz', 'T': 150, 'oom': False, 'peak_vram_gib': 4.729113578796387, 'fps': 0.33008550239535134, 'num_chunks': 4, 'aj_3d': 0.6748185776487663, 'apd_3d': 0.9172299692744031, 'oa': 0.7966679784861603, 'official_aj_3d': 0.0859638484143064, 'official_apd_3d': 0.11513891927368189, 'official_oa': 0.6084242424242424, 'official_post_query_aj_3d': 0.14630937808105113, 'official_post_query_apd_3d': 0.2450957220515245, 'official_post_query_oa': 0.7966679784861603, 'aj_3d_reapp': 0.1912621359223301, 'apd_3d_reapp': 0.570873786407767, 'oa_reapp': 0.27184466019417475, 'num_long_occl_tracks': 12}"
     ]
   },
   "completed": {
