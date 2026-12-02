@@ -30,4 +30,4 @@
 
 ## 独立验证
 
-发布时已核验三个额外 PointOdyssey 测试片段的输入，完成预测 **0/3**。冻结清单为 `test/ani2`、`test/cab_e_3rd`、`test/egobody_egocentric`，每段取前 64 帧和 256 个查询。上述开发集分数不计入这项独立评估。
+三个预登记测试片段的两个候选都已从 RGB 独立推理。每段使用前 64 帧、256 个冻结查询。完整 PointOdyssey test 视频采用首帧查询，两种协议分别汇总。目前两项候选的全长配对结果为 0/13，TUM Long Row 5g 已计分 0/2。 [B200 正式结果、逐场配对差值与输入指纹](b200_formal/README.md)

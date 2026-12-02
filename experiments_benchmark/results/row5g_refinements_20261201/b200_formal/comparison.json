@@ -1,0 +1,919 @@
+{
+  "source_commit": "280bfa6f6d387482ea9559b0111108c2d30c1f81",
+  "pointodyssey": {
+    "frozen_64": {
+      "complete": true,
+      "expected": 3,
+      "count": 3,
+      "frames": 192,
+      "macro": {
+        "baseline_surface_forward": {
+          "n": 3,
+          "metrics": {
+            "aj_3d": 0.6765571900001633,
+            "apd_3d": 0.8557405558359644,
+            "oa": 0.8094899986653165,
+            "mte_3d": 0.1523412243350127,
+            "survival_3d": 0.8307738420608418,
+            "aj_3d_reapp": null,
+            "apd_3d_reapp": null,
+            "oa_reapp": null,
+            "mte_2d": 1.977244369822736,
+            "survival_2d": 0.9319631342498217,
+            "delta_avg_2d": 0.6699897277637175
+          },
+          "metric_n": {
+            "aj_3d": 3,
+            "apd_3d": 3,
+            "oa": 3,
+            "mte_3d": 3,
+            "survival_3d": 3,
+            "aj_3d_reapp": 0,
+            "apd_3d_reapp": 0,
+            "oa_reapp": 0,
+            "mte_2d": 3,
+            "survival_2d": 3,
+            "delta_avg_2d": 3
+          },
+          "delta_vs_paired": {
+            "aj_3d": 0.0,
+            "apd_3d": 0.0,
+            "oa": 0.0,
+            "mte_3d": 0.0,
+            "survival_3d": 0.0,
+            "aj_3d_reapp": null,
+            "apd_3d_reapp": null,
+            "oa_reapp": null,
+            "mte_2d": 0.0,
+            "survival_2d": 0.0,
+            "delta_avg_2d": 0.0
+          },
+          "sign_counts": {
+            "aj_3d": [
+              0,
+              0,
+              3
+            ],
+            "apd_3d": [
+              0,
+              0,
+              3
+            ],
+            "oa": [
+              0,
+              0,
+              3
+            ],
+            "mte_3d": [
+              0,
+              0,
+              3
+            ],
+            "survival_3d": [
+              0,
+              0,
+              3
+            ],
+            "aj_3d_reapp": [
+              0,
+              0,
+              0
+            ],
+            "apd_3d_reapp": [
+              0,
+              0,
+              0
+            ],
+            "oa_reapp": [
+              0,
+              0,
+              0
+            ],
+            "mte_2d": [
+              0,
+              0,
+              3
+            ],
+            "survival_2d": [
+              0,
+              0,
+              3
+            ],
+            "delta_avg_2d": [
+              0,
+              0,
+              3
+            ]
+          }
+        },
+        "baseline_visibility_forward": {
+          "n": 3,
+          "metrics": {
+            "aj_3d": 0.6765649957869208,
+            "apd_3d": 0.8557482046012046,
+            "oa": 0.8094899986653165,
+            "mte_3d": 0.15228622480515916,
+            "survival_3d": 0.8307376730793604,
+            "aj_3d_reapp": null,
+            "apd_3d_reapp": null,
+            "oa_reapp": null,
+            "mte_2d": 1.977244369822736,
+            "survival_2d": 0.9319631342498217,
+            "delta_avg_2d": 0.6699897277637175
+          },
+          "metric_n": {
+            "aj_3d": 3,
+            "apd_3d": 3,
+            "oa": 3,
+            "mte_3d": 3,
+            "survival_3d": 3,
+            "aj_3d_reapp": 0,
+            "apd_3d_reapp": 0,
+            "oa_reapp": 0,
+            "mte_2d": 3,
+            "survival_2d": 3,
+            "delta_avg_2d": 3
+          },
+          "delta_vs_paired": {
+            "aj_3d": 0.0,
+            "apd_3d": 0.0,
+            "oa": 0.0,
+            "mte_3d": 0.0,
+            "survival_3d": 0.0,
+            "aj_3d_reapp": null,
+            "apd_3d_reapp": null,
+            "oa_reapp": null,
+            "mte_2d": 0.0,
+            "survival_2d": 0.0,
+            "delta_avg_2d": 0.0
+          },
+          "sign_counts": {
+            "aj_3d": [
+              0,
+              0,
+              3
+            ],
+            "apd_3d": [
+              0,
+              0,
+              3
+            ],
+            "oa": [
+              0,
+              0,
+              3
+            ],
+            "mte_3d": [
+              0,
+              0,
+              3
+            ],
+            "survival_3d": [
+              0,
+              0,
+              3
+            ],
+            "aj_3d_reapp": [
+              0,
+              0,
+              0
+            ],
+            "apd_3d_reapp": [
+              0,
+              0,
+              0
+            ],
+            "oa_reapp": [
+              0,
+              0,
+              0
+            ],
+            "mte_2d": [
+              0,
+              0,
+              3
+            ],
+            "survival_2d": [
+              0,
+              0,
+              3
+            ],
+            "delta_avg_2d": [
+              0,
+              0,
+              3
+            ]
+          }
+        },
+        "joint_independent": {
+          "n": 3,
+          "metrics": {
+            "aj_3d": 0.6595724638157047,
+            "apd_3d": 0.8557800732957584,
+            "oa": 0.79103617336818,
+            "mte_3d": 0.1522759762483562,
+            "survival_3d": 0.8307738420608418,
+            "aj_3d_reapp": null,
+            "apd_3d_reapp": null,
+            "oa_reapp": null,
+            "mte_2d": 1.977244369822736,
+            "survival_2d": 0.9319631342498217,
+            "delta_avg_2d": 0.6699897277637175
+          },
+          "metric_n": {
+            "aj_3d": 3,
+            "apd_3d": 3,
+            "oa": 3,
+            "mte_3d": 3,
+            "survival_3d": 3,
+            "aj_3d_reapp": 0,
+            "apd_3d_reapp": 0,
+            "oa_reapp": 0,
+            "mte_2d": 3,
+            "survival_2d": 3,
+            "delta_avg_2d": 3
+          },
+          "delta_vs_paired": {
+            "aj_3d": -0.01699253197121614,
+            "apd_3d": 3.186869455377531e-05,
+            "oa": -0.0184538252971365,
+            "mte_3d": -1.0248556802978462e-05,
+            "survival_3d": 3.616898148147326e-05,
+            "aj_3d_reapp": null,
+            "apd_3d_reapp": null,
+            "oa_reapp": null,
+            "mte_2d": 0.0,
+            "survival_2d": 0.0,
+            "delta_avg_2d": 0.0
+          },
+          "sign_counts": {
+            "aj_3d": [
+              0,
+              3,
+              0
+            ],
+            "apd_3d": [
+              1,
+              1,
+              1
+            ],
+            "oa": [
+              0,
+              3,
+              0
+            ],
+            "mte_3d": [
+              2,
+              1,
+              0
+            ],
+            "survival_3d": [
+              1,
+              0,
+              2
+            ],
+            "aj_3d_reapp": [
+              0,
+              0,
+              0
+            ],
+            "apd_3d_reapp": [
+              0,
+              0,
+              0
+            ],
+            "oa_reapp": [
+              0,
+              0,
+              0
+            ],
+            "mte_2d": [
+              0,
+              0,
+              3
+            ],
+            "survival_2d": [
+              0,
+              0,
+              3
+            ],
+            "delta_avg_2d": [
+              0,
+              0,
+              3
+            ]
+          }
+        },
+        "joint_paired": {
+          "n": 3,
+          "metrics": {
+            "aj_3d": 0.6595589158988856,
+            "apd_3d": 0.8557482046012046,
+            "oa": 0.79103617336818,
+            "mte_3d": 0.15228622480515916,
+            "survival_3d": 0.8307376730793604,
+            "aj_3d_reapp": null,
+            "apd_3d_reapp": null,
+            "oa_reapp": null,
+            "mte_2d": 1.977244369822736,
+            "survival_2d": 0.9319631342498217,
+            "delta_avg_2d": 0.6699897277637175
+          },
+          "metric_n": {
+            "aj_3d": 3,
+            "apd_3d": 3,
+            "oa": 3,
+            "mte_3d": 3,
+            "survival_3d": 3,
+            "aj_3d_reapp": 0,
+            "apd_3d_reapp": 0,
+            "oa_reapp": 0,
+            "mte_2d": 3,
+            "survival_2d": 3,
+            "delta_avg_2d": 3
+          },
+          "delta_vs_paired": {
+            "aj_3d": -0.017006079888035097,
+            "apd_3d": 0.0,
+            "oa": -0.0184538252971365,
+            "mte_3d": 0.0,
+            "survival_3d": 0.0,
+            "aj_3d_reapp": null,
+            "apd_3d_reapp": null,
+            "oa_reapp": null,
+            "mte_2d": 0.0,
+            "survival_2d": 0.0,
+            "delta_avg_2d": 0.0
+          },
+          "sign_counts": {
+            "aj_3d": [
+              0,
+              3,
+              0
+            ],
+            "apd_3d": [
+              0,
+              0,
+              3
+            ],
+            "oa": [
+              0,
+              3,
+              0
+            ],
+            "mte_3d": [
+              0,
+              0,
+              3
+            ],
+            "survival_3d": [
+              0,
+              0,
+              3
+            ],
+            "aj_3d_reapp": [
+              0,
+              0,
+              0
+            ],
+            "apd_3d_reapp": [
+              0,
+              0,
+              0
+            ],
+            "oa_reapp": [
+              0,
+              0,
+              0
+            ],
+            "mte_2d": [
+              0,
+              0,
+              3
+            ],
+            "survival_2d": [
+              0,
+              0,
+              3
+            ],
+            "delta_avg_2d": [
+              0,
+              0,
+              3
+            ]
+          }
+        },
+        "surface": {
+          "n": 3,
+          "metrics": {
+            "aj_3d": 0.6765571900001633,
+            "apd_3d": 0.8557405558359644,
+            "oa": 0.8094899986653165,
+            "mte_3d": 0.1523412243350127,
+            "survival_3d": 0.8307738420608418,
+            "aj_3d_reapp": null,
+            "apd_3d_reapp": null,
+            "oa_reapp": null,
+            "mte_2d": 1.977244369822736,
+            "survival_2d": 0.9319631342498217,
+            "delta_avg_2d": 0.6699897277637175
+          },
+          "metric_n": {
+            "aj_3d": 3,
+            "apd_3d": 3,
+            "oa": 3,
+            "mte_3d": 3,
+            "survival_3d": 3,
+            "aj_3d_reapp": 0,
+            "apd_3d_reapp": 0,
+            "oa_reapp": 0,
+            "mte_2d": 3,
+            "survival_2d": 3,
+            "delta_avg_2d": 3
+          },
+          "delta_vs_paired": {
+            "aj_3d": 0.0,
+            "apd_3d": 0.0,
+            "oa": 0.0,
+            "mte_3d": 0.0,
+            "survival_3d": 0.0,
+            "aj_3d_reapp": null,
+            "apd_3d_reapp": null,
+            "oa_reapp": null,
+            "mte_2d": 0.0,
+            "survival_2d": 0.0,
+            "delta_avg_2d": 0.0
+          },
+          "sign_counts": {
+            "aj_3d": [
+              0,
+              0,
+              3
+            ],
+            "apd_3d": [
+              0,
+              0,
+              3
+            ],
+            "oa": [
+              0,
+              0,
+              3
+            ],
+            "mte_3d": [
+              0,
+              0,
+              3
+            ],
+            "survival_3d": [
+              0,
+              0,
+              3
+            ],
+            "aj_3d_reapp": [
+              0,
+              0,
+              0
+            ],
+            "apd_3d_reapp": [
+              0,
+              0,
+              0
+            ],
+            "oa_reapp": [
+              0,
+              0,
+              0
+            ],
+            "mte_2d": [
+              0,
+              0,
+              3
+            ],
+            "survival_2d": [
+              0,
+              0,
+              3
+            ],
+            "delta_avg_2d": [
+              0,
+              0,
+              3
+            ]
+          }
+        },
+        "visibility": {
+          "n": 3,
+          "metrics": {
+            "aj_3d": 0.6595589158988856,
+            "apd_3d": 0.8557482046012046,
+            "oa": 0.79103617336818,
+            "mte_3d": 0.15228622480515916,
+            "survival_3d": 0.8307376730793604,
+            "aj_3d_reapp": null,
+            "apd_3d_reapp": null,
+            "oa_reapp": null,
+            "mte_2d": 1.977244369822736,
+            "survival_2d": 0.9319631342498217,
+            "delta_avg_2d": 0.6699897277637175
+          },
+          "metric_n": {
+            "aj_3d": 3,
+            "apd_3d": 3,
+            "oa": 3,
+            "mte_3d": 3,
+            "survival_3d": 3,
+            "aj_3d_reapp": 0,
+            "apd_3d_reapp": 0,
+            "oa_reapp": 0,
+            "mte_2d": 3,
+            "survival_2d": 3,
+            "delta_avg_2d": 3
+          },
+          "delta_vs_paired": {
+            "aj_3d": -0.017006079888035097,
+            "apd_3d": 0.0,
+            "oa": -0.0184538252971365,
+            "mte_3d": 0.0,
+            "survival_3d": 0.0,
+            "aj_3d_reapp": null,
+            "apd_3d_reapp": null,
+            "oa_reapp": null,
+            "mte_2d": 0.0,
+            "survival_2d": 0.0,
+            "delta_avg_2d": 0.0
+          },
+          "sign_counts": {
+            "aj_3d": [
+              0,
+              3,
+              0
+            ],
+            "apd_3d": [
+              0,
+              0,
+              3
+            ],
+            "oa": [
+              0,
+              3,
+              0
+            ],
+            "mte_3d": [
+              0,
+              0,
+              3
+            ],
+            "survival_3d": [
+              0,
+              0,
+              3
+            ],
+            "aj_3d_reapp": [
+              0,
+              0,
+              0
+            ],
+            "apd_3d_reapp": [
+              0,
+              0,
+              0
+            ],
+            "oa_reapp": [
+              0,
+              0,
+              0
+            ],
+            "mte_2d": [
+              0,
+              0,
+              3
+            ],
+            "survival_2d": [
+              0,
+              0,
+              3
+            ],
+            "delta_avg_2d": [
+              0,
+              0,
+              3
+            ]
+          }
+        }
+      },
+      "scenes": {
+        "ani2": {
+          "T": 64,
+          "queries": 256,
+          "input_sha256": "33dff12d2083e97f94b53b661123aef774c7fa53bd85c2e32bad5ecae48fa200",
+          "gt_sha256": "fa60907480c16e16394361698ab238625968db4ae8ddb1110d150d91b65f12d7",
+          "outputs": {
+            "baseline_surface_forward": {
+              "aj_3d": 0.48411653287634165,
+              "apd_3d": 0.7218589444184961,
+              "oa": 0.7116514137412921,
+              "mte_3d": 0.2256459571338968,
+              "survival_3d": 0.6508616828474032,
+              "aj_3d_reapp": null,
+              "apd_3d_reapp": null,
+              "oa_reapp": null,
+              "mte_2d": 2.926451230643633,
+              "survival_2d": 0.8154206527494652,
+              "delta_avg_2d": 0.5340962167211583
+            },
+            "baseline_visibility_forward": {
+              "aj_3d": 0.48409849373139713,
+              "apd_3d": 0.7218355908453994,
+              "oa": 0.7116514137412921,
+              "mte_3d": 0.22544084865279362,
+              "survival_3d": 0.6507531759029588,
+              "aj_3d_reapp": null,
+              "apd_3d_reapp": null,
+              "oa_reapp": null,
+              "mte_2d": 2.926451230643633,
+              "survival_2d": 0.8154206527494652,
+              "delta_avg_2d": 0.5340962167211583
+            },
+            "surface": {
+              "aj_3d": 0.48411653287634165,
+              "apd_3d": 0.7218589444184961,
+              "oa": 0.7116514137412921,
+              "mte_3d": 0.2256459571338968,
+              "survival_3d": 0.6508616828474032,
+              "aj_3d_reapp": null,
+              "apd_3d_reapp": null,
+              "oa_reapp": null,
+              "mte_2d": 2.926451230643633,
+              "survival_2d": 0.8154206527494652,
+              "delta_avg_2d": 0.5340962167211583
+            },
+            "visibility": {
+              "aj_3d": 0.46296579399961785,
+              "apd_3d": 0.7218355908453994,
+              "oa": 0.6905477393798661,
+              "mte_3d": 0.22544084865279362,
+              "survival_3d": 0.6507531759029588,
+              "aj_3d_reapp": null,
+              "apd_3d_reapp": null,
+              "oa_reapp": null,
+              "mte_2d": 2.926451230643633,
+              "survival_2d": 0.8154206527494652,
+              "delta_avg_2d": 0.5340962167211583
+            },
+            "joint_paired": {
+              "aj_3d": 0.46296579399961785,
+              "apd_3d": 0.7218355908453994,
+              "oa": 0.6905477393798661,
+              "mte_3d": 0.22544084865279362,
+              "survival_3d": 0.6507531759029588,
+              "aj_3d_reapp": null,
+              "apd_3d_reapp": null,
+              "oa_reapp": null,
+              "mte_2d": 2.926451230643633,
+              "survival_2d": 0.8154206527494652,
+              "delta_avg_2d": 0.5340962167211583
+            },
+            "joint_independent": {
+              "aj_3d": 0.46302312249187844,
+              "apd_3d": 0.7219523587108828,
+              "oa": 0.6905477393798661,
+              "mte_3d": 0.2253822488781278,
+              "survival_3d": 0.6508616828474032,
+              "aj_3d_reapp": null,
+              "apd_3d_reapp": null,
+              "oa_reapp": null,
+              "mte_2d": 2.926451230643633,
+              "survival_2d": 0.8154206527494652,
+              "delta_avg_2d": 0.5340962167211583
+            }
+          },
+          "surface_counts": {
+            "supported": 0,
+            "switched": 0
+          },
+          "depth_scorer_max_abs": {
+            "joint": 0.0,
+            "surface": 0.0,
+            "visibility": 0.0
+          }
+        },
+        "cab_e_3rd": {
+          "T": 64,
+          "queries": 256,
+          "input_sha256": "ae5b0fcc97e103d2b0994d65cab2159f70b16004ac9466858c7f52598a8bb91f",
+          "gt_sha256": "1b99957faba91da1f785d7ac99e135e918c36757b69be715b57e7bced0cdab18",
+          "outputs": {
+            "baseline_surface_forward": {
+              "aj_3d": 0.8296137635597318,
+              "apd_3d": 0.9507060729994599,
+              "oa": 0.8771721176081929,
+              "mte_3d": 0.14683940164476872,
+              "survival_3d": 0.9821741440716911,
+              "aj_3d_reapp": null,
+              "apd_3d_reapp": null,
+              "oa_reapp": null,
+              "mte_2d": 1.2997772697011767,
+              "survival_2d": 0.99609375,
+              "delta_avg_2d": 0.7592715487306119
+            },
+            "baseline_visibility_forward": {
+              "aj_3d": 0.8296552200649485,
+              "apd_3d": 0.9507523728682769,
+              "oa": 0.8771721176081929,
+              "mte_3d": 0.14686947423832236,
+              "survival_3d": 0.9821741440716911,
+              "aj_3d_reapp": null,
+              "apd_3d_reapp": null,
+              "oa_reapp": null,
+              "mte_2d": 1.2997772697011767,
+              "survival_2d": 0.99609375,
+              "delta_avg_2d": 0.7592715487306119
+            },
+            "surface": {
+              "aj_3d": 0.8296137635597318,
+              "apd_3d": 0.9507060729994599,
+              "oa": 0.8771721176081929,
+              "mte_3d": 0.14683940164476872,
+              "survival_3d": 0.9821741440716911,
+              "aj_3d_reapp": null,
+              "apd_3d_reapp": null,
+              "oa_reapp": null,
+              "mte_2d": 1.2997772697011767,
+              "survival_2d": 0.99609375,
+              "delta_avg_2d": 0.7592715487306119
+            },
+            "visibility": {
+              "aj_3d": 0.825563293732077,
+              "apd_3d": 0.9507523728682769,
+              "oa": 0.8715559960356789,
+              "mte_3d": 0.14686947423832236,
+              "survival_3d": 0.9821741440716911,
+              "aj_3d_reapp": null,
+              "apd_3d_reapp": null,
+              "oa_reapp": null,
+              "mte_2d": 1.2997772697011767,
+              "survival_2d": 0.99609375,
+              "delta_avg_2d": 0.7592715487306119
+            },
+            "joint_paired": {
+              "aj_3d": 0.825563293732077,
+              "apd_3d": 0.9507523728682769,
+              "oa": 0.8715559960356789,
+              "mte_3d": 0.14686947423832236,
+              "survival_3d": 0.9821741440716911,
+              "aj_3d_reapp": null,
+              "apd_3d_reapp": null,
+              "oa_reapp": null,
+              "mte_2d": 1.2997772697011767,
+              "survival_2d": 0.99609375,
+              "delta_avg_2d": 0.7592715487306119
+            },
+            "joint_independent": {
+              "aj_3d": 0.825563293732077,
+              "apd_3d": 0.9507523728682769,
+              "oa": 0.8715559960356789,
+              "mte_3d": 0.14687653944232884,
+              "survival_3d": 0.9821741440716911,
+              "aj_3d_reapp": null,
+              "apd_3d_reapp": null,
+              "oa_reapp": null,
+              "mte_2d": 1.2997772697011767,
+              "survival_2d": 0.99609375,
+              "delta_avg_2d": 0.7592715487306119
+            }
+          },
+          "surface_counts": {
+            "supported": 0,
+            "switched": 0
+          },
+          "depth_scorer_max_abs": {
+            "joint": 0.0,
+            "surface": 0.0,
+            "visibility": 0.0
+          }
+        },
+        "egobody_egocentric": {
+          "T": 64,
+          "queries": 256,
+          "input_sha256": "6d5836ff7a52a7a41caac237491c458810707cbb874dafb2f8853eee6846d9e0",
+          "gt_sha256": "daad6292eaac9cba18554a5aea7492a9ed22a2ec7f690452a1ab5e03232e2a56",
+          "outputs": {
+            "baseline_surface_forward": {
+              "aj_3d": 0.7159412735644166,
+              "apd_3d": 0.8946566500899376,
+              "oa": 0.8396464646464646,
+              "mte_3d": 0.08453831422637259,
+              "survival_3d": 0.8592856992634313,
+              "aj_3d_reapp": null,
+              "apd_3d_reapp": null,
+              "oa_reapp": null,
+              "mte_2d": 1.705504609123398,
+              "survival_2d": 0.984375,
+              "delta_avg_2d": 0.7166014178393821
+            },
+            "baseline_visibility_forward": {
+              "aj_3d": 0.7159412735644166,
+              "apd_3d": 0.8946566500899376,
+              "oa": 0.8396464646464646,
+              "mte_3d": 0.08454835152436153,
+              "survival_3d": 0.8592856992634313,
+              "aj_3d_reapp": null,
+              "apd_3d_reapp": null,
+              "oa_reapp": null,
+              "mte_2d": 1.705504609123398,
+              "survival_2d": 0.984375,
+              "delta_avg_2d": 0.7166014178393821
+            },
+            "surface": {
+              "aj_3d": 0.7159412735644166,
+              "apd_3d": 0.8946566500899376,
+              "oa": 0.8396464646464646,
+              "mte_3d": 0.08453831422637259,
+              "survival_3d": 0.8592856992634313,
+              "aj_3d_reapp": null,
+              "apd_3d_reapp": null,
+              "oa_reapp": null,
+              "mte_2d": 1.705504609123398,
+              "survival_2d": 0.984375,
+              "delta_avg_2d": 0.7166014178393821
+            },
+            "visibility": {
+              "aj_3d": 0.6901476599649621,
+              "apd_3d": 0.8946566500899376,
+              "oa": 0.8110047846889952,
+              "mte_3d": 0.08454835152436153,
+              "survival_3d": 0.8592856992634313,
+              "aj_3d_reapp": null,
+              "apd_3d_reapp": null,
+              "oa_reapp": null,
+              "mte_2d": 1.705504609123398,
+              "survival_2d": 0.984375,
+              "delta_avg_2d": 0.7166014178393821
+            },
+            "joint_paired": {
+              "aj_3d": 0.6901476599649621,
+              "apd_3d": 0.8946566500899376,
+              "oa": 0.8110047846889952,
+              "mte_3d": 0.08454835152436153,
+              "survival_3d": 0.8592856992634313,
+              "aj_3d_reapp": null,
+              "apd_3d_reapp": null,
+              "oa_reapp": null,
+              "mte_2d": 1.705504609123398,
+              "survival_2d": 0.984375,
+              "delta_avg_2d": 0.7166014178393821
+            },
+            "joint_independent": {
+              "aj_3d": 0.6901309752231584,
+              "apd_3d": 0.8946354883081155,
+              "oa": 0.8110047846889952,
+              "mte_3d": 0.08456914042461194,
+              "survival_3d": 0.8592856992634313,
+              "aj_3d_reapp": null,
+              "apd_3d_reapp": null,
+              "oa_reapp": null,
+              "mte_2d": 1.705504609123398,
+              "survival_2d": 0.984375,
+              "delta_avg_2d": 0.7166014178393821
+            }
+          },
+          "surface_counts": {
+            "supported": 0,
+            "switched": 0
+          },
+          "depth_scorer_max_abs": {
+            "joint": 0.0,
+            "surface": 0.0,
+            "visibility": 0.0
+          }
+        }
+      }
+    },
+    "three_full": {
+      "complete": false,
+      "expected": 3,
+      "count": 0,
+      "frames": 0,
+      "macro": {},
+      "scenes": {}
+    },
+    "test_13": {
+      "complete": false,
+      "expected": 13,
+      "count": 0,
+      "frames": 0,
+      "macro": {},
+      "scenes": {}
+    }
+  },
+  "tum": {},
+  "tum_reference": {},
+  "record_counts": {
+    "pointodyssey_prefix": {
+      "joint": 3,
+      "surface": 3,
+      "visibility": 3
+    }
+  }
+}
