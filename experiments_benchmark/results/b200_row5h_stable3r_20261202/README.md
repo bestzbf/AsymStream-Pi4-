@@ -17,6 +17,7 @@ The reference backend runs in BF16. Full uses the complete history. Bounded reta
 
 | Dataset | Method | Scored / total | GPU OOM | ATE ↓ | AbsRel ↓ |
 | --- | --- | ---: | ---: | ---: | ---: |
+| bonn | stable3r-full | 4/8 | 4 | 0.052472 | 0.029344 |
 | bonn | stable3r-bounded | 8/8 | 0 | 0.112533 | 0.032321 |
 | tum_long | stable3r-bounded | 2/2 | 0 | 0.081573 | 0.043721 |
 | sintel | stable3r-full | 21/21 | 0 | 0.076658 | 0.271797 |

@@ -61,6 +61,7 @@ Tier‑1 的单卡跟踪任务可用显存常驻缓冲区。B200 实测和复现
 | bonn | asymstream-row5g | 8/8 | 0 | 5.5 | — | 0.0386 | 0.0342 | — | — |
 | bonn | asymstream-row5h | 8/8 | 0 | 5.7 | — | 0.0400 | 0.0343 | — | — |
 | bonn | stable3r-bounded | 8/8 | 0 | 21.4 | — | 0.1125 | 0.0323 | — | — |
+| bonn | stable3r-full | 4/8 | 4 | 174.2 | — | 0.0525 | 0.0293 | — | — |
 | bonn | asymstream-tier1 | 8/8 | 0 | 5.0 | — | 0.1662 | 0.0805 | — | — |
 | tum_long | asymstream-row5h | 2/2 | 0 | 5.7 | — | 0.0148 | 0.0304 | — | — |
 | tum_long | stable3r-bounded | 2/2 | 0 | 37.7 | — | 0.0816 | 0.0437 | — | — |
