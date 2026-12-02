@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 
 from asymstream_pi4.config import load_config
@@ -9,6 +11,8 @@ from asymstream_pi4.geometry.focal_stabilizer import (
     estimate_shared_sequence_pinhole,
     stabilize_tracks_shared_focal,
 )
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def _make_pinhole_pointmaps(t_len: int, h: int, w: int, focals: list[float]) -> np.ndarray:
@@ -69,7 +73,7 @@ def test_shared_focal_stabilizer_corrects_focal_bias_and_preserves_radius():
     fx, fy, _, _ = estimate_shared_sequence_pinhole(breathing_pts)
     assert abs(fx - 64.0) < 0.25 and abs(fy - 64.0) < 0.25
 
-    cfg = load_config("/home/zbf/Desktop/codecode/configs/ablations/row5h_focal_surface.yaml")
+    cfg = load_config(ROOT / "configs/ablations/row5h_focal_surface.yaml")
     assert cfg.tracker.stabilize_shared_focal is True
     assert cfg.tracker.use_target_surface_anchor is True
     assert cfg.gcr.multi_keyframe_gauge is True

@@ -1,0 +1,4 @@
+base: row5g_asymstream_pose_gcr.yaml
+name: row5g_mkgauge
+gcr:
+  multi_keyframe_gauge: true

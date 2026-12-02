@@ -14,8 +14,8 @@ from asymstream_pi4.pipelines import (
     NaiveChunkPi4Pipeline,
 )
 
-WEIGHTS = Path("/home/zbf/Desktop/codecode/checkpoints/pi4/model.safetensors")
-ROOT = Path("/home/zbf/Desktop/codecode")
+ROOT = Path(__file__).resolve().parents[1]
+WEIGHTS = ROOT / "checkpoints/pi4/model.safetensors"
 
 
 def _weights_ready() -> bool:

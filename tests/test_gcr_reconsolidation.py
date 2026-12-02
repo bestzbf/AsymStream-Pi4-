@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import torch
 import torch.nn as nn
@@ -11,6 +13,8 @@ from asymstream_pi4.geometry.sim3_stitcher import Sim3Transform, interpolate_sim
 from asymstream_pi4.memory.asym_kv_routing import StaticTrajectoryBank
 from asymstream_pi4.pi4_adapter import FrozenPi4Adapter, _routed_global_block_forward
 from asymstream_pi4.pipelines import AsymStreamPi4Pipeline
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class _TinyAttn(nn.Module):
@@ -104,15 +108,15 @@ def test_routed_global_block_with_bank_kv_and_bias():
 
 
 def test_select_gcr_keyframes_and_ablation_configs():
-    cfg_t1 = load_config("/home/zbf/Desktop/codecode/configs/ablations/row5_asymstream_tier1.yaml")
+    cfg_t1 = load_config(ROOT / "configs/ablations/row5_asymstream_tier1.yaml")
     assert cfg_t1.gcr.enabled is False
     assert cfg_t1.asym_kv.inject_static_trajectory_bank is False
 
-    cfg_gcr = load_config("/home/zbf/Desktop/codecode/configs/ablations/row5b_asymstream_gcr.yaml")
+    cfg_gcr = load_config(ROOT / "configs/ablations/row5b_asymstream_gcr.yaml")
     assert cfg_gcr.gcr.enabled is True
     assert cfg_gcr.asym_kv.inject_static_trajectory_bank is False
 
-    cfg_bank = load_config("/home/zbf/Desktop/codecode/configs/ablations/row5c_asymstream_gcr_trajbank.yaml")
+    cfg_bank = load_config(ROOT / "configs/ablations/row5c_asymstream_gcr_trajbank.yaml")
     assert cfg_bank.gcr.enabled is True
     assert cfg_bank.asym_kv.inject_static_trajectory_bank is True
 
@@ -144,11 +148,11 @@ def test_row5g_pose_gcr_and_single_chunk_fast_path():
     assert all(s.size <= 64 for s in steps_80)
 
     # Upgraded row5g & row6d configs enable Pose-Anchored GCR & clean Sim(3) while row5 stays legacy
-    cfg_t1 = load_config("/home/zbf/Desktop/codecode/configs/ablations/row5_asymstream_tier1.yaml")
+    cfg_t1 = load_config(ROOT / "configs/ablations/row5_asymstream_tier1.yaml")
     assert cfg_t1.gcr.use_pose_anchored_gcr is False
     assert cfg_t1.sim3.inverse_depth_weighting is False
 
-    cfg_5g = load_config("/home/zbf/Desktop/codecode/configs/ablations/row5g_asymstream_pose_gcr.yaml")
+    cfg_5g = load_config(ROOT / "configs/ablations/row5g_asymstream_pose_gcr.yaml")
     assert cfg_5g.gcr.enabled is True
     assert cfg_5g.gcr.use_pose_anchored_gcr is True
     assert cfg_5g.gcr.dense_uniform_keyframes is True
@@ -159,7 +163,7 @@ def test_row5g_pose_gcr_and_single_chunk_fast_path():
     assert cfg_5g.sim3.blend_overlap_poses is True
     assert cfg_5g.sim3.align_overlap_only is True
 
-    cfg_6d = load_config("/home/zbf/Desktop/codecode/configs/ablations/row6d_asymstream_gcr_ssm.yaml")
+    cfg_6d = load_config(ROOT / "configs/ablations/row6d_asymstream_gcr_ssm.yaml")
     assert cfg_6d.gcr.use_pose_anchored_gcr is True
     assert cfg_6d.ssm_refiner.enabled is True
     assert cfg_6d.ssm_refiner.use_gated_deltanet is False
@@ -332,8 +336,8 @@ def test_motion_kcenter_keyframes_concentrates_on_fast_pan_and_prefers_sharp_fra
     checker = ((xx + yy) % 2).float()
     imgs[1::2] = checker[None, None]
 
-    cfg_5g = load_config("/home/zbf/Desktop/codecode/configs/ablations/row5g_asymstream_pose_gcr.yaml")
-    cfg_5h = load_config("/home/zbf/Desktop/codecode/configs/ablations/row5h_asymstream_pose_gcr_v2.yaml")
+    cfg_5g = load_config(ROOT / "configs/ablations/row5g_asymstream_pose_gcr.yaml")
+    cfg_5h = load_config(ROOT / "configs/ablations/row5h_asymstream_pose_gcr_v2.yaml")
     assert cfg_5g.gcr.multi_keyframe_gauge is False
     assert cfg_5g.gcr.use_motion_kcenter_keyframes is False
     assert cfg_5h.gcr.multi_keyframe_gauge is True
