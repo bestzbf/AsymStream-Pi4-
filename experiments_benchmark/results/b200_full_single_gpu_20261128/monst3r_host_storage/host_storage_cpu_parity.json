@@ -1,0 +1,12 @@
+{
+  "tensor_fields": 96,
+  "bytes_compared": 69372,
+  "metadata_values": 62,
+  "uniform_pairs": 7,
+  "mixed_pairs": 8,
+  "stack_variants": 24,
+  "flow_checks": 10,
+  "file_backing_verified": true,
+  "torch": "2.11.0+cu128",
+  "helper_sha256": "fe4070b932d2425e601eddd07c54511c467a2e59174ad0f2d7019cb4d0a91841"
+}

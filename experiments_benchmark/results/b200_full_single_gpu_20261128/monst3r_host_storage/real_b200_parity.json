@@ -1,0 +1,50 @@
+{
+  "verified_inputs": {
+    "program": "80fd03ea7b646460a1b7a11960d0917779491c73303657dbe60e1d7c0a36da50",
+    "overlay": "c2aba19d08298155c1a87cec43dbf8c6630a5eede913e6e8defba61cbeffbd07",
+    "cpu_gate": "1f70d5a3908544eb9a7d376dfc12ce71c15a24b4e846ad9d61ec83c3d2f7f56f"
+  },
+  "source": {
+    "source": {
+      "seq": "rgbd_dataset_freiburg3_walking_halfsphere",
+      "T": 1065,
+      "input_hw": [
+        384,
+        512
+      ],
+      "input_sha256": "e115a482ebbca514c97426d27fd226aba68e9f060d124e91432aeb950fab5bbf",
+      "gt_sha256": "da190bf412468038807c9f19d67af74027edb3fedfafa9f55e070a7bc639957d"
+    },
+    "frames": [
+      0,
+      2,
+      4,
+      6,
+      8
+    ],
+    "frames_sha256": "c6ec1ba81bbf65706c24cb8bcf504ddb4317fc522f2ee289c3596389c7a2a59a"
+  },
+  "equal": {
+    "ordered_pair_outputs": true,
+    "edges": true,
+    "before_optimization": true,
+    "output": true
+  },
+  "gpu_peaks_bytes": {
+    "native": {
+      "pair_forward": 3761680384,
+      "constructor": 5067838464,
+      "after_optimization": 5067838464
+    },
+    "spooled": {
+      "pair_forward": 3761680384,
+      "constructor": 5067838464,
+      "after_optimization": 5067838464
+    }
+  },
+  "max_abs_difference": {
+    "camera_poses": 0.0,
+    "depths": 0.0
+  },
+  "no_fit_calls": 0
+}
