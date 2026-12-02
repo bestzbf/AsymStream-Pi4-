@@ -1319,6 +1319,7 @@ class AsymStreamPi4Pipeline:
             # 4. Persistent Multi-Anchor 3D Tracking + Real DINOv3 Appearance Wiring
             if has_tracks:
                 assert query_points_2d is not None and query_frames is not None
+                use_window_views = self.cfg.asym_kv.tracker_window_views or self.cfg.asym_kv.sparse_origin_readout
                 t_feats = self.adapter.extract_tracker_features_cached(
                     motion_sp, norm_imgs, g_idx, refresh_indices=set(g_idx)
                 )
@@ -1371,7 +1372,7 @@ class AsymStreamPi4Pipeline:
                     else:
                         orig_g_idx = g_idx
                         orig_pos = list(range(len(g_idx)))
-                    orig_sel = _frame_selector(orig_pos)
+                    orig_sel = _frame_selector(orig_pos) if use_window_views else orig_pos
                     origin_xy = query_points_2d[pts_idx]
                     geometry = (chunk_geo["local_points"][:, orig_sel],
                                 chunk_geo["camera_poses"][:, orig_sel], chunk_geo["metric_scale"])
@@ -1452,7 +1453,7 @@ class AsymStreamPi4Pipeline:
                             if rf in g_idx and rf not in local_g_idx:
                                 local_g_idx = [rf] + local_g_idx
                             local_pos = [g_idx.index(t) for t in local_g_idx]
-                            local_sel = _frame_selector(local_pos)
+                            local_sel = _frame_selector(local_pos) if use_window_views else local_pos
                             cache_key = (int(rf), tuple(local_g_idx))
                             cached_ref = refresh_track_cache.get(cache_key)
                             if cached_ref is None:

@@ -33,3 +33,23 @@ python3 experiments_benchmark/results/adt_quick_20261202/collect_cached.py \
 在 B200 的一段完整 ADT 视频中，777 个查询分布在 257 个起始帧，跨窗共产生 1,109 次跟踪头调用。已验证的缓存和时间批处理将整段推理从 1,098.26 秒降到 915.49 秒，耗时减少 16.64%，AJ、APD 的绝对变化均小于 0.006 个百分点。单独把两个参考帧拼成一批的探针耗时 1.81 秒，两次单独调用合计约 1.58 秒，预测也发生变化。[B200 实测](archived_scores.json)
 
 另一个原型在第五轮细化结束后，只计算各查询的四个双线性插值邻点所需的凸上采样。原型保留对参考帧位移的扣除，并在插值前对各邻点的可见性和置信度取 sigmoid。四组合成 CPU 对照的坐标最大误差为 0.000031 像素，可见性二值判定完全一致。这个实验单独计时末端读出，五轮细化和权重预测的耗时都未计入。它的 B200 整段收益仍待验证。[原型代码](probe_sparse_readout.py) · [CPU 逐项对照](sparse_readout_cpu.json)
+
+## B200 实测的稀疏读出
+
+从固定 12 段中的 `Apartment_release_clean_seq141_4` 取前 64 帧，保留 8 个起始时刻的全部 23 个查询。三种配置共用已验证的 B200 跟踪运行时，各自在独立进程预热 8 帧，然后各计时两次。计时包含整个前向过程，GPU 峰值为 PyTorch 的已分配显存。运行顺序为对照、切片、稀疏、稀疏、切片、对照。[运行时源码](../../compat/b200_fast_tracker.py) · [六次运行记录](b200_prefix_timing.json)
+
+| 配置 | 两次耗时（秒） | 中位数（秒） | 峰值显存（GiB） |
+| --- | ---: | ---: | ---: |
+| 现有加速配置 | 15.98 / 16.14 | 16.06 | 7.14 |
+| 连续帧使用张量切片 | 16.63 / 16.17 | 16.40 | 6.64 |
+| 张量切片和起点稀疏读出 | 16.54 / 15.98 | 16.26 | 6.39 |
+
+三组的 AJ / APD / OA 都是 53.21% / 72.94% / 75.74%，二值可见性全部一致。相机系 3D 坐标对首轮对照的最大单分量差为 4.11 mm，对照自身复跑也有 2.08 mm 差异。可见的查询后帧也出现了这些峰值。三组均超过预设 1 mm 逐值容差。稀疏读出节省 0.75 GiB，时间中位数增加 1.24%。B200 正式评估继续使用现有加速配置，两个减少显存的选项默认关闭。[逐帧误差和阈值](b200_prefix_timing.json) · [Pi4 补丁说明](../b200_full_single_gpu_20261128/tracking_performance.md)
+
+复现时，先在独立的 Pi4 源码副本应用对应补丁。下例运行一次稀疏配置。按上表顺序分别传入 `control`、`views`、`sparse` 并使用独立的输出文件。[评估脚本](benchmark_row5_prefix.py)
+
+```bash
+python experiments_benchmark/results/adt_quick_20261202/benchmark_row5_prefix.py \
+  --mode sparse --data-root "$DATA" --asset-root "$ASSETS" \
+  --pi4-source "$PI4_SOURCE" --output "$OUTPUT/adt-prefix-sparse-1.json"
+```
