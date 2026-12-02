@@ -1,10 +1,10 @@
 {
-  "updated_utc": "2026-12-02T10:23:21Z",
+  "updated_utc": "2026-12-02T10:24:10Z",
   "live_5090": {
     "reachable": true,
     "gpus": [
-      "0, 6091 MiB, 32607 MiB, 31 %",
-      "1, 6091 MiB, 32607 MiB, 23 %"
+      "0, 6091 MiB, 32607 MiB, 9 %",
+      "1, 6091 MiB, 32607 MiB, 35 %"
     ],
     "project_local_nvme_gib": 14.01,
     "local_nvme_breakdown_gib": {
