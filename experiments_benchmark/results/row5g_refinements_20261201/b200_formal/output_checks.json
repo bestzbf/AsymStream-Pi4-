@@ -1,0 +1,136 @@
+{
+  "pointodyssey/surface/ani2": {
+    "unchanged_query_anchor": true,
+    "oa_delta": 0.0,
+    "mte_2d_delta": 0.0,
+    "switched_with_gt_visible": 1788,
+    "switched_with_gt_occluded": 2459
+  },
+  "pointodyssey/surface/cab_e_3rd": {
+    "unchanged_query_anchor": true,
+    "oa_delta": 0.0,
+    "mte_2d_delta": 0.0,
+    "switched_with_gt_visible": 8133,
+    "switched_with_gt_occluded": 7715
+  },
+  "pointodyssey/surface/egobody_egocentric": {
+    "unchanged_query_anchor": true,
+    "oa_delta": 0.0,
+    "mte_2d_delta": 0.0,
+    "switched_with_gt_visible": 1356,
+    "switched_with_gt_occluded": 919
+  },
+  "pointodyssey_prefix/joint/ani2": {
+    "verified": true,
+    "joint_vs_paired": {
+      "identical_camera_poses": true,
+      "identical_2d": true,
+      "identical_joint_3d": false,
+      "identical_joint_vis": true
+    }
+  },
+  "pointodyssey_prefix/joint/cab_e_3rd": {
+    "verified": true,
+    "joint_vs_paired": {
+      "identical_camera_poses": true,
+      "identical_2d": true,
+      "identical_joint_3d": false,
+      "identical_joint_vis": true
+    }
+  },
+  "pointodyssey_prefix/joint/egobody_egocentric": {
+    "verified": true,
+    "joint_vs_paired": {
+      "identical_camera_poses": true,
+      "identical_2d": true,
+      "identical_joint_3d": false,
+      "identical_joint_vis": true
+    }
+  },
+  "pointodyssey_prefix/surface/ani2": {
+    "unchanged_query_anchor": true,
+    "oa_delta": 0.0,
+    "mte_2d_delta": 0.0,
+    "switched_with_gt_visible": 0,
+    "switched_with_gt_occluded": 0
+  },
+  "pointodyssey_prefix/surface/cab_e_3rd": {
+    "unchanged_query_anchor": true,
+    "oa_delta": 0.0,
+    "mte_2d_delta": 0.0,
+    "switched_with_gt_visible": 0,
+    "switched_with_gt_occluded": 0
+  },
+  "pointodyssey_prefix/surface/egobody_egocentric": {
+    "unchanged_query_anchor": true,
+    "oa_delta": 0.0,
+    "mte_2d_delta": 0.0,
+    "switched_with_gt_visible": 0,
+    "switched_with_gt_occluded": 0
+  },
+  "pointodyssey_prefix/visibility/ani2": {
+    "invariant_geometry_delta": 0.0,
+    "changed_visibility_decisions": 2057,
+    "visibility_changes_on_official_valid_mask": {
+      "gt_visible_lost": 1072,
+      "gt_visible_recovered": 142,
+      "false_visible_removed": 732,
+      "false_visible_added": 111,
+      "valid_visible": 8564,
+      "valid_occluded": 6078
+    },
+    "across_independent_forwards": {
+      "identical_camera_poses": true,
+      "identical_2d": true,
+      "identical_raw_3d": false,
+      "identical_raw_vis": true,
+      "identical_surface_3d": false
+    }
+  },
+  "pointodyssey_prefix/visibility/cab_e_3rd": {
+    "invariant_geometry_delta": 0.0,
+    "changed_visibility_decisions": 347,
+    "visibility_changes_on_official_valid_mask": {
+      "gt_visible_lost": 33,
+      "gt_visible_recovered": 121,
+      "false_visible_removed": 10,
+      "false_visible_added": 183,
+      "valid_visible": 12959,
+      "valid_occluded": 2176
+    },
+    "across_independent_forwards": {
+      "identical_camera_poses": true,
+      "identical_2d": true,
+      "identical_raw_3d": false,
+      "identical_raw_vis": true,
+      "identical_surface_3d": false
+    }
+  },
+  "pointodyssey_prefix/visibility/egobody_egocentric": {
+    "invariant_geometry_delta": 0.0,
+    "changed_visibility_decisions": 653,
+    "visibility_changes_on_official_valid_mask": {
+      "gt_visible_lost": 42,
+      "gt_visible_recovered": 87,
+      "false_visible_removed": 24,
+      "false_visible_added": 500,
+      "valid_visible": 9451,
+      "valid_occluded": 5597
+    },
+    "across_independent_forwards": {
+      "identical_camera_poses": true,
+      "identical_2d": true,
+      "identical_raw_3d": false,
+      "identical_raw_vis": true,
+      "identical_surface_3d": false
+    }
+  },
+  "tum_long/row5g/rgbd_dataset_freiburg2_desk": {
+    "frames": 2334,
+    "depth_hash": "5551954236dbc621172aa42cf7450b138e14b93d82cd86452075ab39e3e8a6b3"
+  },
+  "tum_long/row5g/rgbd_dataset_freiburg3_long_office_household": {
+    "frames": 2584,
+    "depth_hash": "fce50baf1ca5f649bd0bb9679c66a11bb7d1877c323410e6fde786b3893a6a43"
+  }
+}
