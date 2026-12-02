@@ -45133,6 +45133,277 @@
           "depth_scale": 13.972066656857693
         }
       ]
+    },
+    {
+      "group": "bonn",
+      "method": "stable3r-bounded",
+      "schema": "asymstream-full-scene-eval-v1",
+      "dataset": "bonn",
+      "split": "test",
+      "source_scope": {
+        "dataset": "bonn",
+        "split": "test",
+        "sequences": [
+          "rgbd_bonn_balloon",
+          "rgbd_bonn_balloon2",
+          "rgbd_bonn_crowd",
+          "rgbd_bonn_crowd2",
+          "rgbd_bonn_crowd3",
+          "rgbd_bonn_moving_nonobstructing_box",
+          "rgbd_bonn_person_tracking",
+          "rgbd_bonn_person_tracking2"
+        ],
+        "num_sequences": 8,
+        "sources": [
+          {
+            "name": "rgbd_bonn_balloon.zip",
+            "url": "https://www.ipb.uni-bonn.de/html/projects/rgbd_dynamic2019/rgbd_bonn_balloon.zip",
+            "bytes": 243818512,
+            "sha256": "36fb4aa54b10d7533a94a1aec79a7693a8f4aa35fd88510ecfbae1382952175a"
+          },
+          {
+            "name": "rgbd_bonn_balloon2.zip",
+            "url": "https://www.ipb.uni-bonn.de/html/projects/rgbd_dynamic2019/rgbd_bonn_balloon2.zip",
+            "bytes": 267030897,
+            "sha256": "9e84087740fbe845f6ed3a6b652656068d960c36c28148321f2cb108dd257aba"
+          },
+          {
+            "name": "rgbd_bonn_crowd.zip",
+            "url": "https://www.ipb.uni-bonn.de/html/projects/rgbd_dynamic2019/rgbd_bonn_crowd.zip",
+            "bytes": 515941922,
+            "sha256": "76b30c86e4ccb78ab668dd427dab696faef4885633dba436bc391b3a8142df70"
+          },
+          {
+            "name": "rgbd_bonn_crowd2.zip",
+            "url": "https://www.ipb.uni-bonn.de/html/projects/rgbd_dynamic2019/rgbd_bonn_crowd2.zip",
+            "bytes": 498405338,
+            "sha256": "e751ca1b64165f3789d1c396d5c5c3d25e7ceb49cab01fad9ec87993f6244840"
+          },
+          {
+            "name": "rgbd_bonn_crowd3.zip",
+            "url": "https://www.ipb.uni-bonn.de/html/projects/rgbd_dynamic2019/rgbd_bonn_crowd3.zip",
+            "bytes": 481975839,
+            "sha256": "1e630f12389c0552ad3edb3cfdb64b9872ad1a24641016ef70ab7e0008d79c23"
+          },
+          {
+            "name": "rgbd_bonn_moving_nonobstructing_box.zip",
+            "url": "https://www.ipb.uni-bonn.de/html/projects/rgbd_dynamic2019/rgbd_bonn_moving_nonobstructing_box.zip",
+            "bytes": 436246027,
+            "sha256": "e88fdfaf35bf802228bfb15922794c769115e20d1b2c479bd11e802d01a2ec41"
+          },
+          {
+            "name": "rgbd_bonn_person_tracking.zip",
+            "url": "https://www.ipb.uni-bonn.de/html/projects/rgbd_dynamic2019/rgbd_bonn_person_tracking.zip",
+            "bytes": 329482910,
+            "sha256": "a4810fd91ef2ea1d630b53fe0df5d76144c1b18d86ca91fb3a035debd0c9c5f5"
+          },
+          {
+            "name": "rgbd_bonn_person_tracking2.zip",
+            "url": "https://www.ipb.uni-bonn.de/html/projects/rgbd_dynamic2019/rgbd_bonn_person_tracking2.zip",
+            "bytes": 324262783,
+            "sha256": "d3ef7898529c60dc39919ea699d00490d98a2c6ae4b165610f2955b235b939b5"
+          }
+        ]
+      },
+      "config_sha256": "71179792395861215b6544d29eb5b9c1c80cd31d2552aff6b8553f1065ca0db8",
+      "torch": "2.11.0+cu128",
+      "gpu": "NVIDIA B200",
+      "source_revision": "970da4498722dede5b37f5087d6a0cfc42c5b9e0",
+      "protocol": {
+        "rgb_long_edge": 512,
+        "all_frames": true,
+        "pose_alignment": "sim3_full_seq",
+        "depth_alignment": "scale_only_seq",
+        "tapvid_query_mode": "query_first",
+        "tapvid_alignment": "median",
+        "tapvid_coordinate_frame": "camera"
+      },
+      "manifest_sha256": "ad8f806304ce5ef73365b7f2094cd5adcf3639330576232f316c7c432b80f3be",
+      "num_sequences": 8,
+      "num_scored": 8,
+      "num_oom": 0,
+      "total_frames": 5508,
+      "means": {
+        "ate_rmse": 0.11253279615120523,
+        "rpe_trans": 0.01974085837904204,
+        "rpe_rot_deg": 0.9535884833907424,
+        "sim3_scale": 3.2786719703762035,
+        "abs_rel": 0.03232075423032462,
+        "delta_125": 0.9876670366146236,
+        "delta_125_2": 0.9951177062508147,
+        "delta_125_3": 0.9974176323053159,
+        "depth_scale": 2.8794891997591257
+      },
+      "per_sequence": [
+        {
+          "seq": "rgbd_bonn_balloon",
+          "T": 439,
+          "input_sha256": "dd185b87669078bd015071df7f23a9d56f9730d3f3651a4d58a1d8a0c4d632d9",
+          "gt_sha256": "6ce445eafce0cc6aee3fe90a9a730eefd62834bbd8833285b4c6b00d4b7b72f4",
+          "input_hw": [
+            384,
+            512
+          ],
+          "oom": false,
+          "peak_vram_gib": 17.959242820739746,
+          "ate_rmse": 0.04279258134469152,
+          "rpe_trans": 0.01814268350280073,
+          "rpe_rot_deg": 0.9298820337615544,
+          "sim3_scale": 3.4782583541039007,
+          "abs_rel": 0.031603983349922295,
+          "delta_125": 0.9872738712937311,
+          "delta_125_2": 0.9953053840431595,
+          "delta_125_3": 0.9977277394910727,
+          "depth_scale": 3.0065352336841435
+        },
+        {
+          "seq": "rgbd_bonn_balloon2",
+          "T": 468,
+          "input_sha256": "7c8769fe1876a4fe5748c2b01b73bb582118036abcbc862466c1e7a5004a44ed",
+          "gt_sha256": "9832a4ace5d21db40e266f98c4e0a9bc5f015b263b06c4959e6442550cc37d03",
+          "input_hw": [
+            384,
+            512
+          ],
+          "oom": false,
+          "peak_vram_gib": 18.165119171142578,
+          "ate_rmse": 0.05218256379978441,
+          "rpe_trans": 0.02214552480110054,
+          "rpe_rot_deg": 1.0172832983522295,
+          "sim3_scale": 4.074114602060455,
+          "abs_rel": 0.03951293620177527,
+          "delta_125": 0.9802685426794318,
+          "delta_125_2": 0.9886754975997912,
+          "delta_125_3": 0.9928350678972603,
+          "depth_scale": 3.0973180183994047
+        },
+        {
+          "seq": "rgbd_bonn_crowd",
+          "T": 928,
+          "input_sha256": "cdc7e16d8fa6cb1f75cc568a9567afc7cdc348f42244fccf2c0b8849d7f8d770",
+          "gt_sha256": "8eb3e7a756924308e611c99ab8cd9d50791c1f6c3445210e1b7cd0bbb6d8abde",
+          "input_hw": [
+            384,
+            512
+          ],
+          "oom": false,
+          "peak_vram_gib": 21.43075132369995,
+          "ate_rmse": 0.06154217297952409,
+          "rpe_trans": 0.018111292511724712,
+          "rpe_rot_deg": 0.6114813871718557,
+          "sim3_scale": 3.4139388211274952,
+          "abs_rel": 0.03410424714899036,
+          "delta_125": 0.9860072312364755,
+          "delta_125_2": 0.9942677019944864,
+          "delta_125_3": 0.9973574903307458,
+          "depth_scale": 2.820642081792975
+        },
+        {
+          "seq": "rgbd_bonn_crowd2",
+          "T": 895,
+          "input_sha256": "ba95f7022ab75861f97f654993bc88d4ca7f6dd521cac48c84a6ca74e0759869",
+          "gt_sha256": "abaed52afe7290b15a29f7960292cc8068249438a2cfd0d78273fda293d39601",
+          "input_hw": [
+            384,
+            512
+          ],
+          "oom": false,
+          "peak_vram_gib": 21.19647741317749,
+          "ate_rmse": 0.046825115264946225,
+          "rpe_trans": 0.01503123981423962,
+          "rpe_rot_deg": 0.69125889700461,
+          "sim3_scale": 3.4836218720406116,
+          "abs_rel": 0.03595319054993262,
+          "delta_125": 0.986975382728762,
+          "delta_125_2": 0.9938467430898338,
+          "delta_125_3": 0.9964097335651269,
+          "depth_scale": 2.832071671611613
+        },
+        {
+          "seq": "rgbd_bonn_crowd3",
+          "T": 854,
+          "input_sha256": "48913f38dcf52b2cd4d5bd4114f06baa52b4daf1ffbe17a3f9e69a0ae54171b0",
+          "gt_sha256": "4ebaba1246199972b047bdf3870a7c2d24c49694351221ba218c773fbe5f93fa",
+          "input_hw": [
+            384,
+            512
+          ],
+          "oom": false,
+          "peak_vram_gib": 20.905410289764404,
+          "ate_rmse": 0.03589569241530182,
+          "rpe_trans": 0.010091624710517342,
+          "rpe_rot_deg": 0.75114307179109,
+          "sim3_scale": 2.610661887328527,
+          "abs_rel": 0.03816786636577874,
+          "delta_125": 0.9874697706146093,
+          "delta_125_2": 0.9937868309187067,
+          "delta_125_3": 0.9963580295010264,
+          "depth_scale": 2.9959999208495884
+        },
+        {
+          "seq": "rgbd_bonn_moving_nonobstructing_box",
+          "T": 778,
+          "input_sha256": "faeefe978d637cccfb85a531a49dd4a7af53423d5da54927c9f99ecfeec352e1",
+          "gt_sha256": "b289464d0da7ece04307a884f153e4ec4ba3ac85e782aec6945738001509de75",
+          "input_hw": [
+            384,
+            512
+          ],
+          "oom": false,
+          "peak_vram_gib": 20.36587142944336,
+          "ate_rmse": 0.03178676955583787,
+          "rpe_trans": 0.014631839365950937,
+          "rpe_rot_deg": 0.8146655075760273,
+          "sim3_scale": 3.0866830124212545,
+          "abs_rel": 0.024565430448551553,
+          "delta_125": 0.9871698916439499,
+          "delta_125_2": 0.9984313078500864,
+          "delta_125_3": 0.999480836410274,
+          "depth_scale": 2.6962380064619484
+        },
+        {
+          "seq": "rgbd_bonn_person_tracking",
+          "T": 580,
+          "input_sha256": "61ce81e395b20beaddb1663438bd947e6eb42ef455bcccfa682c11d99cd312b0",
+          "gt_sha256": "9eaaab15e8f86a74bbf83a348838614b3a4eb2d31657301afa5183f8032e5e01",
+          "input_hw": [
+            384,
+            512
+          ],
+          "oom": false,
+          "peak_vram_gib": 18.960229873657227,
+          "ate_rmse": 0.2883838880264016,
+          "rpe_trans": 0.025730065374055918,
+          "rpe_rot_deg": 1.5066285684688212,
+          "sim3_scale": 2.953773411353294,
+          "abs_rel": 0.027782564757217347,
+          "delta_125": 0.9932173591392455,
+          "delta_125_2": 0.998426020847149,
+          "delta_125_3": 0.9995523020367071,
+          "depth_scale": 2.7814794016489666
+        },
+        {
+          "seq": "rgbd_bonn_person_tracking2",
+          "T": 566,
+          "input_sha256": "2421fd8344f0d5d553e54c044497f4004a72ad427932c80cd55d46a31be4eb1e",
+          "gt_sha256": "17ae55aa7172a6f03566da8dda488cf3a8915a03d7e4ef38d86409bf96bfa445",
+          "input_hw": [
+            384,
+            512
+          ],
+          "oom": false,
+          "peak_vram_gib": 18.860840797424316,
+          "ate_rmse": 0.34085358582315434,
+          "rpe_trans": 0.03404259695194652,
+          "rpe_rot_deg": 1.306365102999751,
+          "sim3_scale": 3.128323802574094,
+          "abs_rel": 0.02687581502042879,
+          "delta_125": 0.9929542435807848,
+          "delta_125_2": 0.9982021636633048,
+          "delta_125_3": 0.9996198592103148,
+          "depth_scale": 2.805629263624364
+        }
+      ]
     }
   ],
   "failed_jobs": [
