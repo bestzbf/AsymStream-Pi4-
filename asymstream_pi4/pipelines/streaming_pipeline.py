@@ -40,12 +40,20 @@ from ..models.ssm_refiner import (
 from ..pi4_adapter import FrozenPi4Adapter
 from .base import Streaming4DOutput, canonicalize_world_to_frame0
 from .baselines import (
+    _lift_sampled_tracks,
     _peak_vram_gib,
     _reset_vram,
     _sample_and_lift_sparse_tracks_gpu,
     _sample_dense_tracks,
     _world_points_from_local,
 )
+
+
+def _frame_selector(positions: List[int]):
+    """Use a tensor view for contiguous frames, and preserve explicit anchor gaps."""
+    if positions and all(pos == positions[0] + offset for offset, pos in enumerate(positions)):
+        return slice(positions[0], positions[-1] + 1)
+    return positions
 
 
 class AsymStreamPi4Pipeline:
@@ -58,6 +66,7 @@ class AsymStreamPi4Pipeline:
         ssm_refiner: Optional[CrossChunkDualStateSSMRefiner] = None,
     ):
         self.adapter = adapter
+        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.cfg = cfg
         if cfg.tracker.po_static_visibility and cfg.ssm_refiner.enabled:
             raise ValueError("PO static visibility requires Tier-1 trajectories")
@@ -619,7 +628,7 @@ class AsymStreamPi4Pipeline:
         if committed_end <= 0 or len(recon_frames) < 2:
             return {"applied": 0.0, "accepted_kfs": float(len(recon_frames))}
 
-        imgs_r = images_cpu[recon_frames].unsqueeze(0).cuda()
+        imgs_r = images_cpu[recon_frames].unsqueeze(0).to(self.device)
         norm_r = self.adapter.normalize_images(imgs_r)
         recon_geo = self.adapter.run_geometry(
             norm_r,
@@ -1059,10 +1068,10 @@ class AsymStreamPi4Pipeline:
             hist_mask = torch.tensor(
                 [i not in new_set and i not in step.overlap_indices for i in g_idx],
                 dtype=torch.bool,
-                device="cuda",
+                device=self.device,
             )
 
-            imgs_chunk = images_cpu[g_idx].unsqueeze(0).cuda()
+            imgs_chunk = images_cpu[g_idx].unsqueeze(0).to(self.device)
             norm_imgs = self.adapter.normalize_images(imgs_chunk)
 
             # 1. Geometry Branch (DINOv3 cache + Asymmetric Per-Head KV Routing + PAGE4D Soft Bias + StaticBank)
@@ -1362,19 +1371,21 @@ class AsymStreamPi4Pipeline:
                     else:
                         orig_g_idx = g_idx
                         orig_pos = list(range(len(g_idx)))
-                    tr2d, vis, tconf = self.adapter.track_from_query_frame(
-                        qf, t_feats[orig_pos], orig_g_idx
-                    )
-                    s2d, s3d, svis, sconf = _sample_and_lift_sparse_tracks_gpu(
-                        tr2d,
-                        vis,
-                        tconf,
-                        chunk_geo["local_points"][:, orig_pos],
-                        chunk_geo["camera_poses"][:, orig_pos],
-                        chunk_geo["metric_scale"],
-                        query_points_2d[pts_idx],
-                        sim3=(sim3 if chunk_idx > 0 else None),
-                    )
+                    orig_sel = _frame_selector(orig_pos)
+                    origin_xy = query_points_2d[pts_idx]
+                    geometry = (chunk_geo["local_points"][:, orig_sel],
+                                chunk_geo["camera_poses"][:, orig_sel], chunk_geo["metric_scale"])
+                    transform = sim3 if chunk_idx > 0 else None
+                    if self.cfg.asym_kv.sparse_origin_readout and len(origin_xy) and np.isfinite(origin_xy).all():
+                        points = self.adapter.track_origin_points(qf, t_feats[orig_sel], orig_g_idx, origin_xy)
+                        s2d, s3d, svis, sconf = _lift_sampled_tracks(
+                            points[:, :2].transpose(1, 2), points[:, 2], points[:, 3], *geometry, sim3=transform
+                        )
+                    else:
+                        tr2d, vis, tconf = self.adapter.track_from_query_frame(qf, t_feats[orig_sel], orig_g_idx)
+                        s2d, s3d, svis, sconf = _sample_and_lift_sparse_tracks_gpu(
+                            tr2d, vis, tconf, *geometry, origin_xy, sim3=transform
+                        )
                     assert (
                         out_2d is not None
                         and out_3d is not None
@@ -1441,11 +1452,12 @@ class AsymStreamPi4Pipeline:
                             if rf in g_idx and rf not in local_g_idx:
                                 local_g_idx = [rf] + local_g_idx
                             local_pos = [g_idx.index(t) for t in local_g_idx]
+                            local_sel = _frame_selector(local_pos)
                             cache_key = (int(rf), tuple(local_g_idx))
                             cached_ref = refresh_track_cache.get(cache_key)
                             if cached_ref is None:
                                 cached_ref = self.adapter.track_from_query_frame(
-                                    rf, t_feats[local_pos], local_g_idx
+                                    rf, t_feats[local_sel], local_g_idx
                                 )
                                 refresh_track_cache[cache_key] = cached_ref
                             r_tr2d, r_vis, r_conf = cached_ref
@@ -1453,8 +1465,8 @@ class AsymStreamPi4Pipeline:
                                 r_tr2d,
                                 r_vis,
                                 r_conf,
-                                chunk_geo["local_points"][:, local_pos],
-                                chunk_geo["camera_poses"][:, local_pos],
+                                chunk_geo["local_points"][:, local_sel],
+                                chunk_geo["camera_poses"][:, local_sel],
                                 chunk_geo["metric_scale"],
                                 ref_xy[valid_ref],
                                 sim3=(sim3 if chunk_idx > 0 else None),

@@ -1,0 +1,36 @@
+--- a/pi4/models/heads/tracking.py
++++ b/pi4/models/heads/tracking.py
+@@ -275,0 +276 @@
++    supports_sparse_readout = True
+@@ -292 +293 @@
+-    def forward(self, features):
++    def forward(self, features, point_readout=None):
+@@ -294,0 +296,2 @@
++        if point_readout is not None and batch_size != 1:
++            raise ValueError("Sparse readout accepts one reference per window")
+@@ -311,2 +314,5 @@
+-        up_flow = torch.empty(flattened_batch, 2, height * 2, width * 2, device=storage)
+-        information = torch.empty_like(up_flow)
++        if point_readout is None:
++            up_flow = torch.empty(flattened_batch, 2, height * 2, width * 2, device=storage)
++            information = torch.empty_like(up_flow)
++        else:
++            sparse_frames = []
+@@ -352,6 +358,8 @@
+-                        coordinates, scores = convex_upsample(
+-                            next_flow, update[:, 2:], weights
+-                        )
+-                        up_flow[start:stop].copy_(coordinates.to(storage))
+-                        information[start:stop].copy_(scores.to(storage))
+-                        del weights, coordinates, scores
++                        if point_readout is None:
++                            coordinates, scores = convex_upsample(next_flow, update[:, 2:], weights)
++                            up_flow[start:stop].copy_(coordinates.to(storage))
++                            information[start:stop].copy_(scores.to(storage))
++                            del coordinates, scores
++                        else:
++                            sparse_frames.append(point_readout(next_flow, update[:, 2:], weights))
++                        del weights
+@@ -359,0 +368,2 @@
++        if point_readout is not None:
++            return torch.cat(sparse_frames, dim=0)

@@ -20,3 +20,13 @@ PStudio 两段的 150 帧分别有 114 和 117 个查询起始帧。按 Tier‑1
 ```bash
 git -C "$PI4_SOURCE" apply --unidiff-zero "$PWD/experiments_benchmark/compat/pi4_tracking_device_buffers.patch"
 ```
+
+### 查询起点的稀疏读出
+
+流式跟踪器对连续帧使用张量切片，跨间隔的刷新锚点保留显式帧索引。可选的 `asym_kv.sparse_origin_readout` 仍运行跟踪头的五轮细化，在最后一次凸上采样时仅计算起点查询涉及的像素。各帧扣除同一参考帧的位移，可见性与置信度在四邻点插值之前取 sigmoid。刷新锚点继续复用窗口内的稠密输出。
+
+使用独立的 Pi4 源码副本，在设备缓冲区补丁之后应用稀疏读出补丁。在实验配置中同时设定 `asym_kv.tracker_window_on_gpu=true` 和 `asym_kv.sparse_origin_readout=true`。已归档方法使用各自冻结的配置和代码。[读出实现](../../../asymstream_pi4/models/sparse_track_readout.py) · [CPU 参考对照](../adt_quick_20261202/sparse_readout_cpu.json)
+
+```bash
+git -C "$PI4_SOURCE" apply --unidiff-zero "$PWD/experiments_benchmark/compat/pi4_sparse_track_readout.patch"
+```

@@ -82,6 +82,11 @@ def _sample_and_lift_sparse_tracks_gpu(
     svis_t = F.grid_sample(dense_vis.unsqueeze(1).float(), grid_q, align_corners=False)[:, 0, 0, :]
     sconf_t = F.grid_sample(dense_conf.unsqueeze(1).float(), grid_q, align_corners=False)[:, 0, 0, :]
 
+    return _lift_sampled_tracks(s2d_t, svis_t, sconf_t, local_points, camera_poses, metric_scale, sim3)
+
+
+def _lift_sampled_tracks(s2d_t, svis_t, sconf_t, local_points, camera_poses, metric_scale, sim3=None):
+    """Lift sampled image coordinates and align them with the existing world-space convention."""
     _, _, lp_h, lp_w, _ = local_points.shape
     l_dev = local_points.device
     s2d_l = s2d_t.to(device=l_dev, dtype=local_points.dtype)

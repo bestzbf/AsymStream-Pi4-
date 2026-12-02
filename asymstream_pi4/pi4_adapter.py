@@ -10,6 +10,7 @@ import torch
 import torch.nn.functional as F
 
 from .config import AsymKVConfig
+from .models.sparse_track_readout import SparseTrackReadout
 from .memory.asym_kv_routing import (
     QueryTokenBank,
     StaticTrajectoryBank,
@@ -203,6 +204,11 @@ class FrozenPi4Adapter:
             self.model.tracker.head, "supports_device_buffers", False
         ):
             raise ValueError("GPU tracker windows require the Pi4 tracking device-buffer patch")
+        if self.asym_cfg.sparse_origin_readout and (
+            not self.asym_cfg.tracker_window_on_gpu
+            or not getattr(self.model.tracker.head, "supports_sparse_readout", False)
+        ):
+            raise ValueError("Sparse origin readout requires GPU windows and the Pi4 sparse readout patch")
 
         self.dino_cache = _LRUTensorCache(max_items=max_cache_frames)
         self.tracker_feat_cache = _LRUTensorCache(max_items=max_cache_frames)
@@ -860,6 +866,13 @@ class FrozenPi4Adapter:
         with torch.autocast("cuda", dtype=torch.bfloat16):
             if q_idx in win_list:
                 q_local = win_list.index(q_idx)
+                if q_local == 0:
+                    tracks, vis_logits, conf_logits = self.model.tracker.head(window_tracker_feats.unsqueeze(0))
+                    return (
+                        tracks[0].to(device),
+                        vis_logits[0].sigmoid().to(device),
+                        conf_logits[0].sigmoid().to(device),
+                    )
                 t_len = len(win_list)
                 order = torch.arange(t_len)
                 order = (order + q_local) % t_len
@@ -883,6 +896,23 @@ class FrozenPi4Adapter:
                 vis_logits[0, 1:].sigmoid().to(device),
                 conf_logits[0, 1:].sigmoid().to(device),
             )
+
+    @torch.inference_mode()
+    def track_origin_points(self, query_frame, features, frame_ids, xy):
+        """The origin subwindow starts at its query frame or follows a cached earlier frame."""
+        outside = frame_ids[0] != query_frame
+        if outside:
+            if query_frame in frame_ids:
+                raise ValueError("Origin window must begin at the in-window query")
+            anchor = self.tracker_feat_cache.get(query_frame)
+            if anchor is None:
+                raise KeyError(f"Missing cached tracker feature for query frame {query_frame}")
+            features = torch.cat((anchor.to(features.device)[None], features))
+        points = torch.as_tensor(xy, dtype=torch.float32, device=features.device)
+        readout = SparseTrackReadout(points, *features.shape[-2:])
+        with torch.autocast("cuda", dtype=torch.bfloat16):
+            samples = self.model.tracker.head(features.unsqueeze(0), point_readout=readout)
+        return samples[1:] if outside else samples
 
     @torch.inference_mode()
     def run_motion_mask_cached(
