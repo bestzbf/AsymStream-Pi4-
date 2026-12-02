@@ -1,6 +1,6 @@
 # TAPVid-3D ADT 开发集（12 段）
 
-AsymStream-Pi4 Row 5 的快速筛选复用已完成的 B200 逐段结果。12 段取自 12 个不同的原始录像，保留每段完整的 300 帧与文件内的全部查询，共 8,831 点。3 个外部方法的 RGB、GT 与查询指纹均已逐段对齐。[固定名单与选样规则](panel.json) · [逐段成绩和计时](archived_scores.json)
+AsymStream-Pi4 Row 5 的快速筛选复用已完成的 B200 逐段结果。12 段取自 12 个不同的原始录像，保留每段完整的 300 帧与文件内的全部查询，共 8,831 点。Row 5 与 3 个外部方法的 RGB、GT 与查询指纹均已逐段对齐。[固定名单与选样规则](panel.json) · [逐段成绩和计时](archived_scores.json)
 
 ## 评估范围
 
@@ -12,14 +12,14 @@ Google DeepMind 的 ADT 共 1,956 段，官方开发集 `minival` 有 50 段，�
 
 下表 AJ、APD、OA 均为旧版项目评分，单位为百分比，每段等权。旧版阈值按点到相机的距离缩放且从各点的查询帧起评分（含该帧）。官方按光轴深度与焦距把像素阈值折算到三维空间。论文对比需要统一名单、评分版本、时间掩码和几何输入。[归档评分器](https://github.com/bestzbf/AsymStream-Pi4-/blob/9eaf86e117e7e13bcf324382b7856ad3fba911ab/asymstream_pi4/evaluation/tracking_metrics.py) · [官方评分器](https://github.com/google-deepmind/tapnet/blob/ceedd60bb9f6c9f7c74796e4445aff6c6ddf7c9b/tapnet/tapvid3d/evaluation/metrics.py)
 
-| 方法 | ADT-12 AJ | ADT-12 APD | ADT-12 OA | 同一批 71 段的单段推理中位数 |
+| 方法 | ADT-12 AJ | ADT-12 APD | ADT-12 OA | 同一批 12 段的单段推理中位数 |
 | --- | ---: | ---: | ---: | ---: |
-| VGGT-Ω + CoTracker3 | 76.91 | 86.11 | 95.31 | 34.5 秒 |
-| VGGT-Ω + TAPIP3D | 75.71 | 85.78 | 94.01 | 53.8 秒 |
-| VGGT-Ω + SpatialTrackerV2 | 64.22 | 82.06 | 87.69 | 44.4 秒 |
-| AsymStream-Pi4 Tier-1 Row 5 | 待取齐 | 待取齐 | 待取齐 | 928.7 秒 |
+| VGGT-Ω + CoTracker3 | 76.91 | 86.11 | 95.31 | 34.3 秒 |
+| VGGT-Ω + TAPIP3D | 75.71 | 85.78 | 94.01 | 53.4 秒 |
+| VGGT-Ω + SpatialTrackerV2 | 64.22 | 82.06 | 87.69 | 44.1 秒 |
+| AsymStream-Pi4 Tier-1 Row 5 | 50.07 | 75.93 | 68.91 | 935.3 秒 |
 
-Row 5 选中的 12 段均有完成记录。汇总时只取到了其中 1 段的完整数值。可在有归档的机器上直接运行以下 CPU 命令。脚本逐项核对配置、片名、帧数及指纹，取齐后输出 12 段均值。
+Row 5 的 12 份原始逐段 JSON 已从 Run:ai 持久盘取回。原始运行计划的 SHA-256 与 B200 整段验证记录完全一致。相对 VGGT-Ω + TAPIP3D，Row 5 的 AJ、APD 和 OA 分别低 25.64、9.85 和 25.10 个百分点。服务端已停用 Row 5 的 156 段续跑入口，全部 71 份已有逐段结果均已保留。以下 CPU 命令可在原始归档上复算表格。
 
 ```bash
 python3 experiments_benchmark/results/adt_quick_20261202/collect_cached.py \
@@ -27,3 +27,9 @@ python3 experiments_benchmark/results/adt_quick_20261202/collect_cached.py \
 ```
 
 最终候选的官方开发评估按上游 `MINIVAL_FILES['adt']` 的 50 个文件取数，保留原始 `queries_xyt` 和全部帧。标注版本也应与所引用的方法一致。TAPIP3D 作者给出了重现实验所用的数据生成提交。[官方数据说明](https://github.com/google-deepmind/tapnet/tree/main/tapnet/tapvid3d) · [TAPIP3D 数据版本](https://github.com/zbw001/TAPIP3D/blob/main/DATASET.md)
+
+## Row 5 的跟踪头耗时
+
+在 B200 的一段完整 ADT 视频中，777 个查询分布在 257 个起始帧，跨窗共产生 1,109 次跟踪头调用。已验证的缓存和时间批处理将整段推理从 1,098.26 秒降到 915.49 秒，耗时减少 16.64%，AJ、APD 的绝对变化均小于 0.006 个百分点。单独把两个参考帧拼成一批的探针耗时 1.81 秒，两次单独调用合计约 1.58 秒，预测也发生变化。[B200 实测](archived_scores.json)
+
+另一个原型在第五轮细化结束后，只计算各查询的四个双线性插值邻点所需的凸上采样。原型保留对参考帧位移的扣除，并在插值前对各邻点的可见性和置信度取 sigmoid。四组合成 CPU 对照的坐标最大误差为 0.000031 像素，可见性二值判定完全一致。这个实验单独计时末端读出，五轮细化和权重预测的耗时都未计入。它的 B200 整段收益仍待验证。[原型代码](probe_sparse_readout.py) · [CPU 逐项对照](sparse_readout_cpu.json)

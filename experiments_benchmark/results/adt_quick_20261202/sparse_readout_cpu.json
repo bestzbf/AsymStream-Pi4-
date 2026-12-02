@@ -1,0 +1,62 @@
+{
+  "device": "cpu",
+  "dtype": "float32",
+  "torch": "2.14.0",
+  "seed": 195500,
+  "scope": "Synthetic readout only, with precomputed low-resolution flow, information and weights; excludes encoder, all five refinement iterations and weight prediction.",
+  "tracking_head_sha256": "dfda96ed7c220d52e32e6a263d8c50e5eb6417e3afe38a020a9fee82ace96a91",
+  "results": [
+    {
+      "shape": [
+        1,
+        13,
+        19
+      ],
+      "queries": 7,
+      "coordinate_max_error_px": 0.0,
+      "score_max_error": 0.0,
+      "visibility_decisions_changed": 0,
+      "dense_ms": 0.07287500193342566,
+      "sparse_ms": 0.09083400072995573
+    },
+    {
+      "shape": [
+        4,
+        65,
+        81
+      ],
+      "queries": 32,
+      "coordinate_max_error_px": 7.62939453125e-06,
+      "score_max_error": 1.7881393432617188e-07,
+      "visibility_decisions_changed": 0,
+      "dense_ms": 2.3563329996250104,
+      "sparse_ms": 0.24212499920395203
+    },
+    {
+      "shape": [
+        3,
+        256,
+        256
+      ],
+      "queries": 3,
+      "coordinate_max_error_px": 5.960464477539063e-08,
+      "score_max_error": 4.470348358154297e-08,
+      "visibility_decisions_changed": 0,
+      "dense_ms": 41.63433299981989,
+      "sparse_ms": 0.31108300026971847
+    },
+    {
+      "shape": [
+        3,
+        256,
+        256
+      ],
+      "queries": 16,
+      "coordinate_max_error_px": 3.0517578125e-05,
+      "score_max_error": 1.1920928955078125e-07,
+      "visibility_decisions_changed": 0,
+      "dense_ms": 36.03095799917355,
+      "sparse_ms": 0.2611249983601738
+    }
+  ]
+}

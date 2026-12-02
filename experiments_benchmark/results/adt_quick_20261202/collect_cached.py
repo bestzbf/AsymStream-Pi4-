@@ -17,18 +17,22 @@ def collect(run_dir, panel_path, reference_path):
     reference = json.loads(reference_path.read_bytes())
     if hashlib.sha256(panel_path.read_bytes()).hexdigest() != reference["panel_sha256"]:
         raise ValueError("The panel changed since the archived comparison")
-    plan = json.loads((run_dir / "plan.json").read_bytes())
+    plan_bytes = (run_dir / "plan.json").read_bytes()
+    plan = json.loads(plan_bytes)
     method = plan["method"]
     if (
         method not in reference["results"]
         or plan["dataset"] != panel["dataset"]
         or plan["manifest_sha256"] != panel["source_manifest_sha256"]
-        or plan["config_sha256"] != reference["frozen_eval_config_sha256"]
+        or plan["split"] != "test"
         or plan["protocol"] != reference["protocol"]
     ):
         raise ValueError("The archived run differs in method, dataset, scope, or evaluator configuration")
-    if method == "asymstream-tier1" and plan.get("source_revision") != reference["source_revision_for_tier1"]:
-        raise ValueError("A different Tier-1 evaluator requires a separate result")
+    if method == "asymstream-tier1":
+        if hashlib.sha256(plan_bytes).hexdigest() != reference["tier1_plan_sha256"]:
+            raise ValueError("Tier-1 plan differs from the independently validated B200 run")
+    elif plan["config_sha256"] != reference["frozen_eval_config_sha256"]:
+        raise ValueError("External method configuration differs from the archived comparison")
     values = []
     for item in panel["members"]:
         record = json.loads((run_dir / f"{item['index']:05d}.json").read_bytes())

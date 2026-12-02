@@ -57,10 +57,29 @@
       }
     },
     "asymstream-tier1": {
-      "complete": false,
-      "clips_with_archived_values_in_this_export": 1,
-      "clips_with_remote_completion_receipt": 12,
-      "macro_percent": null
+      "complete": true,
+      "clips": 12,
+      "macro_percent": {
+        "aj_3d": 50.06553,
+        "apd_3d": 75.92716,
+        "oa": 68.91334
+      },
+      "scenes_in_original_shard": 156,
+      "archived_original_shard_scenes_at_retirement": 71,
+      "subset_row_sha256": {
+        "00006.json": "4545e1f6d932f055c33f0a1cb76740f3cba7293c0ed531993b84ba392710d41a",
+        "00015.json": "6683c3e7075ebb6ba0e081dcc482fe503be5e1cac02a5bd24af210a4249f9b05",
+        "00028.json": "945cccd002ba6a5fa040741b66bd05825c8c6342a79e0e91291547666eea6447",
+        "00029.json": "be18a238a800e269a5daa7fd695d37e683e29c18969ef30c4d64099390509f44",
+        "00030.json": "df31a4bc3416d6f377fa5a2c8885a643fe17600aa2a8dc23705c022a1e137209",
+        "00049.json": "16a6e246cd2b1f6d907955fe0b9054bf7707551ecb1da283d5de0b2e77ff8eae",
+        "00053.json": "cde9eed696b06c3bba7d49277482327148d0ad25a5c9b6f06696bc0245a1f5fe",
+        "00056.json": "a3055c57c42cd6b55c6515e98ba11f8bf4f5a66a5cb2a71d8eb2ed45ce309464",
+        "00064.json": "f0f0c61b289957193c78844ef21b8679d5a880d1df339f9a9e736551fd25fd06",
+        "00150.json": "984a1461fa6fe2e661f0a6d87a18e3dea409fd232f8e6bf9b69bead1350f16ba",
+        "00152.json": "82595973130a35db1b57a00e53aefebe84579cf316bb0306b175df0f02b86c57",
+        "00155.json": "417e997c5be3bb12d328fee34c546225743edb61ca4e89695c8e3980150209dd"
+      }
     }
   },
   "per_clip_fraction": {
@@ -69,73 +88,85 @@
         "seq": "adt/Apartment_release_clean_seq141_4.npz",
         "aj_3d": 0.647474804346602,
         "apd_3d": 0.869983381068562,
-        "oa": 0.9089922337122519
+        "oa": 0.9089922337122519,
+        "seconds": 51.228971184697
       },
       {
         "seq": "adt/Apartment_release_decoration_seq133_0.npz",
         "aj_3d": 0.8155708823749906,
         "apd_3d": 0.9193734939759036,
-        "oa": 0.9748730246205634
+        "oa": 0.9748730246205634,
+        "seconds": 56.33892471622676
       },
       {
         "seq": "adt/Apartment_release_decoration_skeleton_seq139_5.npz",
         "aj_3d": 0.9536196108927207,
         "apd_3d": 0.9615206796109556,
-        "oa": 0.9818152066421452
+        "oa": 0.9818152066421452,
+        "seconds": 56.2243103729561
       },
       {
         "seq": "adt/Apartment_release_golden_skeleton_seq100_0.npz",
         "aj_3d": 0.9046157520749987,
         "apd_3d": 0.9552845030135867,
-        "oa": 0.9585117337813669
+        "oa": 0.9585117337813669,
+        "seconds": 47.81927680596709
       },
       {
         "seq": "adt/Apartment_release_meal_seq133_3.npz",
         "aj_3d": 0.6666014882407257,
         "apd_3d": 0.7697411792241227,
-        "oa": 0.9037740545417775
+        "oa": 0.9037740545417775,
+        "seconds": 53.05955190071836
       },
       {
         "seq": "adt/Apartment_release_multiskeleton_party_seq101_6.npz",
         "aj_3d": 0.7571893672437567,
         "apd_3d": 0.8832387586584746,
-        "oa": 0.9366377069314988
+        "oa": 0.9366377069314988,
+        "seconds": 53.65230670478195
       },
       {
         "seq": "adt/Apartment_release_multiskeleton_party_seq104_4.npz",
         "aj_3d": 0.11400812927530483,
         "apd_3d": 0.40522901513662274,
-        "oa": 0.8694756762774128
+        "oa": 0.8694756762774128,
+        "seconds": 45.05872873682529
       },
       {
         "seq": "adt/Apartment_release_multiskeleton_party_seq117_1.npz",
         "aj_3d": 0.9354489359022793,
         "apd_3d": 0.9733888219959553,
-        "oa": 0.9624123886120702
+        "oa": 0.9624123886120702,
+        "seconds": 50.99898849381134
       },
       {
         "seq": "adt/Apartment_release_multiuser_clean_seq112_6.npz",
         "aj_3d": 0.5276865652162565,
         "apd_3d": 0.6315744217375104,
-        "oa": 0.9240523941086443
+        "oa": 0.9240523941086443,
+        "seconds": 50.80553910089657
       },
       {
         "seq": "adt/Lite_release_recognition_WoodenFork_seq030_5.npz",
         "aj_3d": 0.9235915878637408,
         "apd_3d": 0.9864962301087357,
-        "oa": 0.9467235151120434
+        "oa": 0.9467235151120434,
+        "seconds": 54.033449586015195
       },
       {
         "seq": "adt/Lite_release_recognition_WoodenSpoon_seq033_6.npz",
         "aj_3d": 0.9208715502833149,
         "apd_3d": 0.9658880870996329,
-        "oa": 0.9598054933752798
+        "oa": 0.9598054933752798,
+        "seconds": 54.599789367988706
       },
       {
         "seq": "adt/Lite_release_recognition_WoodenSpoon_seq034_5.npz",
         "aj_3d": 0.917971099537886,
         "apd_3d": 0.9714463685062913,
-        "oa": 0.9543743045986751
+        "oa": 0.9543743045986751,
+        "seconds": 54.05672846874222
       }
     ],
     "omega-cotracker3": [
@@ -143,73 +174,85 @@
         "seq": "adt/Apartment_release_clean_seq141_4.npz",
         "aj_3d": 0.684225143491946,
         "apd_3d": 0.8524804639157033,
-        "oa": 0.9291273654362331
+        "oa": 0.9291273654362331,
+        "seconds": 33.67466268269345
       },
       {
         "seq": "adt/Apartment_release_decoration_seq133_0.npz",
         "aj_3d": 0.7925553165334971,
         "apd_3d": 0.9029718875502007,
-        "oa": 0.9739793562608916
+        "oa": 0.9739793562608916,
+        "seconds": 34.53052842291072
       },
       {
         "seq": "adt/Apartment_release_decoration_skeleton_seq139_5.npz",
         "aj_3d": 0.9660584957223486,
         "apd_3d": 0.971667608980369,
-        "oa": 0.9940735786904956
+        "oa": 0.9940735786904956,
+        "seconds": 35.28628181340173
       },
       {
         "seq": "adt/Apartment_release_golden_skeleton_seq100_0.npz",
         "aj_3d": 0.9111023060464378,
         "apd_3d": 0.9525794258861987,
-        "oa": 0.9645412172781963
+        "oa": 0.9645412172781963,
+        "seconds": 32.58129831496626
       },
       {
         "seq": "adt/Apartment_release_meal_seq133_3.npz",
         "aj_3d": 0.5898716807595312,
         "apd_3d": 0.6798072984728208,
-        "oa": 0.9311071700813616
+        "oa": 0.9311071700813616,
+        "seconds": 34.51818709075451
       },
       {
         "seq": "adt/Apartment_release_multiskeleton_party_seq101_6.npz",
         "aj_3d": 0.8189259874386728,
         "apd_3d": 0.8841036277540798,
-        "oa": 0.9680061486063912
+        "oa": 0.9680061486063912,
+        "seconds": 33.99771247897297
       },
       {
         "seq": "adt/Apartment_release_multiskeleton_party_seq104_4.npz",
         "aj_3d": 0.1653859710962284,
         "apd_3d": 0.4368783172793395,
-        "oa": 0.9426323796801366
+        "oa": 0.9426323796801366,
+        "seconds": 31.871676011942327
       },
       {
         "seq": "adt/Apartment_release_multiskeleton_party_seq117_1.npz",
         "aj_3d": 0.9438051986581163,
         "apd_3d": 0.9701015863366962,
-        "oa": 0.9749622676618356
+        "oa": 0.9749622676618356,
+        "seconds": 33.29659684514627
       },
       {
         "seq": "adt/Apartment_release_multiuser_clean_seq112_6.npz",
         "aj_3d": 0.6554334153677879,
         "apd_3d": 0.785645905586288,
-        "oa": 0.9320327562560872
+        "oa": 0.9320327562560872,
+        "seconds": 33.61697042314336
       },
       {
         "seq": "adt/Lite_release_recognition_WoodenFork_seq030_5.npz",
         "aj_3d": 0.8924011614920705,
         "apd_3d": 0.9732192351675615,
-        "oa": 0.9285708876384924
+        "oa": 0.9285708876384924,
+        "seconds": 34.73738610511646
       },
       {
         "seq": "adt/Lite_release_recognition_WoodenSpoon_seq033_6.npz",
         "aj_3d": 0.901250564107707,
         "apd_3d": 0.961556315145377,
-        "oa": 0.9467148647831085
+        "oa": 0.9467148647831085,
+        "seconds": 35.05962468218058
       },
       {
         "seq": "adt/Lite_release_recognition_WoodenSpoon_seq034_5.npz",
         "aj_3d": 0.9087591441363083,
         "apd_3d": 0.9623213960575366,
-        "oa": 0.9514711192000767
+        "oa": 0.9514711192000767,
+        "seconds": 34.67427574796602
       }
     ],
     "omega-spatialtrackerv2": [
@@ -217,73 +260,85 @@
         "seq": "adt/Apartment_release_clean_seq141_4.npz",
         "aj_3d": 0.3915108572203482,
         "apd_3d": 0.8446023832254872,
-        "oa": 0.7192945551843968
+        "oa": 0.7192945551843968,
+        "seconds": 43.53583930619061
       },
       {
         "seq": "adt/Apartment_release_decoration_seq133_0.npz",
         "aj_3d": 0.46204498029214003,
         "apd_3d": 0.8984899598393575,
-        "oa": 0.8253250718658306
+        "oa": 0.8253250718658306,
+        "seconds": 45.1128104981035
       },
       {
         "seq": "adt/Apartment_release_decoration_skeleton_seq139_5.npz",
         "aj_3d": 0.9508653530611954,
         "apd_3d": 0.9559727182291182,
-        "oa": 0.9942727861294706
+        "oa": 0.9942727861294706,
+        "seconds": 45.11480796197429
       },
       {
         "seq": "adt/Apartment_release_golden_skeleton_seq100_0.npz",
         "aj_3d": 0.846383518698216,
         "apd_3d": 0.9421064460108285,
-        "oa": 0.9233103896807761
+        "oa": 0.9233103896807761,
+        "seconds": 41.89420447591692
       },
       {
         "seq": "adt/Apartment_release_meal_seq133_3.npz",
         "aj_3d": 0.4234028892455859,
         "apd_3d": 0.651783659378596,
-        "oa": 0.7865232339260435
+        "oa": 0.7865232339260435,
+        "seconds": 43.90835249889642
       },
       {
         "seq": "adt/Apartment_release_multiskeleton_party_seq101_6.npz",
         "aj_3d": 0.6971669157466776,
         "apd_3d": 0.863190232066685,
-        "oa": 0.9078010443588796
+        "oa": 0.9078010443588796,
+        "seconds": 43.6193150607869
       },
       {
         "seq": "adt/Apartment_release_multiskeleton_party_seq104_4.npz",
         "aj_3d": 0.15238095238095237,
         "apd_3d": 0.42292117161391785,
-        "oa": 0.856321199302386
+        "oa": 0.856321199302386,
+        "seconds": 41.194721838925034
       },
       {
         "seq": "adt/Apartment_release_multiskeleton_party_seq117_1.npz",
         "aj_3d": 0.9456399260965762,
         "apd_3d": 0.9729095308792071,
-        "oa": 0.9744970744515888
+        "oa": 0.9744970744515888,
+        "seconds": 44.01896245824173
       },
       {
         "seq": "adt/Apartment_release_multiuser_clean_seq112_6.npz",
         "aj_3d": 0.2660970904366314,
         "apd_3d": 0.40558915417466823,
-        "oa": 0.8188567112559878
+        "oa": 0.8188567112559878,
+        "seconds": 44.19397523300722
       },
       {
         "seq": "adt/Lite_release_recognition_WoodenFork_seq030_5.npz",
         "aj_3d": 0.8819917780427471,
         "apd_3d": 0.973490589808695,
-        "oa": 0.9191348534991329
+        "oa": 0.9191348534991329,
+        "seconds": 44.56475878786296
       },
       {
         "seq": "adt/Lite_release_recognition_WoodenSpoon_seq033_6.npz",
         "aj_3d": 0.8421862735713603,
         "apd_3d": 0.9532388065999916,
-        "oa": 0.9027013128440922
+        "oa": 0.9027013128440922,
+        "seconds": 44.34675996331498
       },
       {
         "seq": "adt/Lite_release_recognition_WoodenSpoon_seq034_5.npz",
         "aj_3d": 0.8470799258717718,
         "apd_3d": 0.963122538356125,
-        "oa": 0.8943432095672486
+        "oa": 0.8943432095672486,
+        "seconds": 44.472857045941055
       }
     ],
     "asymstream-tier1": [
@@ -291,7 +346,85 @@
         "seq": "adt/Apartment_release_clean_seq141_4.npz",
         "aj_3d": 0.23155218355267176,
         "apd_3d": 0.8065556380608889,
-        "oa": 0.40393951887721186
+        "oa": 0.40393951887721186,
+        "seconds": 941.4291134197265
+      },
+      {
+        "seq": "adt/Apartment_release_decoration_seq133_0.npz",
+        "aj_3d": 0.20985016572164245,
+        "apd_3d": 0.9232449799196786,
+        "oa": 0.3680945501124533,
+        "seconds": 944.1032473091036
+      },
+      {
+        "seq": "adt/Apartment_release_decoration_skeleton_seq139_5.npz",
+        "aj_3d": 0.9218766691117299,
+        "apd_3d": 0.9271465071174504,
+        "oa": 0.9930917705984049,
+        "seconds": 959.1831283289939
+      },
+      {
+        "seq": "adt/Apartment_release_golden_skeleton_seq100_0.npz",
+        "aj_3d": 0.665634574017339,
+        "apd_3d": 0.8370742670344263,
+        "oa": 0.8209582136469568,
+        "seconds": 802.5764549919404
+      },
+      {
+        "seq": "adt/Apartment_release_meal_seq133_3.npz",
+        "aj_3d": 0.290559303757002,
+        "apd_3d": 0.5963410114879757,
+        "oa": 0.5681461084924005,
+        "seconds": 904.8358689248562
+      },
+      {
+        "seq": "adt/Apartment_release_multiskeleton_party_seq101_6.npz",
+        "aj_3d": 0.3723012704488573,
+        "apd_3d": 0.8413376120220718,
+        "oa": 0.5102891201314114,
+        "seconds": 929.1273793983273
+      },
+      {
+        "seq": "adt/Apartment_release_multiskeleton_party_seq104_4.npz",
+        "aj_3d": 0.04499237417386883,
+        "apd_3d": 0.2844112443483389,
+        "oa": 0.5007050354373075,
+        "seconds": 407.5172033859417
+      },
+      {
+        "seq": "adt/Apartment_release_multiskeleton_party_seq117_1.npz",
+        "aj_3d": 0.9316591490917958,
+        "apd_3d": 0.9834001613223758,
+        "oa": 0.9496557570244175,
+        "seconds": 894.4305538982153
+      },
+      {
+        "seq": "adt/Apartment_release_multiuser_clean_seq112_6.npz",
+        "aj_3d": 0.159288040164498,
+        "apd_3d": 0.3531657542491903,
+        "oa": 0.5738605871479399,
+        "seconds": 881.5623485622928
+      },
+      {
+        "seq": "adt/Lite_release_recognition_WoodenFork_seq030_5.npz",
+        "aj_3d": 0.7612916529198286,
+        "apd_3d": 0.8963619095613746,
+        "oa": 0.8540595394064234,
+        "seconds": 957.4467948451638
+      },
+      {
+        "seq": "adt/Lite_release_recognition_WoodenSpoon_seq033_6.npz",
+        "aj_3d": 0.6694562819501909,
+        "apd_3d": 0.7997235937038443,
+        "oa": 0.8484254945852744,
+        "seconds": 1296.389249339234
+      },
+      {
+        "seq": "adt/Lite_release_recognition_WoodenSpoon_seq034_5.npz",
+        "aj_3d": 0.749402111372392,
+        "apd_3d": 0.8624967657233759,
+        "oa": 0.8783756898749567,
+        "seconds": 1176.1115748509765
       }
     ]
   },
@@ -303,25 +436,92 @@
       "omega-tapip3d": {
         "same_scene_seconds": 53.73878482496366,
         "matched_71_median_seconds": 53.83871339028701,
-        "shard_156_median_seconds": 52.52194956783205
+        "shard_156_median_seconds": 52.52194956783205,
+        "matched_12_median_seconds": 53.355929302750155,
+        "matched_12_total_seconds": 627.8765654396266
       },
       "omega-cotracker3": {
         "same_scene_seconds": 34.275063324254006,
         "matched_71_median_seconds": 34.49759891163558,
-        "shard_156_median_seconds": 34.21956454636529
+        "shard_156_median_seconds": 34.21956454636529,
+        "matched_12_median_seconds": 34.25794978486374,
+        "matched_12_total_seconds": 407.84520061919466
       },
       "omega-spatialtrackerv2": {
         "same_scene_seconds": 44.963614171836525,
         "matched_71_median_seconds": 44.37317084195092,
-        "shard_156_median_seconds": 44.04651046777144
+        "shard_156_median_seconds": 44.04651046777144,
+        "matched_12_median_seconds": 44.10646884562448,
+        "matched_12_total_seconds": 525.9773651291616
       },
       "asymstream-tier1": {
         "same_scene_seconds": 915.4930110783316,
         "matched_71_median_seconds": 928.7224502111785,
         "full_gate_head_calls": 1109,
         "full_gate_unique_query_frames": 257,
-        "full_gate_query_points": 777
+        "full_gate_query_points": 777,
+        "matched_12_median_seconds": 935.2782464090269,
+        "matched_12_total_seconds": 11094.712917254772
       }
+    },
+    "optimization_evidence": {
+      "same_scene_complete_clip": {
+        "sequence": "adt/Apartment_release_clean_seq136_2.npz",
+        "input_sha256": "b95dd297ad490143e464c8da47180f6cc64925ae6b73dbe9bc126ebc0213faed",
+        "gt_sha256": "d46974544170fc12f8842e81746fc3c78fa8ace416437bc542d8a051842bef41",
+        "plan_sha256": "bcf92e294634bb59de8ce8a5d5b8d0f8c8fd7e403246a4b4ac600cf12132327b",
+        "runtime_sha256": "a48ae5a86a8b23734d2d1de38d9331e668b1b9c68d2debaff8f34d07369e9714",
+        "reference_seconds": 1098.2643649079837,
+        "candidate_seconds": 915.4930110783316,
+        "elapsed_reduction_fraction": 0.16641835943112415,
+        "metric_deltas_fraction": {
+          "aj_3d": -2.7883831667463443e-05,
+          "apd_3d": -5.80434879672298e-05,
+          "oa": 0.0,
+          "aj_3d_reapp": 6.091989034417988e-05,
+          "apd_3d_reapp": 6.091989034417988e-05,
+          "oa_reapp": 0.0
+        },
+        "queries": 777,
+        "distinct_query_frames": 257,
+        "head_calls": 1109
+      },
+      "separate_tracking_head_probe": {
+        "sequence": "adt/Apartment_release_clean_seq131_1.npz",
+        "shape": [
+          1,
+          44,
+          64,
+          256,
+          256
+        ],
+        "one_anchor_median_seconds": 0.791086,
+        "one_anchor_repeat_median_seconds": 0.831655,
+        "two_anchor_batch_median_seconds": 1.8081445,
+        "two_anchor_parity": [
+          {
+            "equal": false,
+            "max": 10.46954345703125,
+            "p99_subsample": 0.36578369140625,
+            "changed": 45078658
+          },
+          {
+            "equal": false,
+            "max": 1.23018217086792,
+            "p99_subsample": 0.11972232908010483,
+            "changed": 23068286,
+            "visibility_changes_at_logit_0": 22216
+          },
+          {
+            "equal": false,
+            "max": 0.9118819236755371,
+            "p99_subsample": 0.07960814237594604,
+            "changed": 23068429
+          }
+        ]
+      },
+      "cpu_only_sparse_readout_evidence": "sparse_readout_cpu.json"
     }
-  }
+  },
+  "tier1_plan_sha256": "bcf92e294634bb59de8ce8a5d5b8d0f8c8fd7e403246a4b4ac600cf12132327b"
 }
