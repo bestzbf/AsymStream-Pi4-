@@ -1,6 +1,6 @@
 # B200 单卡全量评估
 
-全量按项目的八项评估协议执行。每次只租用一张空闲 B200，同一时间运行一个评估进程。输入使用长边 512 与完整时间序列。逐场景原子写入结果，后续运行从已完成的场景继续。 [项目评估协议](../../DATASETS_AND_PROTOCOLS.md)
+全量按项目的八项评估协议执行。原始基线任务按单卡单进程运行。新增 Row 5g 评测可在获分配的 B200 上按场景并行，每次前向使用一张卡。输入使用长边 512 与完整时间序列。逐场景原子写入结果，后续运行从已完成的场景继续。 [项目评估协议](../../DATASETS_AND_PROTOCOLS.md)
 
 | 数据集 | 本次范围 | 主要指标 |
 | --- | --- | --- |
@@ -67,6 +67,8 @@ Tier‑1 的单卡跟踪任务可用显存常驻缓冲区。B200 实测和复现
 | sintel | page4d | 21/21 | 0 | 13.0 | — | 0.1014 | 0.2253 | — | — |
 | sintel | monst3r | 21/21 | 0 | 18.5 | — | 0.1056 | 0.4161 | — | — |
 | pointodyssey_test | asymstream-tier1 | 13/13 | 0 | 4.9 | — | 0.1489 | 0.0627 | 51.03% | 77.43% |
+| pointodyssey_test | [row5g_target_surface](../row5g_refinements_20261201/b200_formal/README.md) | 13/13 | 0 | 5.1 | — | 0.0315 | 0.0413 | 51.83% | 78.67% |
+| pointodyssey_test | [row5g_po_static_visibility](../row5g_refinements_20261201/b200_formal/README.md) | 13/13 | 0 | 5.1 | — | 0.0315 | 0.0413 | 53.05% | 78.45% |
 | tapvid3d_pstudio | omega-tapip3d | 156/156 | 0 | 15.7 | — | — | — | 72.22% | 86.22% |
 | tapvid3d_adt | omega-tapip3d | 156/156 | 0 | 26.9 | — | — | — | 72.67% | 82.59% |
 | tapvid3d_drivetrack | omega-tapip3d | 56/56 | 0 | 19.6 | — | — | — | 77.79% | 86.45% |

@@ -1,4 +1,13 @@
 {
+  "pointodyssey/joint/ani2": {
+    "verified": true,
+    "joint_vs_paired": {
+      "identical_camera_poses": false,
+      "identical_2d": true,
+      "identical_joint_3d": false,
+      "identical_joint_vis": false
+    }
+  },
   "pointodyssey/surface/ani12_new_f": {
     "unchanged_query_anchor": true,
     "oa_delta": 0.0,
@@ -34,12 +43,109 @@
     "switched_with_gt_visible": 8133,
     "switched_with_gt_occluded": 7715
   },
+  "pointodyssey/surface/dancingroom1_3rd": {
+    "unchanged_query_anchor": true,
+    "oa_delta": 0.0,
+    "mte_2d_delta": 0.0,
+    "switched_with_gt_visible": 11091,
+    "switched_with_gt_occluded": 7909
+  },
+  "pointodyssey/surface/dancingroom1_3rd1": {
+    "unchanged_query_anchor": true,
+    "oa_delta": 0.0,
+    "mte_2d_delta": 0.0,
+    "switched_with_gt_visible": 2732,
+    "switched_with_gt_occluded": 7397
+  },
+  "pointodyssey/surface/dancingroom1_3rd2": {
+    "unchanged_query_anchor": true,
+    "oa_delta": 0.0,
+    "mte_2d_delta": 0.0,
+    "switched_with_gt_visible": 3218,
+    "switched_with_gt_occluded": 3385
+  },
+  "pointodyssey/surface/dancingroom3_3rd": {
+    "unchanged_query_anchor": true,
+    "oa_delta": 0.0,
+    "mte_2d_delta": 0.0,
+    "switched_with_gt_visible": 1900,
+    "switched_with_gt_occluded": 1081
+  },
   "pointodyssey/surface/egobody_egocentric": {
     "unchanged_query_anchor": true,
     "oa_delta": 0.0,
     "mte_2d_delta": 0.0,
     "switched_with_gt_visible": 1356,
     "switched_with_gt_occluded": 919
+  },
+  "pointodyssey/surface/seminar_g110_0315_3rd": {
+    "unchanged_query_anchor": true,
+    "oa_delta": 0.0,
+    "mte_2d_delta": 0.0,
+    "switched_with_gt_visible": 1304,
+    "switched_with_gt_occluded": 1875
+  },
+  "pointodyssey/surface/seminar_g110_0315_ego1": {
+    "unchanged_query_anchor": true,
+    "oa_delta": 0.0,
+    "mte_2d_delta": 0.0,
+    "switched_with_gt_visible": 881,
+    "switched_with_gt_occluded": 340
+  },
+  "pointodyssey/surface/seminar_g110_0315_ego2": {
+    "unchanged_query_anchor": true,
+    "oa_delta": 0.0,
+    "mte_2d_delta": 0.0,
+    "switched_with_gt_visible": 4761,
+    "switched_with_gt_occluded": 2939
+  },
+  "pointodyssey/visibility/ani12_new_f": {
+    "invariant_geometry_delta": 0.0,
+    "changed_visibility_decisions": 64704,
+    "visibility_changes_on_official_valid_mask": {
+      "gt_visible_lost": 31992,
+      "gt_visible_recovered": 696,
+      "false_visible_removed": 31558,
+      "false_visible_added": 458,
+      "valid_visible": 189119,
+      "valid_occluded": 149057
+    },
+    "following_first_64_frame_occlusion": {
+      "visible_count": 78244,
+      "visible_lost": 19190,
+      "visible_recovered": 190
+    },
+    "across_independent_forwards": {
+      "identical_camera_poses": false,
+      "identical_2d": true,
+      "identical_raw_3d": false,
+      "identical_raw_vis": true,
+      "identical_surface_3d": false
+    }
+  },
+  "pointodyssey/visibility/ani14_new_": {
+    "invariant_geometry_delta": 0.0,
+    "changed_visibility_decisions": 31572,
+    "visibility_changes_on_official_valid_mask": {
+      "gt_visible_lost": 12973,
+      "gt_visible_recovered": 1612,
+      "false_visible_removed": 15626,
+      "false_visible_added": 1312,
+      "valid_visible": 246619,
+      "valid_occluded": 202060
+    },
+    "following_first_64_frame_occlusion": {
+      "visible_count": 131455,
+      "visible_lost": 7813,
+      "visible_recovered": 1082
+    },
+    "across_independent_forwards": {
+      "identical_camera_poses": false,
+      "identical_2d": true,
+      "identical_raw_3d": false,
+      "identical_raw_vis": true,
+      "identical_surface_3d": false
+    }
   },
   "pointodyssey/visibility/ani2": {
     "invariant_geometry_delta": 0.0,
@@ -51,6 +157,35 @@
       "false_visible_added": 2815,
       "valid_visible": 181588,
       "valid_occluded": 184868
+    },
+    "following_first_64_frame_occlusion": {
+      "visible_count": 85993,
+      "visible_lost": 14074,
+      "visible_recovered": 448
+    },
+    "across_independent_forwards": {
+      "identical_camera_poses": false,
+      "identical_2d": true,
+      "identical_raw_3d": false,
+      "identical_raw_vis": true,
+      "identical_surface_3d": false
+    }
+  },
+  "pointodyssey/visibility/anima5_s": {
+    "invariant_geometry_delta": 0.0,
+    "changed_visibility_decisions": 73844,
+    "visibility_changes_on_official_valid_mask": {
+      "gt_visible_lost": 29576,
+      "gt_visible_recovered": 317,
+      "false_visible_removed": 43658,
+      "false_visible_added": 293,
+      "valid_visible": 129571,
+      "valid_occluded": 170205
+    },
+    "following_first_64_frame_occlusion": {
+      "visible_count": 108329,
+      "visible_lost": 26786,
+      "visible_recovered": 185
     },
     "across_independent_forwards": {
       "identical_camera_poses": false,
@@ -71,6 +206,107 @@
       "valid_visible": 398461,
       "valid_occluded": 369019
     },
+    "following_first_64_frame_occlusion": {
+      "visible_count": 223370,
+      "visible_lost": 3893,
+      "visible_recovered": 2445
+    },
+    "across_independent_forwards": {
+      "identical_camera_poses": false,
+      "identical_2d": true,
+      "identical_raw_3d": false,
+      "identical_raw_vis": true,
+      "identical_surface_3d": false
+    }
+  },
+  "pointodyssey/visibility/dancingroom1_3rd": {
+    "invariant_geometry_delta": 0.0,
+    "changed_visibility_decisions": 38078,
+    "visibility_changes_on_official_valid_mask": {
+      "gt_visible_lost": 8994,
+      "gt_visible_recovered": 6657,
+      "false_visible_removed": 14249,
+      "false_visible_added": 8178,
+      "valid_visible": 661936,
+      "valid_occluded": 445264
+    },
+    "following_first_64_frame_occlusion": {
+      "visible_count": 51093,
+      "visible_lost": 1066,
+      "visible_recovered": 1093
+    },
+    "across_independent_forwards": {
+      "identical_camera_poses": false,
+      "identical_2d": true,
+      "identical_raw_3d": false,
+      "identical_raw_vis": true,
+      "identical_surface_3d": false
+    }
+  },
+  "pointodyssey/visibility/dancingroom1_3rd1": {
+    "invariant_geometry_delta": 0.0,
+    "changed_visibility_decisions": 86219,
+    "visibility_changes_on_official_valid_mask": {
+      "gt_visible_lost": 13799,
+      "gt_visible_recovered": 4872,
+      "false_visible_removed": 53156,
+      "false_visible_added": 14272,
+      "valid_visible": 217653,
+      "valid_occluded": 704699
+    },
+    "following_first_64_frame_occlusion": {
+      "visible_count": 139482,
+      "visible_lost": 10038,
+      "visible_recovered": 3277
+    },
+    "across_independent_forwards": {
+      "identical_camera_poses": false,
+      "identical_2d": true,
+      "identical_raw_3d": false,
+      "identical_raw_vis": true,
+      "identical_surface_3d": false
+    }
+  },
+  "pointodyssey/visibility/dancingroom1_3rd2": {
+    "invariant_geometry_delta": 0.0,
+    "changed_visibility_decisions": 86150,
+    "visibility_changes_on_official_valid_mask": {
+      "gt_visible_lost": 28635,
+      "gt_visible_recovered": 3406,
+      "false_visible_removed": 50606,
+      "false_visible_added": 3496,
+      "valid_visible": 326700,
+      "valid_occluded": 489916
+    },
+    "following_first_64_frame_occlusion": {
+      "visible_count": 212375,
+      "visible_lost": 19029,
+      "visible_recovered": 2096
+    },
+    "across_independent_forwards": {
+      "identical_camera_poses": false,
+      "identical_2d": true,
+      "identical_raw_3d": false,
+      "identical_raw_vis": true,
+      "identical_surface_3d": false
+    }
+  },
+  "pointodyssey/visibility/dancingroom3_3rd": {
+    "invariant_geometry_delta": 0.0,
+    "changed_visibility_decisions": 15962,
+    "visibility_changes_on_official_valid_mask": {
+      "gt_visible_lost": 4507,
+      "gt_visible_recovered": 1925,
+      "false_visible_removed": 7731,
+      "false_visible_added": 1799,
+      "valid_visible": 142686,
+      "valid_occluded": 163410
+    },
+    "following_first_64_frame_occlusion": {
+      "visible_count": 38527,
+      "visible_lost": 1883,
+      "visible_recovered": 866
+    },
     "across_independent_forwards": {
       "identical_camera_poses": false,
       "identical_2d": true,
@@ -89,6 +325,83 @@
       "false_visible_added": 7428,
       "valid_visible": 175705,
       "valid_occluded": 118439
+    },
+    "following_first_64_frame_occlusion": {
+      "visible_count": 48462,
+      "visible_lost": 342,
+      "visible_recovered": 2116
+    },
+    "across_independent_forwards": {
+      "identical_camera_poses": false,
+      "identical_2d": true,
+      "identical_raw_3d": false,
+      "identical_raw_vis": true,
+      "identical_surface_3d": false
+    }
+  },
+  "pointodyssey/visibility/seminar_g110_0315_3rd": {
+    "invariant_geometry_delta": 0.0,
+    "changed_visibility_decisions": 39465,
+    "visibility_changes_on_official_valid_mask": {
+      "gt_visible_lost": 2393,
+      "gt_visible_recovered": 1334,
+      "false_visible_removed": 34858,
+      "false_visible_added": 880,
+      "valid_visible": 166606,
+      "valid_occluded": 480826
+    },
+    "following_first_64_frame_occlusion": {
+      "visible_count": 110942,
+      "visible_lost": 1930,
+      "visible_recovered": 1078
+    },
+    "across_independent_forwards": {
+      "identical_camera_poses": false,
+      "identical_2d": true,
+      "identical_raw_3d": false,
+      "identical_raw_vis": true,
+      "identical_surface_3d": false
+    }
+  },
+  "pointodyssey/visibility/seminar_g110_0315_ego1": {
+    "invariant_geometry_delta": 0.0,
+    "changed_visibility_decisions": 6259,
+    "visibility_changes_on_official_valid_mask": {
+      "gt_visible_lost": 3466,
+      "gt_visible_recovered": 497,
+      "false_visible_removed": 1838,
+      "false_visible_added": 458,
+      "valid_visible": 256653,
+      "valid_occluded": 393333
+    },
+    "following_first_64_frame_occlusion": {
+      "visible_count": 142523,
+      "visible_lost": 3124,
+      "visible_recovered": 216
+    },
+    "across_independent_forwards": {
+      "identical_camera_poses": false,
+      "identical_2d": true,
+      "identical_raw_3d": false,
+      "identical_raw_vis": true,
+      "identical_surface_3d": false
+    }
+  },
+  "pointodyssey/visibility/seminar_g110_0315_ego2": {
+    "invariant_geometry_delta": 0.0,
+    "changed_visibility_decisions": 15155,
+    "visibility_changes_on_official_valid_mask": {
+      "gt_visible_lost": 5039,
+      "gt_visible_recovered": 3483,
+      "false_visible_removed": 4106,
+      "false_visible_added": 2527,
+      "valid_visible": 362850,
+      "valid_occluded": 287390
+    },
+    "following_first_64_frame_occlusion": {
+      "visible_count": 214791,
+      "visible_lost": 4036,
+      "visible_recovered": 1622
     },
     "across_independent_forwards": {
       "identical_camera_poses": false,
@@ -157,6 +470,11 @@
       "valid_visible": 8564,
       "valid_occluded": 6078
     },
+    "following_first_64_frame_occlusion": {
+      "visible_count": 0,
+      "visible_lost": 0,
+      "visible_recovered": 0
+    },
     "across_independent_forwards": {
       "identical_camera_poses": true,
       "identical_2d": true,
@@ -176,6 +494,11 @@
       "valid_visible": 12959,
       "valid_occluded": 2176
     },
+    "following_first_64_frame_occlusion": {
+      "visible_count": 0,
+      "visible_lost": 0,
+      "visible_recovered": 0
+    },
     "across_independent_forwards": {
       "identical_camera_poses": true,
       "identical_2d": true,
@@ -194,6 +517,11 @@
       "false_visible_added": 500,
       "valid_visible": 9451,
       "valid_occluded": 5597
+    },
+    "following_first_64_frame_occlusion": {
+      "visible_count": 0,
+      "visible_lost": 0,
+      "visible_recovered": 0
     },
     "across_independent_forwards": {
       "identical_camera_poses": true,

@@ -4,7 +4,7 @@ All results below were executed directly on a single **NVIDIA RTX 3090 (24 GB)**
 
 ---
 
-## 1. PointOdyssey `test` (Full 13 Sequences, $T = 1,149\text{--}4,325$ frames, mean $2,292.23$ frames, total $29,499$ frames)
+## 1. PointOdyssey `test` (Full 13 Sequences, $T = 1,149\text{--}4,325$ frames, mean $2,292.23$ frames, total $29,799$ frames)
 
 | Method | OOM Rate ↓ | Peak VRAM (GiB) ↓ | FPS ↑ | ATE RMSE ↓ | AbsRel ↓ | $\delta < 1.25$ ↑ | AJ\_3D ↑ | APD\_3D ↑ | MTE\_3D ↓ | MTE\_2D ↓ | Survival\_2D ↑ | AJ\_3D\_reapp ↑ |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
