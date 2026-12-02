@@ -47,7 +47,7 @@ Tier‑1 的单卡跟踪任务可用显存常驻缓冲区。B200 实测和复现
 | tapvid3d_adt | 156 |
 | tapvid3d_drivetrack | 56 |
 
-按已归档的完整报告计，单卡补评进度为 P0 20/21 · P1 9/9 · P2 6/8。
+按已归档的完整报告计，单卡补评进度为 P0 20/21 · P1 9/9 · P2 7/8。
 
 旧版 ADT 归档 6 段，平均 69.9 分钟每段。同场景 AJ-3D 为 25.36% / 71.10%，APD-3D 为 63.06% / 83.30%，OA 为 52.92% / 93.50%（旧 Tier-1 / VGGT-Ω + TAPIP3D）。加速版独立计分。
 
@@ -71,6 +71,7 @@ Tier‑1 的单卡跟踪任务可用显存常驻缓冲区。B200 实测和复现
 | pointodyssey_test | [row5g_po_static_visibility](../row5g_refinements_20261201/b200_formal/README.md) | 13/13 | 0 | 5.1 | — | 0.0315 | 0.0413 | 53.05% | 78.45% |
 | tapvid3d_pstudio | omega-tapip3d | 156/156 | 0 | 15.7 | — | — | — | 72.22% | 86.22% |
 | tapvid3d_adt | omega-tapip3d | 156/156 | 0 | 26.9 | — | — | — | 72.67% | 82.59% |
+| tapvid3d_drivetrack | asymstream-tier1 | 56/56 | 0 | 5.8 | — | — | — | 76.94% | 81.93% |
 | tapvid3d_drivetrack | omega-tapip3d | 56/56 | 0 | 19.6 | — | — | — | 77.79% | 86.45% |
 | tapvid3d_pstudio | asymstream-tier1 | 156/156 | 0 | 4.9 | — | — | — | 73.25% | 87.40% |
 | tum_dynamics | pi4-joint | 4/4 | 0 | 49.7 | — | 0.0172 | 0.0592 | — | — |
