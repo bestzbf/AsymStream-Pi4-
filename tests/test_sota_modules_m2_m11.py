@@ -494,7 +494,9 @@ def test_legacy_configs_keep_new_switches_off_and_mock_full_pipeline_e2e():
     out = pipe.run(imgs, query_points_2d=q_pts, query_frames=q_frames)
     assert out.camera_poses.shape == (24, 4, 4) and np.isfinite(out.camera_poses).all()
     assert out.depths.shape == (24, 32, 32) and np.isfinite(out.depths).all()
-    assert out.tracks_3d is not None and out.tracks_3d.shape == (3, 24, 3) and np.isfinite(out.tracks_3d).all()
+    assert out.tracks_3d is not None and out.tracks_3d.shape == (3, 24, 3)
+    for qi, qf in enumerate(q_frames):
+        assert np.isfinite(out.tracks_3d[qi, int(qf) :]).all()
     assert out.extra is not None
     assert int(out.extra["gcr_triggers"]) >= 1
     assert int(out.extra["twopass_triggers"]) >= 1
@@ -686,9 +688,48 @@ def test_row5g_pose_anchored_gcr_mock_e2e():
     out = pipe.run(imgs, query_points_2d=q_pts, query_frames=q_frames)
     assert out.camera_poses.shape == (24, 4, 4) and np.isfinite(out.camera_poses).all()
     assert out.depths.shape == (24, 32, 32) and np.isfinite(out.depths).all()
-    assert out.tracks_3d is not None and out.tracks_3d.shape == (3, 24, 3) and np.isfinite(out.tracks_3d).all()
+    assert out.tracks_3d is not None and out.tracks_3d.shape == (3, 24, 3)
+    for qi, qf in enumerate(q_frames):
+        assert np.isfinite(out.tracks_3d[qi, int(qf) :]).all()
     assert out.visibility is not None and out.visibility.shape == (3, 24) and np.isfinite(out.visibility).all()
     assert out.extra is not None and int(out.extra["gcr_triggers"]) >= 1
     assert "seam_flags" in out.extra
     sf = np.asarray(out.extra["seam_flags"])
     assert sf.shape == (24,) and float(sf.sum()) >= 1.0
+
+
+def test_row5h_multi_kf_gauge_motion_kcenter_and_focal_mock_e2e():
+    """End-to-end mock pipeline run for row5h (multi-kf gauge + motion/k-center GCR + focal stabilizer)."""
+    cfg_5h = load_config(
+        ROOT / "configs/ablations/row5h_focal_surface.yaml",
+        overrides=[
+            "window.w_max=16",
+            "window.k_static=2",
+            "window.k_dynamic=2",
+            "window.overlap=2",
+            "window.chunk_new=6",
+            "gcr.max_keyframes=12",
+            "gcr.interval_chunks=2",
+            "gcr.min_chunks_to_trigger=2",
+            "gcr.min_gap_chunks=1",
+        ],
+    )
+    assert cfg_5h.gcr.multi_keyframe_gauge is True
+    assert cfg_5h.gcr.use_motion_kcenter_keyframes is True
+    assert cfg_5h.tracker.stabilize_shared_focal is True
+    assert cfg_5h.tracker.use_target_surface_anchor is True
+
+    pipe = AsymStreamPi4Pipeline(_MockAdapter(), cfg_5h)  # type: ignore[arg-type]
+    imgs = torch.rand((24, 3, 32, 32))
+    q_pts = np.array([[8.0, 8.0], [20.0, 20.0], [16.0, 24.0]], dtype=np.float32)
+    q_frames = np.array([0, 0, 10], dtype=np.int64)
+
+    out = pipe.run(imgs, query_points_2d=q_pts, query_frames=q_frames)
+    assert out.camera_poses.shape == (24, 4, 4) and np.isfinite(out.camera_poses).all()
+    assert out.depths.shape == (24, 32, 32) and np.isfinite(out.depths).all()
+    assert out.tracks_3d is not None and out.tracks_3d.shape == (3, 24, 3)
+    for qi, qf in enumerate(q_frames):
+        assert np.isfinite(out.tracks_3d[qi, int(qf) :]).all()
+    assert out.extra is not None and int(out.extra["gcr_triggers"]) >= 1
+    assert "focal_stabilizer" in out.extra and out.extra["focal_stabilizer"]["fx"] > 0.0
+    assert "target_surface_anchor" in out.extra

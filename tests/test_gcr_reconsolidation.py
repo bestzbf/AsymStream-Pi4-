@@ -274,3 +274,99 @@ def test_gcr_cross_frame_verifier_rejects_5deg_yaw_with_clean_local_pts():
     assert n_ok >= 32 and z_ok < 0.02 and cos_ok is not None and cos_ok > 0.97
     assert n_bad >= 16 and z_bad > 0.12 and cos_bad is not None and cos_bad < 0.70
     assert (z_bad > max(0.20, z_ok * 1.35 + 0.04)) or (cos_bad < cos_ok - 0.08 and cos_bad < 0.72)
+
+
+def test_multi_keyframe_gauge_resists_corrupted_frame0_and_static_camera():
+    from scipy.spatial.transform import Rotation
+
+    k = 12
+    src = np.repeat(np.eye(4, dtype=np.float64)[None], k, axis=0)
+    for i in range(k):
+        src[i, :3, :3] = Rotation.from_euler("xyz", [3.0 * i, -5.0 * i, 2.0 * i], degrees=True).as_matrix()
+        src[i, :3, 3] = np.array([0.25 * i, 0.05 * np.sin(i), 0.10 * i])
+
+    s_true = 1.4
+    r_true = Rotation.from_euler("xyz", [12.0, -25.0, 8.0], degrees=True).as_matrix()
+    t_true = np.array([0.8, -0.4, 1.2], dtype=np.float64)
+    tf_true = Sim3Transform(scale=s_true, rotation=r_true, translation=t_true)
+    dst = tf_true.apply_camera_poses(src)
+
+    # Severely corrupt frame 0 (simulating heavy foreground motion / blur on initial frame)
+    dst_corrupt = dst.copy()
+    r_bad = Rotation.from_euler("y", 20.0, degrees=True).as_matrix()
+    dst_corrupt[0, :3, :3] = r_bad @ dst_corrupt[0, :3, :3]
+    dst_corrupt[0, :3, 3] += np.array([0.6, -0.3, 0.4])
+
+    tf_est = AsymStreamPi4Pipeline._align_gcr_pose_gauge(src, dst_corrupt, s_gauge=s_true)
+    aligned = tf_est.apply_camera_poses(src)
+    # Clean keyframes 1..k-1 should recover exact target poses despite corrupted frame 0
+    pos_err = np.linalg.norm(aligned[1:, :3, 3] - dst[1:, :3, 3], axis=-1).max()
+    rot_err = np.max(np.abs(aligned[1:, :3, :3] - dst[1:, :3, :3]))
+    assert pos_err < 0.02, f"Expected robust multi-kf gauge to resist bad frame 0, got pos_err={pos_err}"
+    assert rot_err < 0.02, f"Expected robust rotation recovery, got rot_err={rot_err}"
+
+    # Purely stationary camera (zero translation) still recovers exact rotation via axis tripods
+    src_stat = np.repeat(np.eye(4, dtype=np.float64)[None], 6, axis=0)
+    dst_stat = tf_true.apply_camera_poses(src_stat)
+    tf_stat = AsymStreamPi4Pipeline._align_gcr_pose_gauge(src_stat, dst_stat, s_gauge=s_true)
+    assert np.allclose(tf_stat.rotation, r_true, atol=1e-4)
+    assert np.allclose(tf_stat.translation, t_true, atol=1e-4)
+
+
+def test_motion_kcenter_keyframes_concentrates_on_fast_pan_and_prefers_sharp_frames():
+    from scipy.spatial.transform import Rotation
+
+    t_end = 200
+    poses = np.repeat(np.eye(4, dtype=np.float64)[None], t_end, axis=0)
+    # Frames 0..119 stationary; frames 120..199 rapid pan + translation
+    for t in range(120, t_end):
+        frac = (t - 120) / 79.0
+        poses[t, :3, :3] = Rotation.from_euler("y", 90.0 * frac, degrees=True).as_matrix()
+        poses[t, :3, 3] = np.array([2.0 * frac, 0.0, 0.5 * frac])
+
+    dyn = np.zeros((t_end, 8, 8), dtype=np.float32)
+    conf = np.ones((t_end, 8, 8), dtype=np.float32)
+    # Even frames flat/blurred, odd frames sharp checkerboard
+    imgs = torch.full((t_end, 3, 32, 32), 0.5, dtype=torch.float32)
+    yy, xx = torch.meshgrid(torch.arange(32), torch.arange(32), indexing="ij")
+    checker = ((xx + yy) % 2).float()
+    imgs[1::2] = checker[None, None]
+
+    cfg_5g = load_config("/home/zbf/Desktop/codecode/configs/ablations/row5g_asymstream_pose_gcr.yaml")
+    cfg_5h = load_config("/home/zbf/Desktop/codecode/configs/ablations/row5h_asymstream_pose_gcr_v2.yaml")
+    assert cfg_5g.gcr.multi_keyframe_gauge is False
+    assert cfg_5g.gcr.use_motion_kcenter_keyframes is False
+    assert cfg_5h.gcr.multi_keyframe_gauge is True
+    assert cfg_5h.gcr.use_motion_kcenter_keyframes is True
+    assert cfg_5h.gcr.max_keyframes == 64
+
+    pipe_5g = AsymStreamPi4Pipeline(FrozenPi4Adapter(nn.Identity(), cfg_5g.asym_kv), cfg_5g)
+    pipe_5h = AsymStreamPi4Pipeline(FrozenPi4Adapter(nn.Identity(), cfg_5h.asym_kv), cfg_5h)
+
+    sel_5g = pipe_5g._select_gcr_keyframes({0: 0}, max_k=24, committed_end=t_end, global_dyn=dyn, global_conf=conf)
+    sel_5h = pipe_5h._select_gcr_keyframes(
+        {0: 0},
+        max_k=24,
+        committed_end=t_end,
+        global_dyn=dyn,
+        global_conf=conf,
+        global_poses=poses,
+        images_cpu=imgs,
+    )
+    assert len(sel_5h) <= 24 and 0 in sel_5h and (t_end - 1) in sel_5h
+    assert sel_5h == sorted(set(sel_5h))
+    # Motion-arc + k-center concentrates far more keyframes into the active [120, 199] pan segment
+    pan_5g = sum(1 for f in sel_5g if f >= 120)
+    pan_5h = sum(1 for f in sel_5h if f >= 120)
+    assert pan_5h > pan_5g + 4
+    # Interior frames selected by motion-arc prefer sharp odd frames over blurred even frames
+    interior_5h = [f for f in sel_5h if f not in {0, t_end - 1}]
+    sharp_ratio = sum(1 for f in interior_5h if f % 2 == 1) / max(len(interior_5h), 1)
+    assert sharp_ratio >= 0.65
+
+    # Verify Stable3R and row5h adapters are registered cleanly
+    from experiments_benchmark.matched_baseline_adapters import ADAPTERS
+
+    assert "asymstream-row5h" in ADAPTERS
+    assert "stable3r-full" in ADAPTERS
+    assert "stable3r-bounded" in ADAPTERS

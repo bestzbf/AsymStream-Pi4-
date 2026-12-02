@@ -1,0 +1,6 @@
+base: row5g_asymstream_pose_gcr.yaml
+name: row5h_asymstream_pose_gcr_v2
+gcr:
+  max_keyframes: 64
+  multi_keyframe_gauge: true
+  use_motion_kcenter_keyframes: true

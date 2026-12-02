@@ -124,6 +124,7 @@ class TrackerConfig:
     zbuf_rerank_tau: float = 0.15
     use_target_surface_anchor: bool = False
     po_static_visibility: bool = False
+    stabilize_shared_focal: bool = False
 
 
 @dataclass
@@ -192,6 +193,8 @@ class GCRConfig:
     surprise_thresh: float = 0.22
     use_pose_anchored_gcr: bool = False
     dense_uniform_keyframes: bool = False
+    multi_keyframe_gauge: bool = False
+    use_motion_kcenter_keyframes: bool = False
 
 
 @dataclass

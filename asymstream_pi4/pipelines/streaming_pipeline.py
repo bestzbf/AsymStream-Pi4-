@@ -10,6 +10,7 @@ import torch
 import torch.nn.functional as F
 
 from ..config import ExperimentConfig
+from ..geometry.focal_stabilizer import stabilize_tracks_shared_focal
 from ..geometry.target_surface import select_surface_tracks
 from ..geometry.sim3_stitcher import (
     DynamicMaskedSim3Stitcher,
@@ -20,6 +21,7 @@ from ..geometry.sim3_stitcher import (
     blend_se3_pose,
     compute_salad_root_scale,
     interpolate_sim3_keyframes,
+    solve_weighted_sim3,
     warp_trajectory_to_keyframe_poses,
 )
 from ..memory.anchor_manager import (
@@ -102,6 +104,98 @@ class AsymStreamPi4Pipeline:
         scores[fin] = sub_scores
         return scores
 
+    @staticmethod
+    def _frame_sharpness(images_cpu: Optional[torch.Tensor], frame_idx: int) -> float:
+        """Fast grayscale Laplacian-variance sharpness score (Stable3R/FrameVGGT-inspired)."""
+        if images_cpu is None or frame_idx < 0 or frame_idx >= len(images_cpu):
+            return 1.0
+        img = images_cpu[int(frame_idx)]
+        if img.ndim != 3 or img.shape[1] < 8 or img.shape[2] < 8:
+            return 1.0
+        stride = max(1, min(int(img.shape[1]), int(img.shape[2])) // 64)
+        sub = img[:, ::stride, ::stride].float()
+        gray = 0.299 * sub[0] + 0.587 * sub[1] + 0.114 * sub[2]
+        if gray.shape[0] < 3 or gray.shape[1] < 3:
+            return 1.0
+        lap = (
+            4.0 * gray[1:-1, 1:-1]
+            - gray[:-2, 1:-1]
+            - gray[2:, 1:-1]
+            - gray[1:-1, :-2]
+            - gray[1:-1, 2:]
+        )
+        val = float(lap.var().item())
+        return val if np.isfinite(val) and val >= 0.0 else 0.0
+
+    @staticmethod
+    def _align_gcr_pose_gauge(
+        src_poses_scaled: np.ndarray,
+        dst_poses: np.ndarray,
+        s_gauge: float,
+        weights: Optional[np.ndarray] = None,
+        irls_iters: int = 4,
+    ) -> Sim3Transform:
+        """Robust multi-keyframe camera-tripod SE(3) gauge alignment with fixed scale s_gauge.
+
+        Avoids single-frame f0 bias (e.g., blurred/dynamic frame 0) while staying full-rank
+        even for stationary or low-translation cameras via orthogonal camera-axis tripods.
+        """
+        src = np.asarray(src_poses_scaled, dtype=np.float64)
+        dst = np.asarray(dst_poses, dtype=np.float64)
+        k_num = min(len(src), len(dst))
+        if k_num == 0:
+            return Sim3Transform.identity()
+        valid = np.array(
+            [np.isfinite(src[i]).all() and np.isfinite(dst[i]).all() for i in range(k_num)],
+            dtype=bool,
+        )
+        idx = np.flatnonzero(valid)
+        if len(idx) == 0:
+            return Sim3Transform.identity()
+        if len(idx) == 1:
+            i0 = int(idx[0])
+            r_g = _orth_rot(dst[i0, :3, :3]) @ _orth_rot(src[i0, :3, :3]).T
+            t_g = dst[i0, :3, 3] - float(s_gauge) * (r_g @ src[i0, :3, 3])
+            return Sim3Transform(scale=float(s_gauge), rotation=r_g, translation=t_g)
+
+        src_v = src[idx]
+        dst_v = dst[idx]
+        c_src = src_v[:, :3, 3] * float(s_gauge)
+        c_dst = dst_v[:, :3, 3]
+        span = float(np.max(np.linalg.norm(c_dst - c_dst[0:1], axis=-1))) if len(c_dst) >= 2 else 0.0
+        arm = max(0.35 * span, 0.50)
+
+        # Build 4 correspondence points per keyframe: camera center + 3 orthogonal axis tips
+        pts_s = np.empty((len(idx), 4, 3), dtype=np.float64)
+        pts_d = np.empty((len(idx), 4, 3), dtype=np.float64)
+        pts_s[:, 0] = c_src
+        pts_d[:, 0] = c_dst
+        for a in range(3):
+            r_s = np.stack([_orth_rot(m[:3, :3])[:, a] for m in src_v], axis=0)
+            r_d = np.stack([_orth_rot(m[:3, :3])[:, a] for m in dst_v], axis=0)
+            pts_s[:, a + 1] = c_src + arm * r_s
+            pts_d[:, a + 1] = c_dst + arm * r_d
+
+        if weights is not None and len(weights) >= k_num:
+            base_w = np.clip(np.asarray(weights, dtype=np.float64)[idx], 0.05, 10.0)
+        else:
+            base_w = np.ones(len(idx), dtype=np.float64)
+
+        w_cur = base_w.copy()
+        tf = Sim3Transform.identity()
+        src_flat = pts_s.reshape(-1, 3)
+        dst_flat = pts_d.reshape(-1, 3)
+        for _ in range(max(1, int(irls_iters))):
+            w_flat = np.repeat(w_cur, 4)
+            tf = solve_weighted_sim3(src_flat, dst_flat, w_flat, fix_scale=True)
+            pred = tf.apply_points(src_flat).reshape(len(idx), 4, 3)
+            kf_err = np.linalg.norm(pred - pts_d, axis=-1).mean(axis=-1)
+            delta = max(float(np.median(kf_err)) * 1.5, 0.05)
+            huber = np.where(kf_err <= delta, 1.0, delta / np.maximum(kf_err, 1e-8))
+            w_cur = base_w * huber
+
+        return Sim3Transform(scale=float(s_gauge), rotation=_orth_rot(tf.rotation), translation=tf.translation)
+
     def _select_gcr_keyframes(
         self,
         chunk_keyframes: Dict[int, int],
@@ -109,6 +203,8 @@ class AsymStreamPi4Pipeline:
         committed_end: Optional[int] = None,
         global_dyn: Optional[np.ndarray] = None,
         global_conf: Optional[np.ndarray] = None,
+        global_poses: Optional[np.ndarray] = None,
+        images_cpu: Optional[torch.Tensor] = None,
     ) -> List[int]:
         """Select a bounded diverse subset R (|R| <= max_k) of keyframes for GCR."""
         max_k = max(2, int(max_k))
@@ -133,8 +229,6 @@ class AsymStreamPi4Pipeline:
                     return sorted({sel_sorted[0], sel_sorted[-1], *(mid[int(i)] for i in take)})
                 return sel_sorted
 
-            # Partition [0, t_end - 1] into `cap` temporal bins; pick lowest-dynamic highest-conf frame per bin
-            edges = np.linspace(0, t_end, cap + 1, dtype=np.int64)
             has_qual = (
                 global_dyn is not None
                 and global_conf is not None
@@ -142,6 +236,133 @@ class AsymStreamPi4Pipeline:
                 and global_conf.shape[0] >= t_end
             )
             tau_m = float(self.cfg.sim3.tau_motion)
+
+            def _frame_qual(cf: int) -> float:
+                if not has_qual:
+                    return 1.0
+                assert global_dyn is not None and global_conf is not None
+                return float((1.0 - np.mean(global_dyn[cf] > tau_m)) * np.mean(global_conf[cf]))
+
+            if (
+                self.cfg.gcr.use_motion_kcenter_keyframes
+                and global_poses is not None
+                and len(global_poses) >= t_end
+            ):
+                poses_sub = np.asarray(global_poses[:t_end], dtype=np.float64)
+                centers = poses_sub[:, :3, 3]
+                rots = poses_sub[:, :3, :3]
+                fin_p = np.isfinite(poses_sub).all(axis=(1, 2))
+                traj_span = (
+                    float(np.max(np.linalg.norm(centers[fin_p] - centers[fin_p][0:1], axis=-1)))
+                    if int(fin_p.sum()) >= 2
+                    else 0.0
+                )
+                norm_scale = max(traj_span * 0.25, 0.25)
+
+                # Cumulative motion arc-length (translation + rotation + small time floor)
+                step_m = np.full(t_end, 0.02, dtype=np.float64)
+                step_m[0] = 0.0
+                for t_i in range(1, t_end):
+                    if fin_p[t_i] and fin_p[t_i - 1]:
+                        dt_n = min(float(np.linalg.norm(centers[t_i] - centers[t_i - 1])) / norm_scale, 2.0)
+                        tr_r = float(np.trace(rots[t_i - 1].T @ rots[t_i]))
+                        ang = float(np.arccos(np.clip(0.5 * (tr_r - 1.0), -1.0, 1.0)))
+                        dr_n = min(ang / 0.25, 4.0)
+                        step_m[t_i] = dt_n + dr_n + 0.02
+                cum_m = np.cumsum(step_m)
+                total_m = float(cum_m[-1]) if t_end > 1 else 1.0
+
+                rem = cap - len(selected)
+                n_arc = rem if rem <= 4 else max(2, int(round(rem * 0.65)))
+                m_edges = np.linspace(0.0, total_m, n_arc + 1)
+                for b in range(n_arc):
+                    lo = int(np.searchsorted(cum_m, m_edges[b], side="left"))
+                    hi = int(np.searchsorted(cum_m, m_edges[b + 1], side="right"))
+                    lo = max(0, min(t_end - 1, lo))
+                    hi = max(lo + 1, min(t_end, hi))
+                    cands = (
+                        list(range(lo, hi))
+                        if (hi - lo) <= 8
+                        else np.linspace(lo, hi - 1, 8, dtype=np.int64).tolist()
+                    )
+                    sh_vals = [self._frame_sharpness(images_cpu, int(c)) for c in cands]
+                    sh_max = max(max(sh_vals), 1e-6)
+                    best_f = int(cands[0])
+                    best_sc = -1.0
+                    for cf_raw, sh_v in zip(cands, sh_vals):
+                        cf = int(cf_raw)
+                        sh_fac = 0.55 + 0.45 * (sh_v / sh_max) if images_cpu is not None else 1.0
+                        sc = _frame_qual(cf) * sh_fac
+                        if sc > best_sc:
+                            best_sc = sc
+                            best_f = cf
+                    if best_f not in selected and len(selected) < cap:
+                        selected.add(best_f)
+
+                # Fill remaining slots via Stable3R/FrameVGGT-inspired k-center farthest-first coverage
+                if len(selected) < cap:
+                    pool_raw = (
+                        list(range(t_end))
+                        if t_end <= 128
+                        else np.linspace(0, t_end - 1, 128, dtype=np.int64).tolist()
+                    )
+                    pool = [int(f) for f in sorted(set(pool_raw)) if int(f) not in selected and fin_p[int(f)]]
+                    if pool:
+                        q_pool = np.array([_frame_qual(f) for f in pool], dtype=np.float64)
+                        q_thr = 0.40 * float(np.median(q_pool))
+                        pool_hi = [f for f, q in zip(pool, q_pool) if q >= q_thr]
+                        if len(pool_hi) >= (cap - len(selected)):
+                            pool = pool_hi
+
+                        def _pose_sig(f: int) -> np.ndarray:
+                            pos_n = centers[f] / max(traj_span, 0.25)
+                            fwd = rots[f, :3, 2]
+                            vec = np.concatenate((pos_n, fwd), axis=0)
+                            return vec / max(float(np.linalg.norm(vec)), 1e-6)
+
+                        all_need = sorted(selected | set(pool))
+                        sigs = {f: _pose_sig(f) for f in all_need}
+                        protos: Dict[int, Optional[np.ndarray]] = {}
+                        proto_fn = getattr(self.adapter, "get_frame_dino_prototype", None)
+                        for f in all_need:
+                            p_t = proto_fn(f) if proto_fn is not None else None
+                            if p_t is not None:
+                                pn = (
+                                    p_t.detach().float().cpu().numpy()
+                                    if isinstance(p_t, torch.Tensor)
+                                    else np.asarray(p_t, dtype=np.float32)
+                                ).reshape(-1)
+                                pn = pn / max(float(np.linalg.norm(pn)), 1e-6)
+                                protos[f] = pn
+                            else:
+                                protos[f] = None
+
+                        def _pair_dist(fa: int, fb: int) -> float:
+                            dp = float(max(0.0, 1.0 - float(np.dot(sigs[fa], sigs[fb]))))
+                            pa, pb = protos.get(fa), protos.get(fb)
+                            if pa is not None and pb is not None and pa.shape == pb.shape:
+                                dd = float(max(0.0, 1.0 - float(np.dot(pa, pb))))
+                                return 0.60 * dp + 0.40 * dd
+                            return dp
+
+                        ref_list = sorted(selected)
+                        cand_set = list(pool)
+                        while len(selected) < cap and cand_set:
+                            best_f = cand_set[0]
+                            best_d = -1.0
+                            for cf in cand_set:
+                                min_d = min(_pair_dist(cf, rf) for rf in ref_list)
+                                if min_d > best_d:
+                                    best_d = min_d
+                                    best_f = cf
+                            selected.add(best_f)
+                            ref_list.append(best_f)
+                            cand_set.remove(best_f)
+
+                return sorted(selected)
+
+            # Legacy dense uniform temporal binning: pick lowest-dynamic highest-conf frame per bin
+            edges = np.linspace(0, t_end, cap + 1, dtype=np.int64)
             bin_picks: List[int] = []
             for b in range(cap):
                 lo = int(edges[b])
@@ -149,7 +370,6 @@ class AsymStreamPi4Pipeline:
                 if not has_qual or (hi - lo) <= 1:
                     pick_f = min(t_end - 1, (lo + hi - 1) // 2)
                 else:
-                    assert global_dyn is not None and global_conf is not None
                     # Subsample at most 8 candidates inside large bins for fast O(1) selection
                     cands = (
                         range(lo, hi)
@@ -160,7 +380,7 @@ class AsymStreamPi4Pipeline:
                     best_sc = -1.0
                     for cand_f in cands:
                         cf = int(cand_f)
-                        sc = float((1.0 - np.mean(global_dyn[cf] > tau_m)) * np.mean(global_conf[cf]))
+                        sc = _frame_qual(cf)
                         if sc > best_sc:
                             best_sc = sc
                             best_f = cf
@@ -422,6 +642,9 @@ class AsymStreamPi4Pipeline:
             # instead of noisy 1-frame pointmap refitting, while scaling per-frame dense depth cleanly.
             f0 = recon_frames[0]
             gauge_ratios: List[float] = []
+            valid_g_idx: List[int] = []
+            valid_g_frames: List[int] = []
+            valid_g_weights: List[float] = []
             for r_i, f in enumerate(recon_frames):
                 if f < committed_end:
                     rat = self._robust_static_depth_ratio(
@@ -434,12 +657,27 @@ class AsymStreamPi4Pipeline:
                     )
                     if rat is not None:
                         gauge_ratios.append(rat)
+                    valid_g_idx.append(r_i)
+                    valid_g_frames.append(f)
+                    stat_w = float(
+                        (1.0 - np.mean(global_dyn[f] > self.cfg.sim3.tau_motion))
+                        * np.mean(np.minimum(global_conf[f], recon_conf[r_i]))
+                    )
+                    valid_g_weights.append(max(stat_w, 0.05))
             s_gauge = float(np.clip(np.median(gauge_ratios), 0.1, 10.0)) if gauge_ratios else 1.0
-            r_gauge = _orth_rot(global_poses[f0, :3, :3]) @ _orth_rot(recon_poses_scaled[0, :3, :3]).T
-            t_gauge = global_poses[f0, :3, 3].astype(np.float64) - s_gauge * (
-                r_gauge @ recon_poses_scaled[0, :3, 3].astype(np.float64)
-            )
-            sim3_gauge = Sim3Transform(scale=s_gauge, rotation=r_gauge, translation=t_gauge)
+            if self.cfg.gcr.multi_keyframe_gauge and len(valid_g_idx) >= 2:
+                sim3_gauge = self._align_gcr_pose_gauge(
+                    recon_poses_scaled[valid_g_idx],
+                    global_poses[valid_g_frames],
+                    s_gauge=s_gauge,
+                    weights=np.asarray(valid_g_weights, dtype=np.float64),
+                )
+            else:
+                r_gauge = _orth_rot(global_poses[f0, :3, :3]) @ _orth_rot(recon_poses_scaled[0, :3, :3]).T
+                t_gauge = global_poses[f0, :3, 3].astype(np.float64) - s_gauge * (
+                    r_gauge @ recon_poses_scaled[0, :3, 3].astype(np.float64)
+                )
+                sim3_gauge = Sim3Transform(scale=s_gauge, rotation=r_gauge, translation=t_gauge)
             target_poses_all = sim3_gauge.apply_camera_poses(recon_poses_scaled)
             recon_world = sim3_gauge.apply_points(recon_world).astype(np.float32)
             target_local_all = (recon_local_scaled * s_gauge).astype(np.float32)
@@ -466,12 +704,65 @@ class AsymStreamPi4Pipeline:
             med_scene_z = max(float(np.median(scene_depths)) if scene_depths else 1.0, 0.25)
             low_parallax = (traj_span / med_scene_z) < 0.03
 
+            def _pair_rejected(
+                fa: int,
+                pose_a_old: np.ndarray,
+                pose_a_new: np.ndarray,
+                scale_a: float,
+                fb: int,
+                pose_b_new: np.ndarray,
+                scale_b: float,
+                min_old_covis: int = 32,
+            ) -> bool:
+                intr_b = self._estimate_pinhole_from_local_pts(global_local_pts[fb])
+                dino_a_fn = lambda xy, _fa=fa: self.adapter.sample_dino_at_pixels(_fa, xy, (height, width))
+                dino_b_fn = lambda xy, _fb=fb: self.adapter.sample_dino_at_pixels(_fb, xy, (height, width))
+                z_old, cos_old, n_old = self._verify_cross_frame_static_pair(
+                    pose_a_old,
+                    global_poses[fb],
+                    global_local_pts[fa],
+                    global_local_pts[fb],
+                    global_dyn[fa],
+                    global_dyn[fb],
+                    global_conf[fa],
+                    global_conf[fb],
+                    intr_b,
+                    tau_motion=self.cfg.sim3.tau_motion,
+                    dino_sampler_a=dino_a_fn,
+                    dino_sampler_b=dino_b_fn,
+                )
+                if n_old < min_old_covis:
+                    return False
+                z_new, cos_new, n_new = self._verify_cross_frame_static_pair(
+                    pose_a_new,
+                    pose_b_new,
+                    global_local_pts[fa] * scale_a,
+                    global_local_pts[fb] * scale_b,
+                    global_dyn[fa],
+                    global_dyn[fb],
+                    global_conf[fa],
+                    global_conf[fb],
+                    intr_b,
+                    tau_motion=self.cfg.sim3.tau_motion,
+                    dino_sampler_a=dino_a_fn,
+                    dino_sampler_b=dino_b_fn,
+                )
+                if n_new < max(8, int(0.15 * n_old)):
+                    return True
+                if n_new >= 16 and np.isfinite(z_new) and np.isfinite(z_old):
+                    if z_new > max(0.20, z_old * 1.35 + 0.04):
+                        return True
+                if cos_old is not None and cos_new is not None:
+                    if cos_new < cos_old - 0.08 and cos_new < 0.72:
+                        return True
+                return False
+
             for r_i, f in enumerate(recon_frames):
                 if f >= committed_end:
                     continue
                 if not (np.isfinite(target_poses_all[r_i]).all() and np.isfinite(global_poses[f]).all()):
                     continue
-                if r_i == 0:
+                if r_i == 0 and not self.cfg.gcr.multi_keyframe_gauge:
                     accepted_frames.append(f)
                     accepted_targets.append(target_poses_all[r_i])
                     accepted_scales.append(1.0)
@@ -487,9 +778,19 @@ class AsymStreamPi4Pipeline:
                     tau_motion=self.cfg.sim3.tau_motion,
                 )
                 if s_f is None:
+                    if r_i == 0:
+                        accepted_frames.append(f)
+                        accepted_targets.append(target_poses_all[r_i])
+                        accepted_scales.append(1.0)
+                        accepted_r_pos[f] = r_i
                     continue
                 scale_log_diff = abs(float(np.log(max(s_f, 1e-6))))
                 if rel_res > max_res or scale_log_diff > max_log_s:
+                    if r_i == 0:
+                        accepted_frames.append(f)
+                        accepted_targets.append(target_poses_all[r_i])
+                        accepted_scales.append(1.0)
+                        accepted_r_pos[f] = r_i
                     continue
                 s_eff = 1.0 if (low_parallax or static_ratio < 0.12) else float(s_f)
 
@@ -498,45 +799,44 @@ class AsymStreamPi4Pipeline:
                     f_prev = accepted_frames[-1]
                     p_prev_tgt = accepted_targets[-1]
                     s_prev = accepted_scales[-1]
-                    intr_b = self._estimate_pinhole_from_local_pts(global_local_pts[f])
-                    dino_a_fn = lambda xy, _fa=f_prev: self.adapter.sample_dino_at_pixels(_fa, xy, (height, width))
-                    dino_b_fn = lambda xy, _fb=f: self.adapter.sample_dino_at_pixels(_fb, xy, (height, width))
-                    z_old, cos_old, n_old = self._verify_cross_frame_static_pair(
-                        global_poses[f_prev],
-                        global_poses[f],
-                        global_local_pts[f_prev],
-                        global_local_pts[f],
-                        global_dyn[f_prev],
-                        global_dyn[f],
-                        global_conf[f_prev],
-                        global_conf[f],
-                        intr_b,
-                        tau_motion=self.cfg.sim3.tau_motion,
-                        dino_sampler_a=dino_a_fn,
-                        dino_sampler_b=dino_b_fn,
-                    )
-                    z_new, cos_new, n_new = self._verify_cross_frame_static_pair(
-                        p_prev_tgt,
-                        target_poses_all[r_i],
-                        global_local_pts[f_prev] * s_prev,
-                        global_local_pts[f] * s_eff,
-                        global_dyn[f_prev],
-                        global_dyn[f],
-                        global_conf[f_prev],
-                        global_conf[f],
-                        intr_b,
-                        tau_motion=self.cfg.sim3.tau_motion,
-                        dino_sampler_a=dino_a_fn,
-                        dino_sampler_b=dino_b_fn,
-                    )
-                    # Reject if proposed pose destroys co-visibility, breaks depth agreement, or breaks DINO alignment
-                    if n_old >= 32 and n_new < max(8, int(0.15 * n_old)):
-                        continue
-                    if n_new >= 16 and np.isfinite(z_new) and np.isfinite(z_old):
-                        if z_new > max(0.20, z_old * 1.35 + 0.04):
+                    if self.cfg.gcr.multi_keyframe_gauge:
+                        rej = _pair_rejected(
+                            f_prev,
+                            global_poses[f_prev],
+                            p_prev_tgt,
+                            s_prev,
+                            f,
+                            target_poses_all[r_i],
+                            s_eff,
+                            min_old_covis=24,
+                        )
+                        # Prevent cascade rejection when an intermediate frame was skipped during rapid pan
+                        if rej and r_i > 0 and (r_i - accepted_r_pos[f_prev]) > 1:
+                            f_imm = recon_frames[r_i - 1]
+                            if f_imm < committed_end and np.isfinite(target_poses_all[r_i - 1]).all():
+                                rej = _pair_rejected(
+                                    f_imm,
+                                    global_poses[f_imm],
+                                    target_poses_all[r_i - 1],
+                                    1.0,
+                                    f,
+                                    target_poses_all[r_i],
+                                    s_eff,
+                                    min_old_covis=24,
+                                )
+                        if rej:
                             continue
-                    if cos_old is not None and cos_new is not None:
-                        if cos_new < cos_old - 0.08 and cos_new < 0.72:
+                    else:
+                        if _pair_rejected(
+                            f_prev,
+                            global_poses[f_prev],
+                            p_prev_tgt,
+                            s_prev,
+                            f,
+                            target_poses_all[r_i],
+                            s_eff,
+                            min_old_covis=32,
+                        ):
                             continue
 
                 accepted_frames.append(f)
@@ -1368,6 +1668,8 @@ class AsymStreamPi4Pipeline:
                         committed_end=prev_end,
                         global_dyn=global_dyn,
                         global_conf=global_conf,
+                        global_poses=global_poses,
+                        images_cpu=images_cpu,
                     )
                     gcr_res = self._run_bidirectional_gcr(
                         images_cpu=images_cpu,
@@ -1405,6 +1707,8 @@ class AsymStreamPi4Pipeline:
                 committed_end=t_len,
                 global_dyn=global_dyn,
                 global_conf=global_conf,
+                global_poses=global_poses,
+                images_cpu=images_cpu,
             )
             gcr_res = self._run_bidirectional_gcr(
                 images_cpu=images_cpu,
@@ -1470,6 +1774,24 @@ class AsymStreamPi4Pipeline:
                 global_local_pts, global_conf, self._estimate_pinhole_from_local_pts,
             )
 
+        focal_stats = None
+        if (
+            self.cfg.tracker.stabilize_shared_focal
+            and has_tracks
+            and out_2d is not None
+            and out_3d is not None
+        ):
+            out_3d, focal_stats = stabilize_tracks_shared_focal(
+                tracks_2d=out_2d,
+                tracks_3d=out_3d,
+                camera_poses=global_poses,
+                local_points=global_local_pts,
+                dynamic_mask=global_dyn,
+                confidence=global_conf,
+                query_frames=query_frames,
+                tau_motion=self.cfg.sim3.tau_motion,
+            )
+
         # 6. Tier 2 Cross-Chunk Parallel-Scan 3D N2N SSM + Z-Buffer Refiner
         if (
             (self.cfg.tracker.po_static_visibility or (self.cfg.ssm_refiner.enabled and self.ssm_refiner is not None))
@@ -1521,6 +1843,8 @@ class AsymStreamPi4Pipeline:
         if has_tracks:
             if surface_stats is not None:
                 extra["target_surface_anchor"] = surface_stats
+            if focal_stats is not None:
+                extra["focal_stabilizer"] = focal_stats
             if dino_cos_origin is not None:
                 extra["dino_cos_origin"] = dino_cos_origin
             if dino_cos_refresh is not None:

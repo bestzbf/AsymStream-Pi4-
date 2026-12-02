@@ -392,12 +392,61 @@ def monst3r(root, _):
     return infer, "MonST3R with upstream SEA-RAFT/SAM2 and 300-iteration global alignment"
 
 
+def stable3r_adapter(memory_mode="full", mid_mem=16, sparse_mem=4, anchor_gap=50):
+    def build(root, _):
+        sys.path[:0] = [str(root / "sources/stable3r")]
+        from stable3r.models.inference import MemoryConfig, infer as stable3r_infer
+        from stable3r.models.loader import load_stable3r
+
+        weights = root / "weights/stable3r"
+        if not weights.exists():
+            weights = root / "weights/Stable3R"
+        model = load_stable3r(weights, device="cuda", backend="reference")
+        mem_cfg = (
+            MemoryConfig(mid_mem=int(mid_mem), sparse_mem=int(sparse_mem), anchor_gap_G=int(anchor_gap))
+            if memory_mode == "bounded"
+            else None
+        )
+
+        def infer(rgb, query_xy, query_t):
+            if query_xy is not None:
+                raise ValueError("Stable3R is a geometry-only adapter (no point tracking head)")
+            h, w = map(int, rgb.shape[-2:])
+            h14 = max(14, (h // 14) * 14)
+            w14 = max(14, (w // 14) * 14)
+            frames = rgb
+            if (h14, w14) != (h, w):
+                frames = F.interpolate(rgb.float(), size=(h14, w14), mode="bilinear", align_corners=False)
+            out = stable3r_infer(
+                model,
+                frames,
+                memory_mode=memory_mode,
+                memory=mem_cfg,
+                return_stacked=True,
+                autocast_dtype=torch.bfloat16,
+            )
+            return pose_depth(out["camera_poses"][0], out["local_points"][0, ..., 2], (h, w))
+
+        desc = (
+            f"Stable3R (NeurIPS 2026, Pi3 lookahead) bounded memory mid={mid_mem}, sparse={sparse_mem}, gap={anchor_gap}"
+            if memory_mode == "bounded"
+            else "Stable3R (NeurIPS 2026, Pi3 lookahead) full-memory streaming reference backend"
+        )
+        return infer, desc
+
+    return build
+
+
 ADAPTERS = {
     "pi4-joint": pi4_joint,
     "asymstream-tier1": asymstream_tier1,
     "asymstream-row5g": asymstream_from_config(
         "configs/ablations/row5g_asymstream_pose_gcr.yaml",
         "AsymStream-Pi4 row5g Pose-Anchored GCR + clean Sim(3); frozen Pi4 weights",
+    ),
+    "asymstream-row5h": asymstream_from_config(
+        "configs/ablations/row5h_asymstream_pose_gcr_v2.yaml",
+        "AsymStream-Pi4 row5h multi-keyframe gauge + motion/k-center GCR; frozen Pi4 weights",
     ),
     "asymstream-row6d": asymstream_from_config(
         "configs/ablations/row6d_asymstream_gcr_ssm.yaml",
@@ -407,6 +456,8 @@ ADAPTERS = {
         "configs/ablations/row6e_asymstream_gcr_ssm_v2.yaml",
         "AsymStream-Pi4 row6e Pose-Anchored GCR + Tier-2 v2 (propagated Z-buf, 2D reproj, unified vis_prior)",
     ),
+    "stable3r-full": stable3r_adapter("full"),
+    "stable3r-bounded": stable3r_adapter("bounded", mid_mem=16, sparse_mem=4, anchor_gap=50),
     "streamvggt": streaming_vggt("streamvggt"),
     "infinitevggt": streaming_vggt("infinitevggt"),
     "cut3r": cut3r,

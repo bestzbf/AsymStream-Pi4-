@@ -1,0 +1,5 @@
+base: row5h_asymstream_pose_gcr_v2.yaml
+name: row5h_focal_surface
+tracker:
+  use_target_surface_anchor: true
+  stabilize_shared_focal: true
