@@ -15,6 +15,7 @@
 ## 多机高显存评测与外部基线整理包
 所有用于**高显存服务器跑原始 $\pi^4$ 大显存上界**、**外部对比方法统一评测**以及**双机实测汇总**归档在 [`experiments_benchmark/`](experiments_benchmark/README.md)：
 * [`experiments_benchmark/README.md`](experiments_benchmark/README.md) — 高显存服务器复现指南。
+* [`experiments_benchmark/MULTI_SERVER_SCHEDULE.md`](experiments_benchmark/MULTI_SERVER_SCHEDULE.md) — **三机（B200 + 双卡 RTX 5090 + RTX 3090）实时任务分工、5090 本地磁盘 `<100 GiB` 审计与 GitHub 里程碑自动同步总表**。
 * [`experiments_benchmark/B200_EXTERNAL_PLAN.md`](experiments_benchmark/B200_EXTERNAL_PLAN.md) — 双机（RTX 3090 + B200）严格零重复分工与 P0/P1/P2 执行清单。
 * [`experiments_benchmark/results/b200_full_single_gpu_20261128/README.md`](experiments_benchmark/results/b200_full_single_gpu_20261128/README.md) — B200 单卡全量评估与外部基线实时结果总表。
 * [`experiments_benchmark/RESULTS_SUMMARY.md`](experiments_benchmark/RESULTS_SUMMARY.md) — RTX 3090 消融与基准汇总。

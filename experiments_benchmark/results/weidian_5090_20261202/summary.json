@@ -1,0 +1,31 @@
+{
+  "updated_utc": "2026-12-02T10:23:21Z",
+  "live_5090": {
+    "reachable": true,
+    "gpus": [
+      "0, 6091 MiB, 32607 MiB, 31 %",
+      "1, 6091 MiB, 32607 MiB, 23 %"
+    ],
+    "project_local_nvme_gib": 14.01,
+    "local_nvme_breakdown_gib": {
+      "/mnt/zbf": 1.9,
+      "/home/v6-5090/.conda/envs/pi4_stream": 11.71,
+      "/home/v6-5090/.cache/torch": 0.02,
+      "/home/v6-5090/.cache/huggingface": 0.37,
+      "/home/v6-5090/.triton": 0.01
+    },
+    "local_nvme_budget_gib": 100,
+    "within_100gib_budget": true,
+    "root_avail_gib": 136,
+    "gpu0_tail": [
+      "[2026-12-02 10:14:48] [GPU 0] [START] config=row5g_asymstream_pose_gcr dataset=tapvid3d_pstudio split=test"
+    ],
+    "gpu1_tail": [
+      "[2026-12-02 10:14:48] [GPU 1] [START] config=row5g_focal_surface dataset=tapvid3d_pstudio split=test"
+    ]
+  },
+  "completed": {
+    "gpu0": [],
+    "gpu1": []
+  }
+}

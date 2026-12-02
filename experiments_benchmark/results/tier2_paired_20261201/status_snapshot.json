@@ -1,0 +1,46 @@
+{
+  "updated_utc": "2026-12-02T10:23:21Z",
+  "tier2_paired_20261201": {
+    "state": "running",
+    "stage": "full_cache_stereo4d_train",
+    "updated_utc": "2026-12-02T04:42:45+00:00",
+    "completed_stages": [
+      "full_cache_dynamic_replica_train",
+      "full_cache_pointodyssey_train",
+      "full_cache_pointodyssey_val",
+      "gpu_preflight",
+      "pilot_cache_dynamic_replica_train",
+      "pilot_cache_pointodyssey_train",
+      "pilot_cache_pointodyssey_val",
+      "pilot_cache_stereo4d_train",
+      "pilot_train_control",
+      "pilot_train_trusted",
+      "pilot_validation"
+    ],
+    "full_cache_train_npz": 278,
+    "full_cache_val_npz": 15,
+    "stereo4d_cache_progress": "128/293",
+    "stereo4d_done": 128,
+    "stereo4d_total": 293,
+    "arms": [
+      "control",
+      "trusted",
+      "trusted_without_drift"
+    ],
+    "full_epochs": 30,
+    "selection": null,
+    "heldout_selected_arm": null,
+    "heldout_reused_teacher": null,
+    "heldout_paired_means": null,
+    "pstudio_transfer_status": null
+  },
+  "light_3090": {
+    "completed": [],
+    "pending": [
+      "row3_masked_sim3:sintel",
+      "row4_hybrid_window:sintel",
+      "row5g_mkgauge:sintel",
+      "row4_hybrid_window:bonn"
+    ]
+  }
+}
