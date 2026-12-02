@@ -23,6 +23,7 @@ The reference backend runs in BF16. Full uses the complete history. Bounded reta
 | tum_long | stable3r-bounded | 2/2 | 0 | 0.081573 | 0.043721 |
 | sintel | stable3r-full | 21/21 | 0 | 0.076658 | 0.271797 |
 | sintel | stable3r-bounded | 21/21 | 0 | 0.105095 | 0.273195 |
+| tum_dynamics | stable3r-full | 0/4 | 4 | — | — |
 | tum_dynamics | stable3r-bounded | 4/4 | 0 | 0.040848 | 0.066706 |
 
 Tables include completed dataset–method groups. Means for groups with OOM use the scored sequences. [Per-sequence results and input fingerprints](results.json) · [Benchmark code](https://github.com/bestzbf/AsymStream-Pi4-/tree/970da4498722dede5b37f5087d6a0cfc42c5b9e0)
