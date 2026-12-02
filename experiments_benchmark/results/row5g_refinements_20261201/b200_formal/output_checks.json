@@ -1,10 +1,31 @@
 {
+  "pointodyssey/surface/ani12_new_f": {
+    "unchanged_query_anchor": true,
+    "oa_delta": 0.0,
+    "mte_2d_delta": 0.0,
+    "switched_with_gt_visible": 3973,
+    "switched_with_gt_occluded": 2114
+  },
+  "pointodyssey/surface/ani14_new_": {
+    "unchanged_query_anchor": true,
+    "oa_delta": 0.0,
+    "mte_2d_delta": 0.0,
+    "switched_with_gt_visible": 4446,
+    "switched_with_gt_occluded": 3269
+  },
   "pointodyssey/surface/ani2": {
     "unchanged_query_anchor": true,
     "oa_delta": 0.0,
     "mte_2d_delta": 0.0,
     "switched_with_gt_visible": 1788,
     "switched_with_gt_occluded": 2459
+  },
+  "pointodyssey/surface/anima5_s": {
+    "unchanged_query_anchor": true,
+    "oa_delta": 0.0,
+    "mte_2d_delta": 0.0,
+    "switched_with_gt_visible": 838,
+    "switched_with_gt_occluded": 1428
   },
   "pointodyssey/surface/cab_e_3rd": {
     "unchanged_query_anchor": true,
@@ -19,6 +40,63 @@
     "mte_2d_delta": 0.0,
     "switched_with_gt_visible": 1356,
     "switched_with_gt_occluded": 919
+  },
+  "pointodyssey/visibility/ani2": {
+    "invariant_geometry_delta": 0.0,
+    "changed_visibility_decisions": 65383,
+    "visibility_changes_on_official_valid_mask": {
+      "gt_visible_lost": 23789,
+      "gt_visible_recovered": 1401,
+      "false_visible_removed": 35872,
+      "false_visible_added": 2815,
+      "valid_visible": 181588,
+      "valid_occluded": 184868
+    },
+    "across_independent_forwards": {
+      "identical_camera_poses": false,
+      "identical_2d": true,
+      "identical_raw_3d": false,
+      "identical_raw_vis": true,
+      "identical_surface_3d": false
+    }
+  },
+  "pointodyssey/visibility/cab_e_3rd": {
+    "invariant_geometry_delta": 0.0,
+    "changed_visibility_decisions": 27431,
+    "visibility_changes_on_official_valid_mask": {
+      "gt_visible_lost": 4573,
+      "gt_visible_recovered": 4874,
+      "false_visible_removed": 10538,
+      "false_visible_added": 7446,
+      "valid_visible": 398461,
+      "valid_occluded": 369019
+    },
+    "across_independent_forwards": {
+      "identical_camera_poses": false,
+      "identical_2d": true,
+      "identical_raw_3d": false,
+      "identical_raw_vis": true,
+      "identical_surface_3d": false
+    }
+  },
+  "pointodyssey/visibility/egobody_egocentric": {
+    "invariant_geometry_delta": 0.0,
+    "changed_visibility_decisions": 15937,
+    "visibility_changes_on_official_valid_mask": {
+      "gt_visible_lost": 2641,
+      "gt_visible_recovered": 3588,
+      "false_visible_removed": 2280,
+      "false_visible_added": 7428,
+      "valid_visible": 175705,
+      "valid_occluded": 118439
+    },
+    "across_independent_forwards": {
+      "identical_camera_poses": false,
+      "identical_2d": true,
+      "identical_raw_3d": false,
+      "identical_raw_vis": true,
+      "identical_surface_3d": false
+    }
   },
   "pointodyssey_prefix/joint/ani2": {
     "verified": true,
