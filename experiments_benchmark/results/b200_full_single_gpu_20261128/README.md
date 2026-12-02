@@ -56,6 +56,8 @@ Tier‑1 的单卡跟踪任务可用显存常驻缓冲区。B200 实测和复现
 | sintel | asymstream-tier1 | 21/21 | 0 | 3.2 | — | 0.0867 | 0.2246 | — | — |
 | tum_dynamics | asymstream-tier1 | 4/4 | 0 | 5.0 | — | 0.0599 | 0.0666 | — | — |
 | bonn | asymstream-tier1 | 8/8 | 0 | 5.0 | — | 0.1662 | 0.0805 | — | — |
+| tum_long | asymstream-row5g | 2/2 | 0 | 5.5 | — | 0.0144 | 0.0301 | — | — |
+| tum_long | asymstream-row5h | 2/2 | 0 | 5.7 | — | 0.0148 | 0.0304 | — | — |
 | tum_long | asymstream-tier1 | 2/2 | 0 | 5.0 | — | 0.0822 | 0.0448 | — | — |
 | tum_long | [asymstream-row5g](../row5g_refinements_20261201/b200_formal/README.md) | 2/2 | 0 | 5.5 | — | 0.0144 | 0.0301 | — | — |
 | pointodyssey_sample | asymstream-tier1 | 2/2 | 0 | 4.9 | — | 0.1534 | 0.0527 | 49.58% | 82.00% |
@@ -124,3 +126,5 @@ ADT 的 VGGT-Ω + CoTracker3 与已归档的 VGGT-Ω + TAPIP3D 使用相同的 1
 [冻结清单与完整逐场景结果](coverage.json)
 
 <!-- single-gpu-status-end -->
+
+[Row 5h 配对结果及 Stable3R 两种记忆配置](../b200_row5h_stable3r_20261202/README.md)

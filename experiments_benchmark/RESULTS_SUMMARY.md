@@ -63,3 +63,5 @@ Key takeaways:
 
 - **Phase-1 Composite Winner** (`results/best_tier1_config.txt`): **`row5d_asymstream_wave1_gcr_2pass.yaml`**
 - **Pending Automatic Runs on RTX 3090**: `row5d` on full `PointOdyssey test`, multi-domain Tier-2 (`row6` SSM + `row6b` GatedDeltaNet + `row6c` winner+DeltaNet) across `PointOdyssey test`, `TAPVid-3D PStudio` (156 seqs), and `MPI-Sintel`.
+
+The matched B200 geometry tables report full-scene Row 5h and Row 5g comparisons and the two Stable3R memory modes. [B200 geometry results](results/b200_row5h_stable3r_20261202/README.md)
