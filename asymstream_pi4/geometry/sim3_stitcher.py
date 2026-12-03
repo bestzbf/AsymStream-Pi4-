@@ -318,6 +318,110 @@ class Sim3PoseGraphOptimizer:
         }
 
 
+def filter_pcm_consistent_loop_edges(
+    chunk_sim3_init: Sequence[Sim3Transform],
+    loop_edges: Sequence[Sim3Edge],
+    min_clique_size: int = 2,
+    max_rot_deg: float = 12.0,
+    max_scale_log: float = 0.15,
+    max_trans_ratio: float = 0.15,
+    max_trans_floor: float = 2.5,
+    chunk_centers: Optional[Sequence[np.ndarray]] = None,
+) -> Tuple[List[Sim3Edge], Dict[str, float]]:
+    """Pairwise Consistent Measurement (PCM) max-clique filter on Sim(3) loop edges.
+
+    Eliminates perceptual-aliasing false loop closures (e.g. repetitive Gothic arches where a
+    feed-forward 3D model hallucinates high-confidence false overlap) by requiring mutual
+    Sim(3) cycle consistency across at least `min_clique_size` loop edges:
+        C_ab = T_loop_a^{-1} o (T_init[src_a]^{-1} o T_init[src_b])
+               o T_loop_b o (T_init[dst_b]^{-1} o T_init[dst_a]) ~= I
+    """
+    m = len(loop_edges)
+    if m == 0:
+        return [], {"raw_loops": 0.0, "pcm_kept": 0.0, "max_clique": 0.0}
+    if m < int(min_clique_size):
+        return [], {"raw_loops": float(m), "pcm_kept": 0.0, "max_clique": float(m)}
+
+    n_nodes = len(chunk_sim3_init)
+    # Precompute cumulative odometry arc length between nodes for adaptive translation tolerance
+    cum_arc = np.zeros(max(1, n_nodes), dtype=np.float64)
+    for k in range(1, n_nodes):
+        if chunk_centers is not None and k < len(chunk_centers):
+            p_cur = np.asarray(chunk_centers[k], dtype=np.float64)
+            p_prev = np.asarray(chunk_centers[k - 1], dtype=np.float64)
+        else:
+            p_cur = np.asarray(chunk_sim3_init[k].translation, dtype=np.float64)
+            p_prev = np.asarray(chunk_sim3_init[k - 1].translation, dtype=np.float64)
+        cum_arc[k] = cum_arc[k - 1] + float(np.linalg.norm(p_cur - p_prev))
+
+    def _arc_dist(u: int, v: int) -> float:
+        lo, hi = min(max(0, u), n_nodes - 1), min(max(0, v), n_nodes - 1)
+        return float(cum_arc[hi] - cum_arc[lo])
+
+    adj: List[set[int]] = [set() for _ in range(m)]
+    max_rot_rad = float(np.deg2rad(max_rot_deg))
+    for a in range(m):
+        ea = loop_edges[a]
+        if not (0 <= ea.src < n_nodes and 0 <= ea.dst < n_nodes):
+            continue
+        ta_s_inv = chunk_sim3_init[ea.src].inverse()
+        ta_d = chunk_sim3_init[ea.dst]
+        ea_inv = ea.rel_sim3.inverse()
+        for b in range(a + 1, m):
+            eb = loop_edges[b]
+            if not (0 <= eb.src < n_nodes and 0 <= eb.dst < n_nodes):
+                continue
+            if ea.src == eb.src and ea.dst == eb.dst:
+                continue
+            odom_src = ta_s_inv.compose(chunk_sim3_init[eb.src])
+            odom_dst = chunk_sim3_init[eb.dst].inverse().compose(ta_d)
+            cycle = ea_inv.compose(odom_src).compose(eb.rel_sim3).compose(odom_dst)
+
+            rot_rad = float(np.linalg.norm(Rotation.from_matrix(_orth_rot(cycle.rotation)).as_rotvec()))
+            scale_err = abs(float(np.log(max(float(cycle.scale), 1e-6))))
+            # Evaluate physical cycle translation displacement in world units at node ea.dst
+            t_err_world = float(np.linalg.norm(cycle.translation)) * float(chunk_sim3_init[ea.dst].scale)
+            local_arc = _arc_dist(ea.src, eb.src) + _arc_dist(ea.dst, eb.dst)
+            trans_tol = max(float(max_trans_floor), float(max_trans_ratio) * local_arc)
+
+            if rot_rad <= max_rot_rad and scale_err <= float(max_scale_log) and t_err_world <= trans_tol:
+                adj[a].add(b)
+                adj[b].add(a)
+
+    # Exact Bron-Kerbosch maximum clique (m <= 24 => < 0.1 ms)
+    best_clique: List[int] = []
+
+    def _bron_kerbosch(r_set: List[int], p_set: set[int], x_set: set[int]) -> None:
+        nonlocal best_clique
+        if len(r_set) + len(p_set) <= len(best_clique):
+            return
+        if not p_set and not x_set:
+            if len(r_set) > len(best_clique):
+                best_clique = list(r_set)
+            return
+        union_px = p_set | x_set
+        pivot = max(union_px, key=lambda u: len(adj[u] & p_set))
+        for v in list(p_set - adj[pivot]):
+            _bron_kerbosch(r_set + [v], p_set & adj[v], x_set & adj[v])
+            p_set.remove(v)
+            x_set.add(v)
+
+    _bron_kerbosch([], set(range(m)), set())
+    if len(best_clique) < int(min_clique_size):
+        return [], {
+            "raw_loops": float(m),
+            "pcm_kept": 0.0,
+            "max_clique": float(len(best_clique)),
+        }
+    best_clique.sort()
+    kept = [loop_edges[i] for i in best_clique]
+    return kept, {
+        "raw_loops": float(m),
+        "pcm_kept": float(len(kept)),
+        "max_clique": float(len(best_clique)),
+    }
+
+
 def solve_weighted_sim3(
     src: np.ndarray,
     dst: np.ndarray,

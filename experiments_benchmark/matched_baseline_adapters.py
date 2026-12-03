@@ -456,6 +456,10 @@ ADAPTERS = {
         "configs/ablations/row5i_long_horizon_loop_pgo.yaml",
         "AsymStream-Pi4 row5i hierarchical co-visible submap GCR + Pi4 loop-subwindow Sim(3) PGO + batched point_head",
     ),
+    "asymstream-row5j": asymstream_from_config(
+        "configs/ablations/row5j_3d_covis_pcm_pgo.yaml",
+        "AsymStream-Pi4 row5j 3D-frustum-only co-visibility GCR gate + odometry-radius & PCM cycle-consistent Sim(3) loop PGO",
+    ),
     "asymstream-row7a": asymstream_from_config(
         "configs/ablations/row7a_latent_adapter_no_gcr.yaml",
         "AsymStream-Pi4 Route B row7a O(1) LatentRecurrentCrossChunkAdapter + clean Sim(3) (GCR OFF)",

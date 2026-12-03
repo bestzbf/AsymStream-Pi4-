@@ -20,6 +20,7 @@ from ..geometry.sim3_stitcher import (
     _orth_rot,
     blend_se3_pose,
     compute_salad_root_scale,
+    filter_pcm_consistent_loop_edges,
     interpolate_sim3_keyframes,
     solve_weighted_sim3,
     warp_trajectory_to_keyframe_poses,
@@ -655,12 +656,18 @@ class AsymStreamPi4Pipeline:
 
             max_long_cos = -1.0
             max_3d_covis = 0
+            min_end_dist = float("inf")
             for fa in pick_e:
                 pa = self.adapter.get_frame_dino_prototype(fa)
                 loc_a = _scaled_local(fa)
+                ca = global_poses[fa, :3, 3].astype(np.float64)
                 for fb in pick_l:
                     if fb == fa:
                         continue
+                    cb = global_poses[fb, :3, 3].astype(np.float64)
+                    d_ab = float(np.linalg.norm(cb - ca))
+                    if d_ab < min_end_dist:
+                        min_end_dist = d_ab
                     pb = self.adapter.get_frame_dino_prototype(fb)
                     if pa is not None and pb is not None:
                         c_val = float(np.clip(np.dot(pa, pb), -1.0, 1.0))
@@ -682,16 +689,26 @@ class AsymStreamPi4Pipeline:
                     )
                     if n_cov > max_3d_covis:
                         max_3d_covis = int(n_cov)
-            if (
-                max_3d_covis < int(self.cfg.gcr.global_covis_min_3d_pts)
-                and max_long_cos < float(self.cfg.gcr.global_covis_cos_thresh)
-            ):
+            fail_3d = max_3d_covis < int(self.cfg.gcr.global_covis_min_3d_pts)
+            fail_cos = max_long_cos < float(self.cfg.gcr.global_covis_cos_thresh)
+            fail_dist = False
+            if self.cfg.gcr.max_endpoint_dist_depth_ratio > 0.0 and np.isfinite(min_end_dist):
+                z_samples = [
+                    float(np.nanmedian(_scaled_local(f)[..., 2]))
+                    for f in (pick_e[:2] + pick_l[:2])
+                    if np.isfinite(global_local_pts[f, ..., 2]).any()
+                ]
+                med_z_sub = max(float(np.median(z_samples)) if z_samples else 1.0, 0.5)
+                fail_dist = (min_end_dist / med_z_sub) > float(self.cfg.gcr.max_endpoint_dist_depth_ratio)
+            skip_submap = (fail_3d or fail_dist) if self.cfg.gcr.require_3d_covis_only else (fail_3d and fail_cos)
+            if skip_submap:
                 return {
                     "applied": 0.0,
                     "accepted_kfs": 0.0,
                     "skipped_global_covis": 1.0,
                     "max_long_cos": float(max_long_cos),
                     "max_3d_covis": float(max_3d_covis),
+                    "min_end_dist": float(min_end_dist) if np.isfinite(min_end_dist) else -1.0,
                 }
 
         imgs_r = images_cpu[recon_frames].unsqueeze(0).to(self.device)
@@ -1352,6 +1369,8 @@ class AsymStreamPi4Pipeline:
         gcr_skipped_global_covis = 0
         gcr_rejected_rpe_guard = 0
         loop_candidates_tried = 0
+        loop_skipped_radius = 0
+        pcm_kept_edges = 0
         twopass_count = 0
         surprise_ema = 0.0
         latent_state: Optional[torch.Tensor] = None
@@ -1720,13 +1739,35 @@ class AsymStreamPi4Pipeline:
                     for src_c, _cos_s in loop_hits:
                         if num_loop_edges >= int(self.cfg.sim3.loop_max_total_edges):
                             break
+                        src_flist = chunk_frames_map.get(src_c, [])
+                        dst_flist = chunk_frames_map.get(chunk_idx, [])
+                        if (
+                            self.cfg.sim3.loop_spatial_radius_ratio > 0.0
+                            and src_flist
+                            and dst_flist
+                        ):
+                            sf_m = src_flist[len(src_flist) // 2]
+                            df_m = dst_flist[len(dst_flist) // 2]
+                            lo_f, hi_f = min(sf_m, df_m), max(sf_m, df_m)
+                            c_path = global_poses[lo_f : hi_f + 1, :3, 3].astype(np.float64)
+                            path_l = float(np.linalg.norm(np.diff(c_path, axis=0), axis=1).sum()) if len(c_path) > 1 else 0.0
+                            d_cur = float(
+                                np.linalg.norm(
+                                    global_poses[df_m, :3, 3].astype(np.float64)
+                                    - global_poses[sf_m, :3, 3].astype(np.float64)
+                                )
+                            )
+                            max_rad = max(float(self.cfg.sim3.loop_spatial_radius_ratio) * path_l, 4.0)
+                            if d_cur > max_rad:
+                                loop_skipped_radius += 1
+                                continue
                         loop_candidates_tried += 1
                         loop_edge = self._verify_loop_closure_subwindow(
                             images_cpu=images_cpu,
                             src_chunk=src_c,
                             dst_chunk=chunk_idx,
-                            src_frames=chunk_frames_map.get(src_c, []),
-                            dst_frames=chunk_frames_map.get(chunk_idx, []),
+                            src_frames=src_flist,
+                            dst_frames=dst_flist,
                             global_poses=global_poses,
                             global_local_pts=global_local_pts,
                             global_conf=global_conf,
@@ -2202,10 +2243,37 @@ class AsymStreamPi4Pipeline:
                 if gcr_res.get("rejected_rpe_guard", 0.0) > 0.5:
                     gcr_rejected_rpe_guard += 1
 
-        # 5. Global Sim(3) Pose-Graph Optimization over loop-closed chunks
+        # 5. Global Sim(3) Pose-Graph Optimization over PCM-verified loop-closed chunks
         pg_stats: Dict[str, float] = {"init_cost": 0.0, "final_cost": 0.0, "iters": 0.0}
         want_pgo = self.cfg.sim3.enable_pose_graph_opt or self.cfg.sim3.enable_loop_subwindow_pgo
-        if want_pgo and num_loop_edges > 0 and chunk_idx >= 3:
+        active_pg_edges: List[Sim3Edge] = list(pose_graph_edges)
+        effective_loop_count = num_loop_edges
+        if want_pgo and num_loop_edges > 0 and self.cfg.sim3.enable_pcm_loop_filter:
+            seq_edges = [e for e in pose_graph_edges if abs(e.dst - e.src) == 1]
+            raw_loops = [e for e in pose_graph_edges if abs(e.dst - e.src) > 1]
+            ch_centers = [
+                global_poses[chunk_keyframes[k], :3, 3].astype(np.float64)
+                if k in chunk_keyframes and 0 <= chunk_keyframes[k] < t_len
+                else np.asarray(chunk_sim3_init[k].translation, dtype=np.float64)
+                for k in range(len(chunk_sim3_init))
+            ]
+            kept_loops, _pcm_stats = filter_pcm_consistent_loop_edges(
+                chunk_sim3_init=chunk_sim3_init,
+                loop_edges=raw_loops,
+                min_clique_size=int(self.cfg.sim3.pcm_min_clique_size),
+                max_rot_deg=float(self.cfg.sim3.pcm_max_rot_deg),
+                max_scale_log=float(self.cfg.sim3.pcm_max_scale_log),
+                max_trans_ratio=float(self.cfg.sim3.pcm_max_trans_ratio),
+                max_trans_floor=float(self.cfg.sim3.pcm_max_trans_floor),
+                chunk_centers=ch_centers,
+            )
+            pcm_kept_edges = len(kept_loops)
+            effective_loop_count = pcm_kept_edges
+            active_pg_edges = seq_edges + kept_loops
+        else:
+            pcm_kept_edges = num_loop_edges
+
+        if want_pgo and effective_loop_count > 0 and chunk_idx >= 3:
             pg_huber = (
                 float(self.cfg.sim3.pose_graph_huber_delta)
                 if self.cfg.sim3.enable_loop_subwindow_pgo
@@ -2216,7 +2284,7 @@ class AsymStreamPi4Pipeline:
                 huber_delta=pg_huber,
                 normalize_translation=bool(self.cfg.sim3.pose_graph_normalize_trans),
             )
-            opt_nodes, pg_stats = pg_opt.optimize(chunk_sim3_init, pose_graph_edges)
+            opt_nodes, pg_stats = pg_opt.optimize(chunk_sim3_init, active_pg_edges)
             if self.cfg.sim3.enable_loop_subwindow_pgo:
                 # Smooth ray-invariant trajectory warp anchored at every chunk keyframe (zero seam jumps)
                 pg_kfs: List[int] = []
@@ -2359,7 +2427,9 @@ class AsymStreamPi4Pipeline:
         elapsed = time.perf_counter() - t0
         extra: Dict[str, object] = {
             "num_loop_edges": num_loop_edges,
+            "loop_edges_pcm_kept": pcm_kept_edges,
             "loop_candidates_tried": loop_candidates_tried,
+            "loop_skipped_radius": loop_skipped_radius,
             "pg_init_cost": pg_stats["init_cost"],
             "pg_final_cost": pg_stats["final_cost"],
             "ttt_beta_mean": float(np.mean(ttt_betas)) if ttt_betas else 1.0,

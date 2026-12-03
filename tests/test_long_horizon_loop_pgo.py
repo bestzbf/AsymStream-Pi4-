@@ -328,3 +328,168 @@ def test_row5i_v2_config_enables_all_three_outdoor_fixes() -> None:
     assert cfg.gcr.require_global_covis is True
     assert cfg.gcr.verify_local_rpe_guard is True
     assert cfg.gcr.pair_covis_cos_thresh <= 0.60
+
+
+def test_pcm_rejects_15_aliased_gothic_arches_and_keeps_3_true_loops() -> None:
+    """Christ Church stress test: PCM max-clique drops 15/15 false aliased edges and keeps 3/3 true loops."""
+    from scipy.spatial.transform import Rotation
+    from asymstream_pi4.geometry.sim3_stitcher import (
+        Sim3Edge,
+        Sim3PoseGraphOptimizer,
+        Sim3Transform,
+        filter_pcm_consistent_loop_edges,
+        solve_weighted_sim3,
+    )
+
+    n_nodes = 80
+    radius = 48.0
+    angles = np.linspace(0.0, 2.0 * np.pi, n_nodes, endpoint=False)
+    gt_centers = np.stack([radius * np.cos(angles), np.zeros(n_nodes), radius * np.sin(angles)], axis=1)
+    gt_nodes = [
+        Sim3Transform(1.0, Rotation.from_euler("y", -a).as_matrix(), gt_centers[k])
+        for k, a in enumerate(angles)
+    ]
+
+    cur = gt_nodes[0]
+    init_nodes = [cur]
+    for k in range(1, n_nodes):
+        true_rel = gt_nodes[k - 1].inverse().compose(gt_nodes[k])
+        noisy_rel = Sim3Transform(
+            scale=true_rel.scale * float(np.exp(0.0015)),
+            rotation=true_rel.rotation @ Rotation.from_euler("y", np.deg2rad(0.18)).as_matrix(),
+            translation=true_rel.translation,
+        )
+        cur = cur.compose(noisy_rel)
+        init_nodes.append(cur)
+
+    seq_edges = [
+        Sim3Edge(src=k - 1, dst=k, rel_sim3=init_nodes[k - 1].inverse().compose(init_nodes[k]), weight=1.0)
+        for k in range(1, n_nodes)
+    ]
+
+    # 3 genuine loop-return constraints near the end of the 300m loop
+    true_pairs = [(0, 75), (2, 77), (4, 79)]
+    true_edges = [
+        Sim3Edge(src=s, dst=d, rel_sim3=gt_nodes[s].inverse().compose(gt_nodes[d]), weight=2.0)
+        for s, d in true_pairs
+    ]
+
+    # 15 hallucinated perceptual-aliasing edges across opposite sides of the quad (40-170 deg yaw, 20-70m wrong!)
+    rng = np.random.default_rng(123)
+    false_edges = []
+    for k in range(15):
+        s = int(rng.integers(0, 35))
+        d = int(rng.integers(s + 14, 74))
+        bad_rot = Rotation.from_euler("y", float(rng.uniform(0.6, 2.8))).as_matrix()
+        bad_t = rng.normal(0.0, 25.0, size=3)
+        false_edges.append(
+            Sim3Edge(src=s, dst=d, rel_sim3=Sim3Transform(scale=float(rng.uniform(0.8, 1.25)), rotation=bad_rot, translation=bad_t), weight=2.0)
+        )
+
+    mixed_loops = false_edges + true_edges
+    kept, stats = filter_pcm_consistent_loop_edges(
+        chunk_sim3_init=init_nodes,
+        loop_edges=mixed_loops,
+        min_clique_size=2,
+        max_rot_deg=12.0,
+        max_scale_log=0.15,
+        max_trans_ratio=0.15,
+        max_trans_floor=2.5,
+    )
+    assert stats["raw_loops"] == 18.0
+    assert len(kept) == 3
+    assert {(e.src, e.dst) for e in kept} == set(true_pairs)
+
+    # Optimizing ONLY with PCM-kept edges collapses 9.26m drift -> <0.10m ATE!
+    opt = Sim3PoseGraphOptimizer(max_iters=30, huber_delta=3.0, normalize_translation=True)
+    opt_nodes, _ = opt.optimize(init_nodes, seq_edges + kept)
+    est = np.stack([n.translation for n in opt_nodes], axis=0)
+    tf = solve_weighted_sim3(est, gt_centers, np.ones(n_nodes))
+    sim3_ate = float(np.sqrt(np.mean(np.sum((tf.apply_points(est) - gt_centers) ** 2, axis=1))))
+    assert sim3_ate < 0.10
+
+
+def test_pcm_returns_zero_edges_when_only_aliased_outliers_exist() -> None:
+    """When ONLY false aliased arches exist (no true loop), PCM returns 0 edges -> zero trajectory folding."""
+    from scipy.spatial.transform import Rotation
+    from asymstream_pi4.geometry.sim3_stitcher import Sim3Edge, Sim3Transform, filter_pcm_consistent_loop_edges
+
+    n_nodes = 50
+    init_nodes = [
+        Sim3Transform(1.0, np.eye(3), np.array([float(k * 4.0), 0.0, 0.0]))
+        for k in range(n_nodes)
+    ]
+    rng = np.random.default_rng(99)
+    outliers = [
+        Sim3Edge(
+            src=int(k),
+            dst=int(k + 15 + (k % 7)),
+            rel_sim3=Sim3Transform(
+                scale=1.0,
+                rotation=Rotation.from_euler("y", float(rng.uniform(0.5, 2.9))).as_matrix(),
+                translation=rng.normal(0.0, 20.0, size=3),
+            ),
+            weight=2.0,
+        )
+        for k in range(12)
+    ]
+    kept, stats = filter_pcm_consistent_loop_edges(init_nodes, outliers, min_clique_size=2)
+    assert kept == []
+    assert stats["pcm_kept"] == 0.0
+
+
+def test_row5j_3d_covis_only_blocks_100m_corridor_even_with_identical_dino_prototypes() -> None:
+    """Even if all frames have cos == 1.0 (identical Gothic arches!), Row 5j skips 100m corridor via 3D-only gate."""
+    import torch
+    from asymstream_pi4.config import load_config
+    from asymstream_pi4.pipelines.streaming_pipeline import AsymStreamPi4Pipeline
+
+    class _CountingAdapter:
+        def __init__(self):
+            self.proto = np.ones(16, dtype=np.float32) / 4.0  # cos == 1.0 between ALL frames!
+            self.geo_calls = 0
+
+        def get_frame_dino_prototype(self, idx: int):
+            return self.proto
+
+        def run_geometry(self, *args, **kwargs):
+            self.geo_calls += 1
+            raise AssertionError("Row 5j must skip zero-3D-covisibility corridor even when DINO cos == 1.0!")
+
+    cfg = load_config(ROOT / "configs/ablations/row5j_3d_covis_pcm_pgo.yaml")
+    assert cfg.gcr.require_3d_covis_only is True
+    assert cfg.sim3.enable_pcm_loop_filter is True
+    assert cfg.sim3.loop_spatial_radius_ratio > 0.0
+
+    t_len, h, w = 12, 32, 32
+    adapter = _CountingAdapter()
+    pipe = AsymStreamPi4Pipeline(adapter, cfg)
+
+    poses = np.repeat(np.eye(4, dtype=np.float32)[None], t_len, axis=0)
+    for i in range(t_len):
+        poses[i, 2, 3] = float(i * 10.0)  # 110 m corridor -> zero 3D frustum overlap
+    local_pts = np.zeros((t_len, h, w, 3), dtype=np.float32)
+    local_pts[..., 2] = 5.0
+    world_pts = local_pts.copy()
+    conf = np.ones((t_len, h, w), dtype=np.float32)
+    dyn = np.zeros((t_len, h, w), dtype=np.float32)
+
+    res = pipe._run_bidirectional_gcr(
+        images_cpu=torch.zeros(t_len, 3, h, w),
+        recon_frames=list(range(t_len)),
+        committed_end=t_len,
+        global_poses=poses,
+        global_local_pts=local_pts,
+        global_world_pts=world_pts,
+        global_conf=conf,
+        global_dyn=dyn,
+        chunk_keyframes={0: 0},
+        out_3d=None,
+        ref_3d=None,
+        height=h,
+        width=w,
+        use_static_bank=False,
+    )
+    assert res["applied"] == 0.0
+    assert res["skipped_global_covis"] == 1.0
+    assert adapter.geo_calls == 0

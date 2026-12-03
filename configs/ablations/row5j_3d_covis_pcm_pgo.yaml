@@ -1,0 +1,25 @@
+# Row 5j: Aliasing-Immune Long-Horizon 4D Streaming
+# Solves the "Feed-Forward 3D Hallucination Aliasing Trap" exposed on Oxford Christ Church-05 (674c3dc):
+#   1) Pure 3D-Frustum Co-Visibility GCR Gate (NO mean-DINO cosine bypass; skips 100m corridors in ~1ms, keeps 2x-4x indoor room gains)
+#   2) Odometry-Prior Spatial Radius Gate + Pairwise Cycle-Consistent (PCM) Max-Clique Sim(3) Loop Filter (rejects aliased Gothic arches)
+#   3) Clean anchor coverage threshold (anchor_inject_min_cov=0.25) preserving 5.33m open-loop baseline
+base: row5i_long_horizon_loop_pgo.yaml
+name: row5j_3d_covis_pcm_pgo
+window:
+  anchor_inject_cos_thresh: 0.72
+  anchor_inject_min_cov: 0.25
+sim3:
+  loop_spatial_radius_ratio: 0.22
+  enable_pcm_loop_filter: true
+  pcm_min_clique_size: 2
+  pcm_max_rot_deg: 12.0
+  pcm_max_scale_log: 0.15
+  pcm_max_trans_ratio: 0.15
+  pcm_max_trans_floor: 2.5
+  loop_subwindow_edge_weight: 2.0
+gcr:
+  require_global_covis: true
+  require_3d_covis_only: true
+  global_covis_min_3d_pts: 24
+  max_endpoint_dist_depth_ratio: 2.5
+  verify_local_rpe_guard: true

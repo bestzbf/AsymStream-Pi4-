@@ -265,7 +265,9 @@ def row5g(args, rgb, wh, out, timer, scratch):
     out.append(output.camera_poses, points=output.local_points)
     diag_keys = (
         "num_loop_edges",
+        "loop_edges_pcm_kept",
         "loop_candidates_tried",
+        "loop_skipped_radius",
         "gcr_triggers",
         "gcr_skipped_global_covis",
         "gcr_rejected_rpe_guard",
