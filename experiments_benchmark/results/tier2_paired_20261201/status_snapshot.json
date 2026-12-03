@@ -1,9 +1,9 @@
 {
-  "updated_utc": "2026-12-03T12:28:47Z",
+  "updated_utc": "2026-12-03T12:48:58Z",
   "tier2_paired_20261201": {
     "state": "running",
-    "stage": "full_train_trusted",
-    "updated_utc": "2026-12-03T09:05:07+00:00",
+    "stage": "full_train_trusted_without_drift",
+    "updated_utc": "2026-12-03T12:46:28+00:00",
     "resume_at_local": null,
     "resume_at_utc": null,
     "completed_stages": [
@@ -12,6 +12,9 @@
       "full_cache_pointodyssey_val",
       "full_cache_stereo4d_train",
       "full_train_control",
+      "full_train_trusted",
+      "full_validation_best_loss_diagnostic",
+      "full_validation_gt_priority",
       "gpu_preflight",
       "pilot_cache_dynamic_replica_train",
       "pilot_cache_pointodyssey_train",
