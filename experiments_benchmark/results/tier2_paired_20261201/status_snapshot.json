@@ -1,9 +1,9 @@
 {
-  "updated_utc": "2026-12-03T16:10:01Z",
+  "updated_utc": "2026-12-03T16:30:13Z",
   "tier2_paired_20261201": {
     "state": "running",
-    "stage": "full_train_trusted_without_drift",
-    "updated_utc": "2026-12-03T12:46:28+00:00",
+    "stage": "pstudio_transfer",
+    "updated_utc": "2026-12-03T16:25:21+00:00",
     "resume_at_local": null,
     "resume_at_utc": null,
     "completed_stages": [
@@ -13,7 +13,9 @@
       "full_cache_stereo4d_train",
       "full_train_control",
       "full_train_trusted",
+      "full_train_trusted_without_drift",
       "full_validation_best_loss_diagnostic",
+      "full_validation_drift_ablation",
       "full_validation_gt_priority",
       "gpu_preflight",
       "pilot_cache_dynamic_replica_train",
@@ -35,10 +37,27 @@
       "trusted_without_drift"
     ],
     "full_epochs": 30,
-    "selection": null,
-    "heldout_selected_arm": null,
-    "heldout_reused_teacher": null,
-    "heldout_paired_means": null,
+    "selection": {
+      "arm": "teacher",
+      "checkpoint": null,
+      "sha256": null,
+      "config": "/home/zbf/Desktop/codecode-worktrees/tier2-paired-20261201/configs/ablations/row5g_asymstream_pose_gcr.yaml",
+      "config_file_sha256": "8539ee6aa5081106d54797bc7f58ac8a2ef28c881e0244117850d913c29f1bfc",
+      "validation_only": true,
+      "val_scenes": 15,
+      "reason": "no learned variant passed all gates",
+      "utc": "2026-12-03T16:22:21+00:00"
+    },
+    "heldout_selected_arm": "teacher",
+    "heldout_reused_teacher": true,
+    "heldout_paired_means": {
+      "aj_3d": 0.0,
+      "apd_3d": 0.0,
+      "oa": 0.0,
+      "aj_3d_reapp": 0.0,
+      "survival_3d": 0.0,
+      "mte_3d": 0.0
+    },
     "pstudio_transfer_status": null
   },
   "light_3090": {
