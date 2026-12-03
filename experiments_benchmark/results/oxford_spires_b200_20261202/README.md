@@ -22,16 +22,25 @@ The dense references are **regenerated vendor TLS**. We run the pinned LingBot v
 
 Each formal case runs in its own process with exclusive B200 access. The result records PyTorch peak allocated and reserved VRAM, sampled device memory, host RSS, first model output and final inference time. Decode and file staging, startup, and final output hashing are tracked by the wider prediction wall-clock measurement. CPU metric evaluation is recorded separately. Short diagnostic prefixes are kept outside the formal tables.
 
-## Verified results as of December 2, 2026
+## Christ Church 05
 
-The first full trajectory case is available. The remaining routes and dense
-comparisons are in progress. A suite mean requires the complete matched plan.
+The ten-route run was paused after the first matched comparison. This table contains per-route results. The data and plans for additional routes are retained.
 
-| Route | Method | Input frames | ATE ↓ (m) | AUC@5 ↑ | AUC@30 ↑ | Peak allocated / reserved / device-sampled (GiB) | First / final inference (s) |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| christ-church-05 | Row 5g | 3961 | 38.9675 | 1.48% | 8.19% | 5.47 / 6.47 / 7.59 | 29.41 / 1341.19 |
+### Full trajectory, 3,961 frames
 
-[Per-route result](pose/row5g/christ-church-05.json)
+| Method | ATE ↓ (m) | AUC@5 ↑ (%) | AUC@30 ↑ (%) | Device peak ↓ (GiB) | First output ↓ (s) | Final inference ↓ (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Row 5g | 38.97 | 1.48 | 8.19 | 7.59 | 29.41 | 1341.19 |
+| LingBot-Map 2.0 causal | 15.12 | 5.73 | 21.70 | 12.28 | 15.12 | 185.97 |
+| Stable3R-bounded | 37.86 | 0.34 | 4.21 | 18.44 | 2.89 | 802.46 |
+| π⁴ joint | Pending | — | — | — | — | — |
+
+### Dense reconstruction, 384 metric frames
+
+| Method | CD ↓ (m) | F1@4m ↑ (%) | Accuracy ↓ (m) | Completeness ↓ (m) | Device peak ↓ (GiB) | Final inference ↓ (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Row 5g | Pending | — | — | — | — | — |
+| LingBot-Map 2.0 causal | Pending | — | — | — | — | — |
 
 ## Reproduction
 
