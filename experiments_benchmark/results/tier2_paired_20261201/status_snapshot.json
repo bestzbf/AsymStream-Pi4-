@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-03T03:46:25Z",
+  "updated_utc": "2026-12-03T05:26:44Z",
   "tier2_paired_20261201": {
     "state": "running",
     "stage": "full_cache_stereo4d_train",
@@ -19,10 +19,10 @@
       "pilot_train_trusted",
       "pilot_validation"
     ],
-    "full_cache_train_npz": 396,
+    "full_cache_train_npz": 433,
     "full_cache_val_npz": 15,
-    "stereo4d_cache_progress": "246/293",
-    "stereo4d_done": 246,
+    "stereo4d_cache_progress": "283/293",
+    "stereo4d_done": 283,
     "stereo4d_total": 293,
     "arms": [
       "control",
