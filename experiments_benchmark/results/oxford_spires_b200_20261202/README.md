@@ -46,6 +46,11 @@ The ten-route run was paused after the first matched comparison. This table cont
 
 On the full trajectory, Row 5g has lower consecutive-frame RPE but higher global ATE and lower all-pair AUC than LingBot-Map 2.0. In the separate dense input stream, the translation RPE at gaps of 16 and 128 selected frames is 15.94 / 55.25 m for Row 5g and 11.12 / 24.21 m for LingBot-Map 2.0. This is a one-route diagnostic using the official stream's sampled views and a fixed per-method whole-sequence Sim(3). It supports investigating long-range consistency. [Diagnostic by frame gap](dense_pose_gap_diagnostic.json)
 
+
+### GCR follow-up
+
+On the same 3,961-frame pose input, pure Sim(3) stitching achieved 5.83 m ATE, compared with 38.97 m for original GCR and 37.94 m for timer-only GCR. The writeback guard returned pose accuracy to the pure-stitching level by declining all 12 updates. The follow-up includes matched long-gap RPE, inference times, and earlier Row 5b archive comparisons. [GCR ablation and scope of the conclusion](gcr_followup/README.md)
+
 ## Reproduction
 
 Prepare the data with the files in this directory. The release checkpoint, official LingBot Map2 checkout, v1 Oxford preparation and visibility sources, and each model checkout belong in separate directories. The benchmark uses a Python 3.10 CUDA environment with PyTorch, NumPy, SciPy, OpenCV, FlashInfer, and Open3D. Bodleian E57 additionally requires pye57. Use the native model weights documented in the project benchmark asset manifest.
