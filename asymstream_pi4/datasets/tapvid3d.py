@@ -11,6 +11,7 @@ import numpy as np
 import torch
 
 from .base import BaseSequenceDataset, SequenceSample, _resize_dim_16
+from .tapvid3d_splits import TAPVID3D_MINIVAL_FILES
 
 
 def _decode_tapvid_video(video_arr: np.ndarray, max_size: int, max_frames: Optional[int]) -> Tuple[torch.Tensor, Tuple[int, int], Tuple[float, float]]:
@@ -52,11 +53,15 @@ class TAPVid3DDataset(BaseSequenceDataset):
         stride_step: int = 15,
         max_size: int = 512,
         max_frames: Optional[int] = None,
+        minival: bool = False,
+        strict_minival: bool = True,
     ):
         super().__init__(root=root, max_size=max_size, max_frames=max_frames)
         self.subset = subset
         self.query_mode = query_mode
         self.stride_step = stride_step
+        self.minival = minival
+        self.strict_minival = strict_minival
         self.npz_files = self._discover_npz()
 
     def _discover_npz(self) -> List[Path]:
@@ -65,7 +70,23 @@ class TAPVid3DDataset(BaseSequenceDataset):
         search_root = self.root / self.subset if self.subset else self.root
         if not search_root.exists():
             return []
-        return sorted(search_root.rglob("*.npz"))
+        discovered = sorted(search_root.rglob("*.npz"))
+        if not self.minival:
+            return discovered
+        if self.subset not in TAPVID3D_MINIVAL_FILES:
+            raise ValueError(
+                f"minival=True requires subset in {sorted(TAPVID3D_MINIVAL_FILES)}, got {self.subset!r}"
+            )
+        expected = TAPVID3D_MINIVAL_FILES[self.subset]
+        by_name = {p.name: p for p in discovered}
+        missing = [name for name in expected if name not in by_name]
+        if missing and self.strict_minival:
+            raise FileNotFoundError(
+                f"Incomplete TAPVid-3D {self.subset} minival under {search_root}: "
+                f"found {len(expected) - len(missing)}/{len(expected)} official clips "
+                f"(missing e.g. {missing[:5]})"
+            )
+        return [by_name[name] for name in expected if name in by_name]
 
     def __len__(self) -> int:
         return len(self.npz_files)
@@ -148,9 +169,12 @@ class TAPVid3DDataset(BaseSequenceDataset):
         if "extrinsics" in data:
             gt_poses = np.asarray(data["extrinsics"][:t_len], dtype=np.float32)
 
+        ds_tag = f"{self.dataset_name}_{self.subset or 'all'}"
+        if self.minival:
+            ds_tag = f"{ds_tag}_minival"
         return SequenceSample(
             seq_name=npz_path.relative_to(self.root).as_posix(),
-            dataset_name=f"{self.dataset_name}_{self.subset or 'all'}",
+            dataset_name=ds_tag,
             rgb_tensor=rgb_tensor,
             orig_hw=orig_hw,
             scale_xy=(sx, sy),

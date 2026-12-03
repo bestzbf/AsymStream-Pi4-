@@ -59,12 +59,17 @@ def build_dataset(name: str, data_root: Path, cfg: ExperimentConfig, split: str 
         return PointOdysseyDataset(data_root / "pointodyssey", split=split, max_size=ms, max_frames=mf)
     if name.startswith("tapvid3d"):
         subset = None if name == "tapvid3d" else name.split("_", 1)[1]
+        minival = False
+        if subset is not None and subset.endswith("_minival"):
+            subset = subset[: -len("_minival")]
+            minival = True
         return TAPVid3DDataset(
             data_root / "tapvid3d",
             subset=subset,
             query_mode=cfg.eval.tapvid_query_mode,
             max_size=ms,
             max_frames=mf,
+            minival=minival,
         )
     if name == "tum_dynamics":
         return TUMDynamicsDataset(data_root / "tum_dynamics", max_size=ms, max_frames=mf)
@@ -333,7 +338,7 @@ def main() -> None:
     parser.add_argument(
         "--dataset",
         required=True,
-        help="pointodyssey|tapvid3d|tapvid3d_adt|tapvid3d_pstudio|tapvid3d_drivetrack|tum_dynamics|tum_long|bonn|sintel|long3d",
+        help="pointodyssey|tapvid3d|tapvid3d_adt|tapvid3d_pstudio|tapvid3d_pstudio_minival|tapvid3d_adt_minival|tapvid3d_drivetrack|tapvid3d_drivetrack_minival|tum_dynamics|tum_long|bonn|sintel|long3d",
     )
     parser.add_argument("--split", default="test", help="Split for PointOdyssey (sample|val|test)")
     parser.add_argument("--data-root", default=str(ROOT / "data"))

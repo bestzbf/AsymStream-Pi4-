@@ -83,6 +83,7 @@ for job in ${JOBS}; do
       wait_for_marker "${DATA_ROOT}/pointodyssey/test/.sync_done" "pointodyssey/test"
     elif [[ "${ds}" == tapvid3d_* ]]; then
       sub="${ds#tapvid3d_}"
+      sub="${sub%_minival}"
       wait_for_marker "${DATA_ROOT}/tapvid3d/${sub}/.sync_done" "tapvid3d/${sub}"
     else
       wait_for_marker "${DATA_ROOT}/${ds}/.sync_done" "${ds}"
