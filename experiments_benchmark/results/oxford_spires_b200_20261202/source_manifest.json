@@ -1,0 +1,205 @@
+{
+  "files": {
+    "calibration/cam-lidar-imu.yaml": {
+      "git_oid": "b4986fd6ea8a10dccc1ddcc8848701c7dd2ad322",
+      "size": 1820
+    },
+    "calibration/cam0.yaml": {
+      "git_oid": "8d3807f3072c6df9a33f5b60de982f6c678b1680",
+      "size": 715
+    },
+    "ground_truth_map/bodleian-library/merged-cloud-1cm.e57": {
+      "git_oid": "d4a5a0ff2890bb66e50a9f4d60575613fe55e1dd",
+      "sha256": "aa49a92aee68a07be8d4cf7f9f412ed98ad70423fd8fd8e7f8ed1b110d1bfb01",
+      "size": 3640843264
+    },
+    "ground_truth_map/christ-church/merged-cloud-1cm.pcd": {
+      "git_oid": "e5206bda47806900fec5e26113eb77b551581512",
+      "sha256": "0da1757d9bec20c79fa6f0698956ba6a5be988fb5b2f6fc51bcd2ada413c2f0b",
+      "size": 2735906782
+    },
+    "ground_truth_map/keble-college/merged-cloud-1cm.pcd": {
+      "git_oid": "5d65bc918b170fff3f997d8df20d284353ef1c5c",
+      "sha256": "228a6d44a213dbca7712da166c2227a9e5a766e8ac46d30edc86d8da8aa96a6e",
+      "size": 1550481692
+    },
+    "ground_truth_map/observatory-quarter/merged-clouds-5cm.pcd": {
+      "git_oid": "f6bf2073bddf5924b92def132a2f741a4a48b9fb",
+      "sha256": "1c838cfe40d4a7a6ff811232cb1306ecff8efb2718db72698f7650ad6a88e0af",
+      "size": 189819820
+    },
+    "sequences/2024-03-12-keble-college-02/processed/trajectory/gt-tum.txt": {
+      "git_oid": "2c044025e693d9e0a05f09c5a22a6b57650c2c3b",
+      "size": 1199863
+    },
+    "sequences/2024-03-12-keble-college-02/raw/images.zip": {
+      "git_oid": "c574cdad227ffb8f1f3b941372d6ac64b632643b",
+      "sha256": "f4a77e99b0a4f1b6569bdba605b078a3185b62d32ca2a7e1776b929dc89c0570",
+      "size": 5761127874
+    },
+    "sequences/2024-03-12-keble-college-03/processed/trajectory/gt-tum.txt": {
+      "git_oid": "82a3530d0d47d0bba60bcd4e7053e478b1841969",
+      "size": 1152492
+    },
+    "sequences/2024-03-12-keble-college-03/raw/images.zip": {
+      "git_oid": "2eb974197e441a4c0f2eda8a0ef0aae3be79d30c",
+      "sha256": "eb1259b2e79ba86764cb36b26be62cdab9aa6a6700ecf74e415a83bd828acb20",
+      "size": 5356881678
+    },
+    "sequences/2024-03-12-keble-college-04/processed/trajectory/gt-tum.txt": {
+      "git_oid": "68ccd92f3a704752492d280d13deda140e5a9ea1",
+      "size": 2727907
+    },
+    "sequences/2024-03-12-keble-college-04/raw/images.zip": {
+      "git_oid": "184787bd1329c4df716aad5852327c45cb7e8b6a",
+      "sha256": "67112934c9f6512666f7390dcde3f5b2d70e89639da34c73f81db1c28d1eafff",
+      "size": 16255164270
+    },
+    "sequences/2024-03-12-keble-college-05/processed/trajectory/gt-tum.txt": {
+      "git_oid": "299a38dc29103c49979a6cd498258966b23877a9",
+      "size": 2313696
+    },
+    "sequences/2024-03-12-keble-college-05/raw/images.zip": {
+      "git_oid": "f4ece4e79be3238d14cc2e0768f14fe56c2ff77f",
+      "sha256": "24e4dc0264461fc48ade50830a26f26994170038ed8a603e702e9331f83e7f28",
+      "size": 12774186627
+    },
+    "sequences/2024-03-13-observatory-quarter-01/processed/trajectory/gt-tum.txt": {
+      "git_oid": "dffa204e6af60a8f061b911fb8a82df5015f0866",
+      "size": 1163922
+    },
+    "sequences/2024-03-13-observatory-quarter-01/raw/images.zip": {
+      "git_oid": "0f274cb55a863fcc0693111ef79f8b6586270a75",
+      "sha256": "1266d6aba6688d683f62a061fd249b844a7c457a8724c8d500b253495f32d472",
+      "size": 6199539770
+    },
+    "sequences/2024-03-13-observatory-quarter-02/processed/trajectory/gt-tum.txt": {
+      "git_oid": "c63435730ab3d1fc30d110ef89b512ce576e18aa",
+      "size": 1089467
+    },
+    "sequences/2024-03-13-observatory-quarter-02/raw/images.zip": {
+      "git_oid": "8ee6437410ea3c8a32a8305a10de749eb1628c1c",
+      "sha256": "ff6b266d904a937bb93915407d0ade95b6f7daf1a4a0348f2885ba7908f2d2ad",
+      "size": 5899464609
+    },
+    "sequences/2024-03-18-christ-church-02/processed/trajectory/gt-tum.txt": {
+      "git_oid": "d40324103cd5034094677af1e1e29fefc4dba581",
+      "size": 2240218
+    },
+    "sequences/2024-03-18-christ-church-02/raw/images.zip": {
+      "git_oid": "1a580ab7d02103eb80efd952aff2ade7de9c9c87",
+      "sha256": "5357b9c4ce21e9fd986714f8709b51f36ca16248a55a25a5d270324c7ca71aa9",
+      "size": 10837829831
+    },
+    "sequences/2024-03-18-christ-church-03/processed/trajectory/gt-tum.txt": {
+      "git_oid": "5f909822c3aec0957e22db21ae2a09f4fd31fdb9",
+      "size": 1236394
+    },
+    "sequences/2024-03-18-christ-church-03/raw/images.zip": {
+      "git_oid": "f6f55d11d52fe4c3e3e9e0ffc6f1a03a9027bf40",
+      "sha256": "1f557704a94f04c0cf1a5c4325e017e5c4fd149a8af85e44e38c9b5db8233de9",
+      "size": 4612829677
+    },
+    "sequences/2024-03-20-christ-church-05/processed/trajectory/gt-tum.txt": {
+      "git_oid": "b0e503f14359ebfc83999afd826606dd290d8859",
+      "size": 1785838
+    },
+    "sequences/2024-03-20-christ-church-05/raw/images.zip": {
+      "git_oid": "fe1cf5a6fa7c26f7c8a58064ec80a57404d4e6e8",
+      "sha256": "10ff8d9320f6192241b44c3bc36d2f73ad027e51e823f8266c6d5f4106e847cc",
+      "size": 3179571508
+    },
+    "sequences/2024-05-20-bodleian-library-02/processed/trajectory/gt-tum.txt": {
+      "git_oid": "aec3f33e80aca8378d108cf4094caaae727bce5d",
+      "size": 1200673
+    },
+    "sequences/2024-05-20-bodleian-library-02/raw/images.zip": {
+      "git_oid": "da441a0ed2de642a12b3008a35dd84d34af695d9",
+      "sha256": "789e2deb78cad9b73fdb86318356345f87fa605fd5fbe5bdd7327682fc1b14ff",
+      "size": 5217073882
+    }
+  },
+  "index_audit": {
+    "2024-03-12-keble-college-02": {
+      "cam0_members": 5969,
+      "dense_prefix_associated": 3840,
+      "full_associated": 5968,
+      "range_requests": 28,
+      "selected_bytes": 1824543028
+    },
+    "2024-03-12-keble-college-03": {
+      "cam0_members": 5682,
+      "dense_prefix_associated": 3840,
+      "full_associated": 5682,
+      "range_requests": 26,
+      "selected_bytes": 1722094379
+    },
+    "2024-03-12-keble-college-04": {
+      "cam0_members": 13518,
+      "dense_prefix_associated": 3840,
+      "full_associated": 13518,
+      "range_requests": 78,
+      "selected_bytes": 5175464927
+    },
+    "2024-03-12-keble-college-05": {
+      "cam0_members": 11544,
+      "dense_prefix_associated": 3840,
+      "full_associated": 11544,
+      "range_requests": 61,
+      "selected_bytes": 4079275539
+    },
+    "2024-03-13-observatory-quarter-01": {
+      "cam0_members": 5746,
+      "dense_prefix_associated": 3840,
+      "full_associated": 5746,
+      "range_requests": 28,
+      "selected_bytes": 1828694664
+    },
+    "2024-03-13-observatory-quarter-02": {
+      "cam0_members": 5469,
+      "dense_prefix_associated": 3839,
+      "full_associated": 5468,
+      "range_requests": 27,
+      "selected_bytes": 1770041479
+    },
+    "2024-03-18-christ-church-02": {
+      "cam0_members": 11775,
+      "dense_prefix_associated": 3821,
+      "full_associated": 11156,
+      "range_requests": 56,
+      "selected_bytes": 3726553790
+    },
+    "2024-03-18-christ-church-03": {
+      "cam0_members": 6204,
+      "dense_prefix_associated": 3840,
+      "full_associated": 6204,
+      "range_requests": 24,
+      "selected_bytes": 1562140077
+    },
+    "2024-03-20-christ-church-05": {
+      "cam0_members": 3961,
+      "dense_prefix_associated": 3840,
+      "full_associated": 3961,
+      "range_requests": 16,
+      "selected_bytes": 1059100241
+    },
+    "2024-05-20-bodleian-library-02": {
+      "cam0_members": 4966,
+      "dense_prefix_associated": 3840,
+      "full_associated": 4966,
+      "range_requests": 25,
+      "selected_bytes": 1639144378
+    }
+  },
+  "preprocessing": {
+    "camera": "cam0",
+    "dense_raw_prefix": 3840,
+    "dense_stride": 10,
+    "full_invalid_pose": "all-NaN, RGB kept",
+    "gt_tolerance_seconds": 0.1,
+    "sha256": "0ab682e8362d6c8da743a45d8c76b69c2de5eda540a0423b1c07460a0469287d",
+    "source": "https://github.com/Robbyant/lingbot-map/blob/0d9b790b395b7aa09860e9b4c08d8b46cf7620fe/preprocess/oxford.py"
+  },
+  "revision": "6dd5b6ec224e098b1dc1a795668392fc3d3e8d81",
+  "source": "https://huggingface.co/datasets/ori-drs/oxford_spires_dataset"
+}
