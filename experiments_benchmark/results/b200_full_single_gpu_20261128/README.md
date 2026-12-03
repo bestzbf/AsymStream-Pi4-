@@ -77,6 +77,7 @@ Tier‑1 的单卡跟踪任务可用显存常驻缓冲区。B200 实测和复现
 | sintel | cut3r | 21/21 | 0 | 3.8 | — | 0.1528 | 0.6888 | — | — |
 | sintel | page4d | 21/21 | 0 | 13.0 | — | 0.1014 | 0.2253 | — | — |
 | sintel | monst3r | 21/21 | 0 | 18.5 | — | 0.1056 | 0.4161 | — | — |
+| pointodyssey_test | stable3r-bounded | 13/13 | 0 | 43.5 | — | 0.1849 | 0.0771 | — | — |
 | pointodyssey_test | asymstream-tier1 | 13/13 | 0 | 4.9 | — | 0.1489 | 0.0627 | 51.03% | 77.43% |
 | pointodyssey_test | [row5g_target_surface](../row5g_refinements_20261201/b200_formal/README.md) | 13/13 | 0 | 5.1 | — | 0.0315 | 0.0413 | 51.83% | 78.67% |
 | pointodyssey_test | [row5g_po_static_visibility](../row5g_refinements_20261201/b200_formal/README.md) | 13/13 | 0 | 5.1 | — | 0.0315 | 0.0413 | 53.05% | 78.45% |
