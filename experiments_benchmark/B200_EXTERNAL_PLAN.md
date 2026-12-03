@@ -95,12 +95,12 @@ RTX 3090 产出的正式版 Stage-2 权重可拷到 B200 评估。ADT 先用固�
 
 ---
 
-## 五、P0-Oxford 超长程闭环与 Route A vs Route B 终审计划
+## 五、显存硬阈值分工（B200 仅跑 `> 30 GiB` 任务；Oxford `Row 5i-v2 / 7a / 7b` 调参下沉 5090）
 
-针对 `christ-church-05`（3,961 帧）暴露出的扁平 60 帧 GCR 共视断层（`ATE 38.97 m`）与 `point_head split(1)` 耗时黑洞（`1,341 s`），以及进一步提升创新深度的双路线并行验证需求：
-- **Route A（训练无关拓扑流式 + Tier-2 追踪）**：`row5g_no_gcr`（纯 Clean $\operatorname{Sim}(3)$ 对照）、`row5i_submap_gcr_only`、`row5i_no_gcr_loop_pgo_only`、`row5i_long_horizon_loop_pgo`（分层共视子图 GCR + 冻结 $\pi^4$ 视觉回环子窗 $\operatorname{Sim}(3)$ PGO + `point_head_batch_size=8` + 懒尺度数组）。
-- **Route B（冻结底座内部可训练 $O(1)$ 跨块隐状态适配器）**：`row7a_latent_adapter_no_gcr`（`LatentRecurrentCrossChunkAdapter`, ~4.1M 参数, 32 KB 状态）与 `row7b_latent_adapter_plus_row5i`（Route A+B 联合架构）。
+实测我方 `AsymStream-Pi4`（`Row 5g / 5i / 5i-v2 / 7a / 7b`）在 `Oxford Christ Church-05`（3,961 帧）峰值显存仅 **`7.59 GiB`**，在 `TUM Long` 仅 **`5.5 GiB`**，完全无需消耗 180 GB B200 做反复调参与消融：
+- **B200（180 GB）严格只保留**：`> 30 GiB` 的高显存外部基线（`pi4-joint`、`Stable3R-full`、`Stable3R-bounded` 长序列、`StreamVGGT / PAGE-4D / MonST3R / CUT3R / omega-*` 长程、以及未来新增大显存 SOTA 对比），以及**最终定稿胜出模型**的最后一次全 10 条 Oxford 正式发榜。
+- **`weidian-5090`（2× 32 GB, 251 GiB RAM, 5.2 TB NAS）承接全部 `≤ 28 GiB` 消融与训练**：只要把 `TUM Long`（~4 GB）和 `Oxford Christ Church-05` 预处理资产放到 5.2 TB NAS `/media/f/zbf/asymstream_pi4_data/`（`0 GiB` 占本地盘），所有 `Row 5i-v2`、`Route B (row7a)`、`Route A+B (row7b)` 的 Oxford / TUM Long 调参和双卡并行跑均在 5090 完成。
 
-完整三服务器分工与 B200 Stage 1（立即开跑）/ Stage 2 / Stage 3 一键命令详见：
+完整三服务器按显存硬阈值分工表与命令详见：
 - [`docs/ROUTE_AB_EXPERIMENT_SCHEDULE.md`](../docs/ROUTE_AB_EXPERIMENT_SCHEDULE.md)
 - [`docs/OXFORD_LONG_HORIZON_FIX_PLAN.md`](../docs/OXFORD_LONG_HORIZON_FIX_PLAN.md)
