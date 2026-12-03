@@ -1,10 +1,10 @@
 {
-  "updated_utc": "2026-12-03T13:09:09Z",
+  "updated_utc": "2026-12-03T13:29:20Z",
   "live_5090": {
     "reachable": true,
     "gpus": [
-      "0, 13256 MiB, 32607 MiB, 53 %, 370.63 W",
-      "1, 6091 MiB, 32607 MiB, 21 %, 239.60 W"
+      "0, 13278 MiB, 32607 MiB, 8 %, 248.41 W",
+      "1, 5951 MiB, 32607 MiB, 37 %, 246.40 W"
     ],
     "project_local_nvme_gib": 14.05,
     "local_nvme_breakdown_gib": {
@@ -19,16 +19,16 @@
     "root_avail_gib": 141,
     "gpu0_tail": [
       "==> /mnt/zbf/AsymStream-Pi4/logs/queue_gpu0_main.log <==",
-      "[138/156] pstudio/tennis_19.npz: {'seq': 'pstudio/tennis_19.npz', 'T': 150, 'oom': False, 'peak_vram_gib': 4.729113578796387, 'fps': 0.19199805417758756, 'num_chunks': 4, 'aj_3d': 0.5693499100004187, 'apd_3d': 0.8816168673195683, 'oa': 0.6882714925536176, 'official_aj_3d': 0.05623961761982403, 'official_apd_3d': 0.09055593974563277, 'official_oa': 0.5353333333333333, 'official_post_query_aj_3d': 0.08712611584083665, 'official_post_query_apd_3d': 0.1761586925332169, 'official_post_query_oa': 0.6882714925536176, 'aj_3d_reapp': 0.6422222222222222, 'apd_3d_reapp': 0.6544444444444444, 'oa_reapp': 0.9833333333333333, 'num_long_occl_tracks': 15}",
-      "[139/156] pstudio/tennis_2.npz: {'seq': 'pstudio/tennis_2.npz', 'T': 150, 'oom': False, 'peak_vram_gib': 4.716971397399902, 'fps': 0.18552216055449608, 'num_chunks': 4, 'aj_3d': 0.6487104169651813, 'apd_3d': 0.8941658413613037, 'oa': 0.716342864961007, 'official_aj_3d': 0.0847982912065155, 'official_apd_3d': 0.11910485489826769, 'official_oa': 0.5313829787234042, 'official_post_query_aj_3d': 0.12849059679818184, 'official_post_query_apd_3d': 0.21101107409741604, 'official_post_query_oa': 0.716342864961007, 'aj_3d_reapp': 0.5719626168224299, 'apd_3d_reapp': 0.663551401869159, 'oa_reapp': 0.794392523364486, 'num_long_occl_tracks': 5}",
+      "[140/156] pstudio/tennis_20.npz: {'seq': 'pstudio/tennis_20.npz', 'T': 150, 'oom': False, 'peak_vram_gib': 4.716971397399902, 'fps': 0.1741405123936925, 'num_chunks': 4, 'aj_3d': 0.6691702662626523, 'apd_3d': 0.9185996769828453, 'oa': 0.7473966081523357, 'official_aj_3d': 0.05912397186377009, 'official_apd_3d': 0.084394861392833, 'official_oa': 0.5523019431988042, 'official_post_query_aj_3d': 0.09099895864624966, 'official_post_query_apd_3d': 0.1603387315029028, 'official_post_query_oa': 0.7473966081523357, 'aj_3d_reapp': 0.5215686274509804, 'apd_3d_reapp': 0.8156862745098039, 'oa_reapp': 0.6274509803921569, 'num_long_occl_tracks': 5}",
+      "[141/156] pstudio/tennis_21.npz: {'seq': 'pstudio/tennis_21.npz', 'T': 150, 'oom': False, 'peak_vram_gib': 4.716971397399902, 'fps': 0.1904746620852487, 'num_chunks': 4, 'aj_3d': 0.6754211069095909, 'apd_3d': 0.8797592883307169, 'oa': 0.7938759718486311, 'official_aj_3d': 0.044913062377582975, 'official_apd_3d': 0.06546585885049942, 'official_oa': 0.5866666666666667, 'official_post_query_aj_3d': 0.06943208830852693, 'official_post_query_apd_3d': 0.12255363683935112, 'official_post_query_oa': 0.7938759718486311, 'aj_3d_reapp': 0.07272727272727272, 'apd_3d_reapp': 0.6909090909090909, 'oa_reapp': 0.18181818181818182, 'num_long_occl_tracks': 3}",
       "==> /mnt/zbf/AsymStream-Pi4-fast/logs/queue_gpu0_fast.log <==",
       "[2026-12-03 10:29:33] [GPU 0] [DONE] Synced row5g_po_static_visibility/tapvid3d_pstudio_minival -> /media/f/zbf/shared_results/weidian-5090-gpu0/tapvid3d_pstudio_minival/",
       "[2026-12-03 10:29:33] [GPU 0] All queued jobs completed cleanly."
     ],
     "gpu1_tail": [
       "==> /mnt/zbf/AsymStream-Pi4/logs/queue_gpu1_tracking.log <==",
-      "[140/156] pstudio/tennis_20.npz: {'seq': 'pstudio/tennis_20.npz', 'T': 150, 'oom': False, 'peak_vram_gib': 4.716971397399902, 'fps': 0.23614256441809361, 'num_chunks': 4, 'aj_3d': 0.6709689897492103, 'apd_3d': 0.9210965122877471, 'oa': 0.7473966081523357, 'official_aj_3d': 0.06007090881506603, 'official_apd_3d': 0.08564796033355872, 'official_oa': 0.5523019431988042, 'official_post_query_aj_3d': 0.09249131553757184, 'official_post_query_apd_3d': 0.16281810642105723, 'official_post_query_oa': 0.7473966081523357, 'aj_3d_reapp': 0.5215686274509804, 'apd_3d_reapp': 0.8156862745098039, 'oa_reapp': 0.6274509803921569, 'num_long_occl_tracks': 5}",
-      "[141/156] pstudio/tennis_21.npz: {'seq': 'pstudio/tennis_21.npz', 'T': 150, 'oom': False, 'peak_vram_gib': 4.716971397399902, 'fps': 0.21483759990992096, 'num_chunks': 4, 'aj_3d': 0.6757218975592988, 'apd_3d': 0.8803663003663005, 'oa': 0.7938759718486311, 'official_aj_3d': 0.044688195975851316, 'official_apd_3d': 0.06519840620053491, 'official_oa': 0.5866666666666667, 'official_post_query_aj_3d': 0.06906875654753375, 'official_post_query_apd_3d': 0.12205128205128206, 'official_post_query_oa': 0.7938759718486311, 'aj_3d_reapp': 0.07272727272727272, 'apd_3d_reapp': 0.6909090909090909, 'oa_reapp': 0.18181818181818182, 'num_long_occl_tracks': 3}",
+      "[142/156] pstudio/tennis_22.npz: {'seq': 'pstudio/tennis_22.npz', 'T': 150, 'oom': False, 'peak_vram_gib': 4.716971397399902, 'fps': 0.22218975688127304, 'num_chunks': 4, 'aj_3d': 0.5951903323262839, 'apd_3d': 0.8538596877061799, 'oa': 0.7251979841612671, 'official_aj_3d': 0.039753618745976056, 'official_apd_3d': 0.06126523633555788, 'official_oa': 0.5513438045375219, 'official_post_query_aj_3d': 0.06012075283737587, 'official_post_query_apd_3d': 0.1201891356938641, 'official_post_query_oa': 0.7251979841612671, 'aj_3d_reapp': 0.4546341463414635, 'apd_3d_reapp': 0.5629268292682926, 'oa_reapp': 0.8195121951219512, 'num_long_occl_tracks': 15}",
+      "[143/156] pstudio/tennis_23.npz: {'seq': 'pstudio/tennis_23.npz', 'T': 150, 'oom': False, 'peak_vram_gib': 4.719168663024902, 'fps': 0.1977604716743532, 'num_chunks': 4, 'aj_3d': 0.6483192384514046, 'apd_3d': 0.9219515065913371, 'oa': 0.7421688516763982, 'official_aj_3d': 0.06228420356461264, 'official_apd_3d': 0.09132774220699191, 'official_oa': 0.5661824953445065, 'official_post_query_aj_3d': 0.09603271951846362, 'official_post_query_apd_3d': 0.17534133709981167, 'official_post_query_oa': 0.7421688516763982, 'aj_3d_reapp': 0.7052631578947368, 'apd_3d_reapp': 0.7263157894736842, 'oa_reapp': 0.9649122807017544, 'num_long_occl_tracks': 10}",
       "==> /mnt/zbf/AsymStream-Pi4-fast/logs/queue_gpu1_fast.log <==",
       "[2026-12-03 09:19:24] [GPU 1] [DONE] Synced row5g_target_surface/tapvid3d_pstudio_minival -> /media/f/zbf/shared_results/weidian-5090-gpu1/tapvid3d_pstudio_minival/",
       "[2026-12-03 09:19:24] [GPU 1] All queued jobs completed cleanly."
@@ -159,6 +159,24 @@
           "oom_rate": 0.0
         },
         "sha256": "e82d57ff9cc19d72",
+        "dataset": "tum_dynamics"
+      },
+      {
+        "file": "row5g_no_asym_kv_tum_dynamics_test_results.json",
+        "run_name": "row5g_no_asym_kv_tum_dynamics_test",
+        "num_sequences": 4,
+        "metrics": {
+          "ate_rmse": 0.017664,
+          "rpe_trans": 0.007182,
+          "rpe_rot_deg": 0.287056,
+          "abs_rel": 0.062726,
+          "delta_125": 0.950252,
+          "mean_peak_vram_gib": 5.56531,
+          "max_peak_vram_gib": 5.573455,
+          "mean_fps": 3.34104,
+          "oom_rate": 0.0
+        },
+        "sha256": "1a63cc845b4d3c41",
         "dataset": "tum_dynamics"
       },
       {

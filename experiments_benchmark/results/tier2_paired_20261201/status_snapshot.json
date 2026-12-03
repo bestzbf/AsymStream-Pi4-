@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-03T13:09:09Z",
+  "updated_utc": "2026-12-03T13:29:20Z",
   "tier2_paired_20261201": {
     "state": "running",
     "stage": "full_train_trusted_without_drift",
