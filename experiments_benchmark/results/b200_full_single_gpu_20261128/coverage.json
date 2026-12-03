@@ -46377,6 +46377,213 @@
           "depth_scale": 4.030408687516884
         }
       ]
+    },
+    {
+      "group": "pointodyssey_test",
+      "method": "stable3r-full",
+      "schema": "asymstream-full-scene-eval-v1",
+      "dataset": "pointodyssey",
+      "split": "test",
+      "source_scope": {
+        "dataset": "pointodyssey",
+        "split": "test",
+        "sequences": [
+          "ani12_new_f",
+          "ani14_new_",
+          "ani2",
+          "anima5_s",
+          "cab_e_3rd",
+          "dancingroom1_3rd",
+          "dancingroom1_3rd1",
+          "dancingroom1_3rd2",
+          "dancingroom3_3rd",
+          "egobody_egocentric",
+          "seminar_g110_0315_3rd",
+          "seminar_g110_0315_ego1",
+          "seminar_g110_0315_ego2"
+        ],
+        "num_sequences": 13,
+        "sources": [
+          "Existing official test split (https://huggingface.co/datasets/aharley/pointodyssey/resolve/4a2ec9492ca732dc3611adbb2a94248cc2bbe3eb/test.tar.gz)"
+        ]
+      },
+      "config_sha256": "71179792395861215b6544d29eb5b9c1c80cd31d2552aff6b8553f1065ca0db8",
+      "torch": "2.11.0+cu128",
+      "gpu": "NVIDIA B200",
+      "source_revision": "970da4498722dede5b37f5087d6a0cfc42c5b9e0",
+      "protocol": {
+        "rgb_long_edge": 512,
+        "all_frames": true,
+        "pose_alignment": "sim3_full_seq",
+        "depth_alignment": "scale_only_seq",
+        "tapvid_query_mode": "query_first",
+        "tapvid_alignment": "median",
+        "tapvid_coordinate_frame": "camera"
+      },
+      "manifest_sha256": "a46ed72ac9170379ab9a02b8bf9e79cdc842ef7393dca521fcb0faf82f49d15a",
+      "num_sequences": 13,
+      "num_scored": 0,
+      "num_oom": 13,
+      "total_frames": 29799,
+      "means": {},
+      "per_sequence": [
+        {
+          "seq": "test/ani12_new_f",
+          "T": 1321,
+          "input_sha256": "b3cfab3b9da3acbe1656b6341f8f38756b2ce60d46aa131620891f7d1c074f0a",
+          "gt_sha256": "36de2631e8e28e73d698f39dff9676b4229120e73eabb105d87bf49407b5481b",
+          "input_hw": [
+            288,
+            512
+          ],
+          "oom": true,
+          "peak_vram_gib": 172.57399034500122
+        },
+        {
+          "seq": "test/ani14_new_",
+          "T": 1753,
+          "input_sha256": "8731f7fde78e831b2b2637bd87d76ed38c00f2c969232cb4e1862f8e3b122bfd",
+          "gt_sha256": "29d1dc585461e641511d7e6ac6dceea8969702a6995ec0f73363f85530fb07d6",
+          "input_hw": [
+            288,
+            512
+          ],
+          "oom": true,
+          "peak_vram_gib": 172.37296199798584
+        },
+        {
+          "seq": "test/ani2",
+          "T": 1451,
+          "input_sha256": "8386408a2e399e6b9b23205e5bd8bc42ba43f42284d70d3a15cc9797ebe6ba90",
+          "gt_sha256": "959fc12a6cc3182e1c1e2b94c09d73ec20d48bfc387b8b8941e4cf19a94f76ff",
+          "input_hw": [
+            288,
+            512
+          ],
+          "oom": true,
+          "peak_vram_gib": 172.60255813598633
+        },
+        {
+          "seq": "test/anima5_s",
+          "T": 1171,
+          "input_sha256": "27d40b68091b8c92b6679b96528df0a5b842108ecfd4d8b8e61ce590d8005ac1",
+          "gt_sha256": "1c70a27c15fba72b96a74ac92278fdee1e641373169701b1059c9b9ca6a69819",
+          "input_hw": [
+            288,
+            512
+          ],
+          "oom": true,
+          "peak_vram_gib": 172.28760194778442
+        },
+        {
+          "seq": "test/cab_e_3rd",
+          "T": 2999,
+          "input_sha256": "107a4761bbfe980de7e8489a6cd879d5dbac0bbc49c0f9f5651cdb1360ff2eb4",
+          "gt_sha256": "6c19f530428de64dbfcc73727205f8fee6f3cc6edf5d7f0fbc9987f8596f7603",
+          "input_hw": [
+            288,
+            512
+          ],
+          "oom": true,
+          "peak_vram_gib": 172.90155506134033
+        },
+        {
+          "seq": "test/dancingroom1_3rd",
+          "T": 4325,
+          "input_sha256": "559245b4fafe378015d74ea03c2c26d96caa41db1c36a2c07875c17b3784db66",
+          "gt_sha256": "8c86c54f6191dd66a52d22d0f976cc7f9e8c9d8df3183c8bc5297c01264470c6",
+          "input_hw": [
+            288,
+            512
+          ],
+          "oom": true,
+          "peak_vram_gib": 172.71951723098755
+        },
+        {
+          "seq": "test/dancingroom1_3rd1",
+          "T": 3610,
+          "input_sha256": "2d7c0b552b1df70778aa8b704d6c7de87453a13891ffb1fa668d3cd46c49ed0b",
+          "gt_sha256": "d66f6f9cda6884622055af6085493ca6c8b120a3627e93217b644146d516149d",
+          "input_hw": [
+            288,
+            512
+          ],
+          "oom": true,
+          "peak_vram_gib": 172.59255933761597
+        },
+        {
+          "seq": "test/dancingroom1_3rd2",
+          "T": 3200,
+          "input_sha256": "a0fea8fe4fb5b848b2952b587f7c96bd0dc70120c41ce99ea54e27ae3d1ec5f3",
+          "gt_sha256": "ea9949202a0e4ba927bdd6d75864d3620ca94650ecab64066a56f4bca6f26efc",
+          "input_hw": [
+            288,
+            512
+          ],
+          "oom": true,
+          "peak_vram_gib": 172.5292387008667
+        },
+        {
+          "seq": "test/dancingroom3_3rd",
+          "T": 1200,
+          "input_sha256": "1c7eed158134e3a0c5551dfee20e1bf9cb933fc8f0e8de472894651df4732dd2",
+          "gt_sha256": "7d39ff35437fb144ab9d6c5c679af902ce0ba90ccf906c598a79cae191b95ae4",
+          "input_hw": [
+            288,
+            512
+          ],
+          "oom": true,
+          "peak_vram_gib": 172.73610925674438
+        },
+        {
+          "seq": "test/egobody_egocentric",
+          "T": 1149,
+          "input_sha256": "4d4cbc42f2117c07eaed9d91465cc2e802c0d3d61de097a74368bf1e195d8e2f",
+          "gt_sha256": "31a689d9e99e17852add33204079f04abf230e9875ac0df0ae3bda6c26449900",
+          "input_hw": [
+            288,
+            512
+          ],
+          "oom": true,
+          "peak_vram_gib": 172.81555938720703
+        },
+        {
+          "seq": "test/seminar_g110_0315_3rd",
+          "T": 2540,
+          "input_sha256": "76d3b9448b43fd8b561954f1a4e9b5890b7731de86ed91e215a62715bd3dd4f2",
+          "gt_sha256": "ac4e4a56d63e71227f3eb54b4584a988eb9bf3d02c28c3678a53521aab03e173",
+          "input_hw": [
+            288,
+            512
+          ],
+          "oom": true,
+          "peak_vram_gib": 172.53052043914795
+        },
+        {
+          "seq": "test/seminar_g110_0315_ego1",
+          "T": 2540,
+          "input_sha256": "7c9bacae9842a568e93ce5dc6c7eb0529dea1338d27a373711ae4b3078612d48",
+          "gt_sha256": "5b5b5fa32bcd121aab627e3aec97a65c4a29793bced9f59935734ff64e691dae",
+          "input_hw": [
+            288,
+            512
+          ],
+          "oom": true,
+          "peak_vram_gib": 172.53052043914795
+        },
+        {
+          "seq": "test/seminar_g110_0315_ego2",
+          "T": 2540,
+          "input_sha256": "1ca2bcbe9c8099740cf234ed8a54721f0d1abebe36f6a90a9925f7879cbcf906",
+          "gt_sha256": "b53b79468ca52832447d20a24443043a345f407193bce7f014941ec11b68d93e",
+          "input_hw": [
+            288,
+            512
+          ],
+          "oom": true,
+          "peak_vram_gib": 172.53052043914795
+        }
+      ]
     }
   ],
   "failed_jobs": [
