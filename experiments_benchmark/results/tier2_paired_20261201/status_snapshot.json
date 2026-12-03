@@ -1,9 +1,9 @@
 {
-  "updated_utc": "2026-12-03T17:50:47Z",
+  "updated_utc": "2026-12-03T18:30:58Z",
   "tier2_paired_20261201": {
-    "state": "running",
+    "state": "complete",
     "stage": "pstudio_transfer",
-    "updated_utc": "2026-12-03T16:25:21+00:00",
+    "updated_utc": "2026-12-03T18:13:42+00:00",
     "resume_at_local": null,
     "resume_at_utc": null,
     "completed_stages": [
@@ -24,7 +24,8 @@
       "pilot_cache_stereo4d_train",
       "pilot_train_control",
       "pilot_train_trusted",
-      "pilot_validation"
+      "pilot_validation",
+      "pstudio_transfer"
     ],
     "full_cache_train_npz": 443,
     "full_cache_val_npz": 15,
@@ -58,14 +59,66 @@
       "survival_3d": 0.0,
       "mte_3d": 0.0
     },
-    "pstudio_transfer_status": null
+    "pstudio_transfer_status": "complete"
   },
   "light_3090": {
-    "completed": [],
+    "completed": [
+      {
+        "file": "row3_masked_sim3_sintel_test_results.json",
+        "run_name": "row3_masked_sim3_sintel_test",
+        "num_sequences": 21,
+        "metrics": {
+          "ate_rmse": 0.021806,
+          "rpe_trans": 0.011196,
+          "rpe_rot_deg": 0.204406,
+          "abs_rel": 0.199496,
+          "delta_125": 0.73223,
+          "mean_peak_vram_gib": 3.253356,
+          "max_peak_vram_gib": 3.377075,
+          "mean_fps": 5.79227,
+          "oom_rate": 0.0
+        },
+        "sha256": "25b138d044ad84f2",
+        "dataset": "sintel"
+      },
+      {
+        "file": "row4_hybrid_window_sintel_test_results.json",
+        "run_name": "row4_hybrid_window_sintel_test",
+        "num_sequences": 21,
+        "metrics": {
+          "ate_rmse": 0.021806,
+          "rpe_trans": 0.011196,
+          "rpe_rot_deg": 0.204406,
+          "abs_rel": 0.199497,
+          "delta_125": 0.732224,
+          "mean_peak_vram_gib": 3.253356,
+          "max_peak_vram_gib": 3.377075,
+          "mean_fps": 6.113889,
+          "oom_rate": 0.0
+        },
+        "sha256": "c5595033817502fd",
+        "dataset": "sintel"
+      },
+      {
+        "file": "row5g_mkgauge_sintel_test_results.json",
+        "run_name": "row5g_mkgauge_sintel_test",
+        "num_sequences": 21,
+        "metrics": {
+          "ate_rmse": 0.021806,
+          "rpe_trans": 0.011196,
+          "rpe_rot_deg": 0.204406,
+          "abs_rel": 0.199497,
+          "delta_125": 0.732232,
+          "mean_peak_vram_gib": 3.253356,
+          "max_peak_vram_gib": 3.377075,
+          "mean_fps": 5.69546,
+          "oom_rate": 0.0
+        },
+        "sha256": "ba294af68a98b59c",
+        "dataset": "sintel"
+      }
+    ],
     "pending": [
-      "row3_masked_sim3:sintel",
-      "row4_hybrid_window:sintel",
-      "row5g_mkgauge:sintel",
       "row4_hybrid_window:bonn"
     ]
   }
