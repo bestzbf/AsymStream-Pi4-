@@ -33,7 +33,7 @@ The ten-route run was paused after the first matched comparison. This table cont
 | Row 5g | 38.97 | 1.48 | 8.19 | 7.59 | 29.41 | 1341.19 |
 | LingBot-Map 2.0 causal | 15.12 | 5.73 | 21.70 | 12.28 | 15.12 | 185.97 |
 | Stable3R-bounded | 37.86 | 0.34 | 4.21 | 18.44 | 2.89 | 802.46 |
-| π⁴ joint | Pending | — | — | — | — | — |
+| π⁴ joint | cuda_oom | — | — | 177.59 | — | — |
 
 ### Dense reconstruction, 384 metric frames
 
