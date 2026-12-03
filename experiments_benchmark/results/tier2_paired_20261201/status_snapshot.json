@@ -1,9 +1,9 @@
 {
-  "updated_utc": "2026-12-03T00:05:50Z",
+  "updated_utc": "2026-12-03T02:46:09Z",
   "tier2_paired_20261201": {
     "state": "running",
     "stage": "full_cache_stereo4d_train",
-    "updated_utc": "2026-12-02T20:38:25+00:00",
+    "updated_utc": "2026-12-03T02:02:40+00:00",
     "resume_at_local": null,
     "resume_at_utc": null,
     "completed_stages": [
@@ -19,10 +19,10 @@
       "pilot_train_trusted",
       "pilot_validation"
     ],
-    "full_cache_train_npz": 350,
+    "full_cache_train_npz": 373,
     "full_cache_val_npz": 15,
-    "stereo4d_cache_progress": "200/293",
-    "stereo4d_done": 200,
+    "stereo4d_cache_progress": "223/293",
+    "stereo4d_done": 223,
     "stereo4d_total": 293,
     "arms": [
       "control",
