@@ -1,18 +1,18 @@
 {
-  "updated_utc": "2026-12-03T18:30:58Z",
+  "updated_utc": "2026-12-03T18:51:07Z",
   "live_5090": {
     "reachable": true,
     "gpus": [
-      "0, 7149 MiB, 32607 MiB, 0 %, 305.71 W",
-      "1, 0 MiB, 32607 MiB, 0 %, 13.19 W"
+      "0, 0 MiB, 32607 MiB, 0 %, 52.17 W",
+      "1, 0 MiB, 32607 MiB, 1 %, 51.45 W"
     ],
-    "project_local_nvme_gib": 14.05,
+    "project_local_nvme_gib": 14.06,
     "local_nvme_breakdown_gib": {
       "/mnt/zbf": 1.93,
       "/home/v6-5090/.conda/envs/pi4_stream": 11.71,
       "/home/v6-5090/.cache/torch": 0.02,
       "/home/v6-5090/.cache/huggingface": 0.37,
-      "/home/v6-5090/.triton": 0.02
+      "/home/v6-5090/.triton": 0.03
     },
     "local_nvme_budget_gib": 100,
     "within_100gib_budget": true,
@@ -178,6 +178,30 @@
           "oom_rate": 0.0
         },
         "sha256": "841f1698d8ddf292",
+        "dataset": "pointodyssey"
+      },
+      {
+        "file": "row5i_no_gcr_loop_pgo_only_pointodyssey_test_results.json",
+        "run_name": "row5i_no_gcr_loop_pgo_only_pointodyssey_test",
+        "num_sequences": 13,
+        "metrics": {
+          "ate_rmse": 0.103103,
+          "rpe_trans": 0.007562,
+          "rpe_rot_deg": 0.630244,
+          "abs_rel": 0.049773,
+          "delta_125": 0.962383,
+          "aj_3d": 0.514503,
+          "apd_3d": 0.77868,
+          "oa": 0.726867,
+          "aj_3d_reapp": 0.696954,
+          "survival_3d": 0.394269,
+          "mte_3d": 0.285207,
+          "mean_peak_vram_gib": 5.391786,
+          "max_peak_vram_gib": 5.512524,
+          "mean_fps": 6.02684,
+          "oom_rate": 0.0
+        },
+        "sha256": "6920be593c03e7ff",
         "dataset": "pointodyssey"
       },
       {
