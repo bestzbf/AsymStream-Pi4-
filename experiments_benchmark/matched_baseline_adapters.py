@@ -448,6 +448,10 @@ ADAPTERS = {
         "configs/ablations/row5h_asymstream_pose_gcr_v2.yaml",
         "AsymStream-Pi4 row5h multi-keyframe gauge + motion/k-center GCR; frozen Pi4 weights",
     ),
+    "asymstream-row5i": asymstream_from_config(
+        "configs/ablations/row5i_long_horizon_loop_pgo.yaml",
+        "AsymStream-Pi4 row5i hierarchical co-visible submap GCR + Pi4 loop-subwindow Sim(3) PGO + batched point_head",
+    ),
     "asymstream-row6d": asymstream_from_config(
         "configs/ablations/row6d_asymstream_gcr_ssm.yaml",
         "AsymStream-Pi4 row6d Pose-Anchored GCR + O(1) Tier-2 SSM refiner",

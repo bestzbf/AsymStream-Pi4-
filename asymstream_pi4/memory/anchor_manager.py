@@ -205,6 +205,8 @@ class AnchorManager:
         self.static_prototypes: Dict[int, np.ndarray] = {}
         self.static_world_samples: Dict[int, np.ndarray] = {}
         self.static_chunk_idx: Dict[int, int] = {}
+        self.chunk_place_frames: Dict[int, List[int]] = {}
+        self.chunk_place_protos: Dict[int, List[np.ndarray]] = {}
         self.query_states: Dict[int, QueryAnchorState] = {}
 
     def reset(self) -> None:
@@ -214,6 +216,8 @@ class AnchorManager:
         self.static_prototypes.clear()
         self.static_world_samples.clear()
         self.static_chunk_idx.clear()
+        self.chunk_place_frames.clear()
+        self.chunk_place_protos.clear()
         self.query_states.clear()
 
     def register_queries(
@@ -426,6 +430,99 @@ class AnchorManager:
                 hits.append((anc_f, src_chunk, mean_sim))
         hits.sort(key=lambda x: -x[2])
         return hits
+
+    def record_chunk_place(
+        self,
+        chunk_idx: int,
+        frames: Sequence[int],
+        protos: Sequence[Optional[np.ndarray]],
+    ) -> None:
+        """Archive lightweight 1D DINOv3 place descriptors per chunk (~4 KB/kf CPU, 0 B GPU)."""
+        valid_f: List[int] = []
+        valid_p: List[np.ndarray] = []
+        for f, p in zip(frames, protos):
+            if p is None:
+                continue
+            arr = np.asarray(p, dtype=np.float32).reshape(-1)
+            nrm = float(np.linalg.norm(arr))
+            if nrm > 1e-6:
+                valid_f.append(int(f))
+                valid_p.append((arr / nrm).astype(np.float32))
+        if valid_p:
+            self.chunk_place_frames[int(chunk_idx)] = valid_f
+            self.chunk_place_protos[int(chunk_idx)] = valid_p
+
+    def retrieve_loop_chunks(
+        self,
+        cur_protos: Sequence[Optional[np.ndarray]],
+        current_chunk_idx: int,
+        min_chunk_gap: int = 6,
+        cos_thresh: float = 0.78,
+        max_hits: int = 1,
+    ) -> List[Tuple[int, float]]:
+        """Sequence-consistent triplet retrieval over ALL historical chunks (not limited to k_static=4)."""
+        valid_cur = []
+        for p in cur_protos:
+            if p is None:
+                continue
+            arr = np.asarray(p, dtype=np.float32).reshape(-1)
+            nrm = float(np.linalg.norm(arr))
+            if nrm > 1e-6:
+                valid_cur.append(arr / nrm)
+        if not valid_cur or not self.chunk_place_protos:
+            return []
+
+        cur_mat = np.stack(valid_cur, axis=0)  # [M_cur, C]
+        min_member_thresh = max(0.0, float(cos_thresh) - 0.08)
+        hits: List[Tuple[int, float]] = []
+        for src_chunk, src_protos in self.chunk_place_protos.items():
+            if current_chunk_idx - src_chunk < int(min_chunk_gap):
+                continue
+            src_mat = np.stack(src_protos, axis=0)  # [M_src, C]
+            sim_mat = np.clip(cur_mat @ src_mat.T, -1.0, 1.0)
+            best_per_cur = sim_mat.max(axis=1)
+            mean_sim = float(best_per_cur.mean())
+            min_sim = float(best_per_cur.min())
+            if mean_sim >= float(cos_thresh) and min_sim >= min_member_thresh:
+                hits.append((int(src_chunk), mean_sim))
+        hits.sort(key=lambda x: -x[1])
+        return hits[: max(1, int(max_hits))]
+
+    def select_covisible_static_anchors(
+        self,
+        cur_proto: Optional[np.ndarray],
+        cur_pose: Optional[np.ndarray],
+        cur_local_pts: Optional[np.ndarray],
+        cos_thresh: float = 0.65,
+        min_cov: float = 0.15,
+    ) -> List[int]:
+        """Return only static anchors genuinely co-visible with current chunk to avoid far-away window pollution."""
+        if not self.static_anchors:
+            return []
+        cur_p_norm: Optional[np.ndarray] = None
+        if cur_proto is not None:
+            arr = np.asarray(cur_proto, dtype=np.float32).reshape(-1)
+            nrm = float(np.linalg.norm(arr))
+            if nrm > 1e-6:
+                cur_p_norm = arr / nrm
+
+        kept: List[int] = []
+        for anc_f in self.static_anchors:
+            ok = False
+            v = self.static_prototypes.get(anc_f)
+            if cur_p_norm is not None and v is not None:
+                cos_sim = float(np.clip(np.dot(cur_p_norm, v), -1.0, 1.0))
+                if cos_sim >= float(cos_thresh):
+                    ok = True
+            if not ok and cur_pose is not None and cur_local_pts is not None:
+                a_pts = self.static_world_samples.get(anc_f)
+                if a_pts is not None:
+                    cov = compute_reprojection_coverage(a_pts, cur_pose, cur_local_pts)
+                    if cov >= float(min_cov):
+                        ok = True
+            if ok:
+                kept.append(anc_f)
+        return kept
 
     def update_refresh_anchor(
         self,

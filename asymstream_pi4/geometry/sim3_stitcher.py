@@ -447,7 +447,11 @@ class DynamicMaskedSim3Stitcher:
                 )
 
         if self.cfg.inverse_depth_weighting:
-            base_w = base_w / (dist_all ** 2 + 1.0)
+            if self.cfg.scale_normalized_inv_depth:
+                d_med = max(float(np.median(dist_all[valid])), 1.0)
+                base_w = base_w / ((dist_all / d_med) ** 2 + 1.0)
+            else:
+                base_w = base_w / (dist_all ** 2 + 1.0)
 
         keep = valid & (base_w > 1e-12)
         if keep.sum() < 16:

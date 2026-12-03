@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import torch
@@ -214,20 +214,23 @@ class AsymStreamPi4Pipeline:
         global_conf: Optional[np.ndarray] = None,
         global_poses: Optional[np.ndarray] = None,
         images_cpu: Optional[torch.Tensor] = None,
+        start_frame: int = 0,
     ) -> List[int]:
-        """Select a bounded diverse subset R (|R| <= max_k) of keyframes for GCR."""
+        """Select a bounded diverse subset R (|R| <= max_k) of keyframes within [start_frame, committed_end)."""
         max_k = max(2, int(max_k))
+        t_start = max(0, int(start_frame))
         if (
             self.cfg.gcr.dense_uniform_keyframes
             and committed_end is not None
-            and committed_end >= 2
+            and committed_end - t_start >= 2
         ):
             t_end = int(committed_end)
-            cap = min(max_k, t_end)
-            must: set[int] = {0, t_end - 1}
+            span_len = t_end - t_start
+            cap = min(max_k, span_len)
+            must: set[int] = {t_start, t_end - 1}
             for sa in self.anchor_mgr.static_anchors:
                 sa_i = int(sa)
-                if 0 <= sa_i < t_end:
+                if t_start <= sa_i < t_end:
                     must.add(sa_i)
             selected: set[int] = set(must)
             if len(selected) >= cap:
@@ -371,7 +374,7 @@ class AsymStreamPi4Pipeline:
                 return sorted(selected)
 
             # Legacy dense uniform temporal binning: pick lowest-dynamic highest-conf frame per bin
-            edges = np.linspace(0, t_end, cap + 1, dtype=np.int64)
+            edges = np.linspace(t_start, t_end, cap + 1, dtype=np.int64)
             bin_picks: List[int] = []
             for b in range(cap):
                 lo = int(edges[b])
@@ -623,10 +626,19 @@ class AsymStreamPi4Pipeline:
         width: int,
         use_static_bank: bool,
         origin_3d: Optional[np.ndarray] = None,
-    ) -> Dict[str, float]:
+        start_frame: int = 0,
+        frame_scales: Optional[np.ndarray] = None,
+    ) -> Dict[str, Any]:
         """LingBot-Map 2.0-inspired training-free Periodic Bidirectional Context Reconsolidation."""
-        if committed_end <= 0 or len(recon_frames) < 2:
+        t_start = max(0, int(start_frame))
+        if committed_end - t_start <= 1 or len(recon_frames) < 2:
             return {"applied": 0.0, "accepted_kfs": float(len(recon_frames))}
+
+        def _scaled_local(f_idx: int) -> np.ndarray:
+            if frame_scales is None:
+                return global_local_pts[f_idx]
+            sf = float(frame_scales[f_idx])
+            return global_local_pts[f_idx] if abs(sf - 1.0) <= 1e-6 else (global_local_pts[f_idx] * sf)
 
         imgs_r = images_cpu[recon_frames].unsqueeze(0).to(self.device)
         norm_r = self.adapter.normalize_images(imgs_r)
@@ -655,9 +667,9 @@ class AsymStreamPi4Pipeline:
             valid_g_frames: List[int] = []
             valid_g_weights: List[float] = []
             for r_i, f in enumerate(recon_frames):
-                if f < committed_end:
+                if t_start <= f < committed_end:
                     rat = self._robust_static_depth_ratio(
-                        global_local_pts[f],
+                        _scaled_local(f),
                         recon_local_scaled[r_i],
                         global_dyn[f],
                         global_conf[f],
@@ -674,7 +686,8 @@ class AsymStreamPi4Pipeline:
                     )
                     valid_g_weights.append(max(stat_w, 0.05))
             s_gauge = float(np.clip(np.median(gauge_ratios), 0.1, 10.0)) if gauge_ratios else 1.0
-            if self.cfg.gcr.multi_keyframe_gauge and len(valid_g_idx) >= 2:
+            # For submap GCR (t_start > 0), anchor gauge strictly to submap start frame f0 to guarantee C0 continuity
+            if self.cfg.gcr.multi_keyframe_gauge and len(valid_g_idx) >= 2 and t_start == 0:
                 sim3_gauge = self._align_gcr_pose_gauge(
                     recon_poses_scaled[valid_g_idx],
                     global_poses[valid_g_frames],
@@ -699,16 +712,16 @@ class AsymStreamPi4Pipeline:
             max_log_s = float(self.cfg.gcr.max_scale_log_diff)
 
             # Rotation-compensated parallax guard (baseline / scene depth) so pure rotations preserve scale
-            valid_kf_pos = [global_poses[f, :3, 3].astype(np.float64) for f in recon_frames if f < committed_end]
+            valid_kf_pos = [global_poses[f, :3, 3].astype(np.float64) for f in recon_frames if t_start <= f < committed_end]
             traj_span = (
                 float(max(np.linalg.norm(p - valid_kf_pos[0]) for p in valid_kf_pos))
                 if len(valid_kf_pos) >= 2
                 else 0.0
             )
             scene_depths = [
-                float(np.nanmedian(global_local_pts[f, ..., 2]))
+                float(np.nanmedian(_scaled_local(f)[..., 2]))
                 for f in recon_frames[:8]
-                if f < committed_end and np.isfinite(global_local_pts[f, ..., 2]).any()
+                if t_start <= f < committed_end and np.isfinite(global_local_pts[f, ..., 2]).any()
             ]
             med_scene_z = max(float(np.median(scene_depths)) if scene_depths else 1.0, 0.25)
             low_parallax = (traj_span / med_scene_z) < 0.03
@@ -723,14 +736,16 @@ class AsymStreamPi4Pipeline:
                 scale_b: float,
                 min_old_covis: int = 32,
             ) -> bool:
-                intr_b = self._estimate_pinhole_from_local_pts(global_local_pts[fb])
+                loc_a = _scaled_local(fa)
+                loc_b = _scaled_local(fb)
+                intr_b = self._estimate_pinhole_from_local_pts(loc_b)
                 dino_a_fn = lambda xy, _fa=fa: self.adapter.sample_dino_at_pixels(_fa, xy, (height, width))
                 dino_b_fn = lambda xy, _fb=fb: self.adapter.sample_dino_at_pixels(_fb, xy, (height, width))
                 z_old, cos_old, n_old = self._verify_cross_frame_static_pair(
                     pose_a_old,
                     global_poses[fb],
-                    global_local_pts[fa],
-                    global_local_pts[fb],
+                    loc_a,
+                    loc_b,
                     global_dyn[fa],
                     global_dyn[fb],
                     global_conf[fa],
@@ -741,12 +756,20 @@ class AsymStreamPi4Pipeline:
                     dino_sampler_b=dino_b_fn,
                 )
                 if n_old < min_old_covis:
+                    if self.cfg.gcr.reject_low_covis_pairs:
+                        pa = self.adapter.get_frame_dino_prototype(fa)
+                        pb = self.adapter.get_frame_dino_prototype(fb)
+                        if pa is not None and pb is not None:
+                            if float(np.clip(np.dot(pa, pb), -1.0, 1.0)) < 0.72:
+                                return True
+                        elif abs(fb - fa) > 25:
+                            return True
                     return False
                 z_new, cos_new, n_new = self._verify_cross_frame_static_pair(
                     pose_a_new,
                     pose_b_new,
-                    global_local_pts[fa] * scale_a,
-                    global_local_pts[fb] * scale_b,
+                    loc_a * scale_a,
+                    loc_b * scale_b,
                     global_dyn[fa],
                     global_dyn[fb],
                     global_conf[fa],
@@ -767,11 +790,11 @@ class AsymStreamPi4Pipeline:
                 return False
 
             for r_i, f in enumerate(recon_frames):
-                if f >= committed_end:
+                if f < t_start or f >= committed_end:
                     continue
                 if not (np.isfinite(target_poses_all[r_i]).all() and np.isfinite(global_poses[f]).all()):
                     continue
-                if r_i == 0 and not self.cfg.gcr.multi_keyframe_gauge:
+                if r_i == 0 and (t_start > 0 or not self.cfg.gcr.multi_keyframe_gauge):
                     accepted_frames.append(f)
                     accepted_targets.append(target_poses_all[r_i])
                     accepted_scales.append(1.0)
@@ -780,7 +803,7 @@ class AsymStreamPi4Pipeline:
 
                 s_f, static_ratio, rel_res = self._verify_pose_gcr_keyframe(
                     target_local_all[r_i],
-                    global_local_pts[f],
+                    _scaled_local(f),
                     global_dyn[f],
                     recon_conf[r_i],
                     global_conf[f],
@@ -857,16 +880,22 @@ class AsymStreamPi4Pipeline:
             if len(accepted_frames) < min_accept:
                 return {"applied": 0.0, "accepted_kfs": float(len(accepted_frames))}
 
+            shifted_kfs = [f - t_start for f in accepted_frames]
             new_poses, scales_per_frame, deltas_per_frame = warp_trajectory_to_keyframe_poses(
-                global_poses[:committed_end],
-                accepted_frames,
+                global_poses[t_start:committed_end],
+                shifted_kfs,
                 np.stack(accepted_targets, axis=0),
                 accepted_scales,
             )
-            global_poses[:committed_end] = new_poses.astype(np.float32)
-            for t in range(committed_end):
-                dt = deltas_per_frame[t]
-                global_local_pts[t] = (global_local_pts[t] * float(scales_per_frame[t])).astype(np.float32)
+            global_poses[t_start:committed_end] = new_poses.astype(np.float32)
+            for local_t in range(committed_end - t_start):
+                t = t_start + local_t
+                dt = deltas_per_frame[local_t]
+                s_val = float(scales_per_frame[local_t])
+                if frame_scales is not None:
+                    frame_scales[t] *= s_val
+                else:
+                    global_local_pts[t] = (global_local_pts[t] * s_val).astype(np.float32)
                 if self.cfg.gcr.update_tracks_3d:
                     if out_3d is not None:
                         pts_t = out_3d[:, t]
@@ -901,7 +930,7 @@ class AsymStreamPi4Pipeline:
             accepted_r_pos = {}
 
             for r_i, f in enumerate(recon_frames):
-                if f >= committed_end:
+                if f < t_start or f >= committed_end:
                     continue
                 if r_i == 0:
                     accepted_frames.append(f)
@@ -930,11 +959,19 @@ class AsymStreamPi4Pipeline:
             if len(accepted_frames) < 2:
                 return {"applied": 0.0, "accepted_kfs": float(len(accepted_frames))}
 
-            deltas_per_frame = interpolate_sim3_keyframes(committed_end, accepted_frames, accepted_deltas)
-            for t in range(committed_end):
-                dt = deltas_per_frame[t]
+            deltas_per_frame = interpolate_sim3_keyframes(
+                committed_end - t_start,
+                [f - t_start for f in accepted_frames],
+                accepted_deltas,
+            )
+            for local_t in range(committed_end - t_start):
+                t = t_start + local_t
+                dt = deltas_per_frame[local_t]
                 global_poses[t] = dt.apply_camera_poses(global_poses[t]).astype(np.float32)
-                global_local_pts[t] = (global_local_pts[t] * float(dt.scale)).astype(np.float32)
+                if frame_scales is not None:
+                    frame_scales[t] *= float(dt.scale)
+                else:
+                    global_local_pts[t] = (global_local_pts[t] * float(dt.scale)).astype(np.float32)
                 if self.cfg.gcr.update_tracks_3d:
                     if out_3d is not None:
                         pts_t = out_3d[:, t]
@@ -953,7 +990,7 @@ class AsymStreamPi4Pipeline:
                             origin_3d[ofin, t] = dt.apply_points(opts_t[ofin]).astype(np.float32)
 
         # Rewrite internal working geometry memory (true GCR state reconsolidation)
-        ov_start = max(0, committed_end - self.cfg.window.overlap)
+        ov_start = max(t_start, committed_end - self.cfg.window.overlap)
         active_world = (
             set(chunk_keyframes.values())
             | set(self.anchor_mgr.static_anchors)
@@ -975,17 +1012,131 @@ class AsymStreamPi4Pipeline:
                 self.static_bank.store_frame(f, bank_hidden[r_i], dyn_p, conf_p, (hp, wp))
 
         for t in active_world:
-            if t < committed_end and t not in accepted_r_pos:
-                global_world_pts[t] = deltas_per_frame[t].apply_points(global_world_pts[t]).astype(np.float32)
+            if t_start <= t < committed_end and t not in accepted_r_pos:
+                global_world_pts[t] = deltas_per_frame[t - t_start].apply_points(global_world_pts[t]).astype(np.float32)
 
         for sa in list(self.anchor_mgr.static_anchors):
-            if sa < committed_end:
+            if t_start <= sa < committed_end:
                 self.anchor_mgr.static_poses[sa] = global_poses[sa].astype(np.float64)
                 samp = _sample_static_world_points(global_world_pts[sa], global_dyn[sa], global_conf[sa])
                 if samp is not None:
                     self.anchor_mgr.static_world_samples[sa] = samp
 
-        return {"applied": 1.0, "accepted_kfs": float(len(accepted_frames))}
+        return {
+            "applied": 1.0,
+            "accepted_kfs": float(len(accepted_frames)),
+            "start_frame": float(t_start),
+            "deltas": deltas_per_frame,
+        }
+
+    @torch.inference_mode()
+    def _verify_loop_closure_subwindow(
+        self,
+        images_cpu: torch.Tensor,
+        src_chunk: int,
+        dst_chunk: int,
+        src_frames: List[int],
+        dst_frames: List[int],
+        global_poses: np.ndarray,
+        global_local_pts: np.ndarray,
+        global_conf: np.ndarray,
+        global_dyn: np.ndarray,
+        chunk_sim3_init: List[Sim3Transform],
+        frame_scales: Optional[np.ndarray] = None,
+    ) -> Optional[Sim3Edge]:
+        """Run one O(1)-VRAM frozen-Pi4 pass on [src_frames + dst_frames] (<=64) to verify a Sim(3) loop edge."""
+        half_k = max(4, min(28, int(self.cfg.sim3.loop_subwindow_half_frames)))
+        if not src_frames or not dst_frames:
+            return None
+
+        def _pick_even(seq: List[int], cap: int) -> List[int]:
+            if len(seq) <= cap:
+                return list(seq)
+            idx = np.linspace(0, len(seq) - 1, cap, dtype=np.int64)
+            return [int(seq[int(i)]) for i in idx]
+
+        fa = _pick_even(src_frames, half_k)
+        fb = [f for f in _pick_even(dst_frames, half_k) if f not in set(fa)]
+        if len(fa) < 3 or len(fb) < 3:
+            return None
+
+        loop_frames = fa + fb
+        n_a = len(fa)
+        imgs_l = images_cpu[loop_frames].unsqueeze(0).to(self.device)
+        norm_l = self.adapter.normalize_images(imgs_l)
+        loop_geo = self.adapter.run_geometry(
+            norm_l,
+            frame_indices=loop_frames,
+            historical_local_mask=None,
+            static_bank=None,
+            return_bank_hidden=False,
+        )
+        loop_local = loop_geo["local_points"][0].cpu().numpy()
+        loop_poses = loop_geo["camera_poses"][0].cpu().numpy()
+        loop_mscale = float(loop_geo["metric_scale"][0].item())
+        loop_conf = loop_geo["confidence"][0].cpu().numpy()
+        loop_world = _world_points_from_local(loop_local, loop_poses, loop_mscale)
+        loop_poses_scaled = loop_poses.copy()
+        loop_poses_scaled[:, :3, 3] *= loop_mscale
+
+        def _fresh_world(f_list: List[int]) -> np.ndarray:
+            loc_arr = np.stack(
+                [
+                    global_local_pts[f] * (float(frame_scales[f]) if frame_scales is not None else 1.0)
+                    for f in f_list
+                ],
+                axis=0,
+            )
+            return _world_points_from_local(loc_arr, global_poses[f_list], 1.0)
+
+        ref_world_a = _fresh_world(fa)
+        ref_world_b = _fresh_world(fb)
+
+        sim3_a, stats_a = self.stitcher.align_chunk(
+            chunk_world_pts=loop_world[:n_a],
+            global_world_pts=ref_world_a,
+            chunk_geo_conf=loop_conf[:n_a],
+            global_geo_conf=global_conf[fa],
+            chunk_dyn_mask=global_dyn[fa],
+            global_dyn_mask=global_dyn[fa],
+            chunk_poses=loop_poses_scaled[:n_a],
+            global_poses=global_poses[fa],
+        )
+        sim3_b, stats_b = self.stitcher.align_chunk(
+            chunk_world_pts=loop_world[n_a:],
+            global_world_pts=ref_world_b,
+            chunk_geo_conf=loop_conf[n_a:],
+            global_geo_conf=global_conf[fb],
+            chunk_dyn_mask=global_dyn[fb],
+            global_dyn_mask=global_dyn[fb],
+            chunk_poses=loop_poses_scaled[n_a:],
+            global_poses=global_poses[fb],
+        )
+
+        max_res = float(self.cfg.sim3.loop_subwindow_max_residual)
+        max_log_s = float(self.cfg.sim3.loop_subwindow_max_scale_log_diff)
+        scale_log_diff = abs(
+            float(np.log(max(float(sim3_a.scale), 1e-6) / max(float(sim3_b.scale), 1e-6)))
+        )
+        if (
+            stats_a.get("static_ratio", 0.0) < 0.20
+            or stats_b.get("static_ratio", 0.0) < 0.20
+            or stats_a.get("median_residual", 1.0) > max_res
+            or stats_b.get("median_residual", 1.0) > max_res
+            or scale_log_diff > max_log_s
+        ):
+            return None
+
+        # Exact relative Sim(3) loop constraint: T_dst_target = (S_a o S_b^{-1}) o T_dst_cur
+        corr_dst = sim3_a.compose(sim3_b.inverse())
+        t_dst_target = corr_dst.compose(chunk_sim3_init[dst_chunk])
+        rel_loop = chunk_sim3_init[src_chunk].inverse().compose(t_dst_target)
+        return Sim3Edge(
+            src=int(src_chunk),
+            dst=int(dst_chunk),
+            rel_sim3=rel_loop,
+            weight=float(self.cfg.sim3.loop_subwindow_edge_weight),
+        )
 
     @torch.inference_mode()
     def run(
@@ -1028,6 +1179,10 @@ class AsymStreamPi4Pipeline:
 
         seam_flags = np.zeros((t_len,), dtype=np.float32)
         chunk_frame_owner = np.zeros((t_len,), dtype=np.int64)
+        chunk_frames_map: Dict[int, List[int]] = {}
+        frame_scales: Optional[np.ndarray] = (
+            np.ones((t_len,), dtype=np.float64) if self.cfg.gcr.lazy_local_point_scaling else None
+        )
         chunk_sim3_init: List[Sim3Transform] = []
         pose_graph_edges: List[Sim3Edge] = []
         num_loop_edges = 0
@@ -1040,16 +1195,52 @@ class AsymStreamPi4Pipeline:
         use_static_bank = self.cfg.asym_kv.enabled and self.cfg.asym_kv.inject_static_trajectory_bank
         chunk_keyframes: Dict[int, int] = {0: 0}
         last_gcr_chunk = -1
+        last_loop_chunk = -999
         gcr_count = 0
         twopass_count = 0
         surprise_ema = 0.0
 
+        def _sync_chunk_graph_after_gcr(gcr_res: Dict[str, Any], committed_end: int) -> None:
+            """Keep chunk_sim3_init & sequential odometry edges synced after Submap/Full GCR."""
+            deltas = gcr_res.get("deltas")
+            if not isinstance(deltas, list):
+                return
+            s_f = int(gcr_res.get("start_frame", 0.0))
+            for k in range(len(chunk_sim3_init)):
+                kf = chunk_keyframes.get(k)
+                if kf is not None and s_f <= kf < committed_end:
+                    dt_k = deltas[kf - s_f]
+                    chunk_sim3_init[k] = dt_k.compose(chunk_sim3_init[k])
+            for edge_i, e in enumerate(pose_graph_edges):
+                if e.dst == e.src + 1 and e.dst < len(chunk_sim3_init):
+                    pose_graph_edges[edge_i] = Sim3Edge(
+                        src=e.src,
+                        dst=e.dst,
+                        rel_sim3=chunk_sim3_init[e.src].inverse().compose(chunk_sim3_init[e.dst]),
+                        weight=e.weight,
+                    )
+
         while cursor < t_len:
-            m_stat = (
-                self.anchor_mgr.static_anchors
-                if (chunk_idx > 0 and use_hybrid_anchors)
-                else []
-            )
+            if chunk_idx > 0 and use_hybrid_anchors:
+                if self.cfg.window.covis_gated_static_anchors and prev_end > 0:
+                    ref_f = prev_end - 1
+                    ref_proto = self.adapter.get_frame_dino_prototype(ref_f)
+                    ref_loc = (
+                        global_local_pts[ref_f] * float(frame_scales[ref_f])
+                        if frame_scales is not None
+                        else global_local_pts[ref_f]
+                    )
+                    m_stat = self.anchor_mgr.select_covisible_static_anchors(
+                        cur_proto=ref_proto,
+                        cur_pose=global_poses[ref_f],
+                        cur_local_pts=ref_loc,
+                        cos_thresh=self.cfg.window.anchor_inject_cos_thresh,
+                        min_cov=self.cfg.window.anchor_inject_min_cov,
+                    )
+                else:
+                    m_stat = self.anchor_mgr.static_anchors
+            else:
+                m_stat = []
             m_dyn = (
                 self.anchor_mgr.get_dynamic_anchor_frames(cursor + self.cfg.window.chunk_new)
                 if (chunk_idx > 0 and has_tracks and self.cfg.window.k_dynamic > 0)
@@ -1252,6 +1443,7 @@ class AsymStreamPi4Pipeline:
                 global_mscale = mscale
 
             chunk_sim3_init.append(sim3)
+            chunk_frames_map[chunk_idx] = list(step.new_indices)
 
             # Commit newly arrived frames (+ smoothly blend overlap if configured)
             for l_i, t_global in enumerate(g_idx):
@@ -1301,6 +1493,48 @@ class AsymStreamPi4Pipeline:
                     best_kf = int(step.new_indices[best_pos])
                     best_li = int(new_local[best_pos])
                     chunk_keyframes[chunk_idx] = best_kf
+
+                    # Archive 3 lightweight place prototypes per chunk for full-history loop retrieval
+                    n_new = len(step.new_indices)
+                    pick_p = sorted({0, n_new // 2, n_new - 1})
+                    place_f = [int(step.new_indices[p]) for p in pick_p]
+                    place_p = [new_protos[p] for p in pick_p]
+                    self.anchor_mgr.record_chunk_place(chunk_idx, place_f, place_p)
+
+                    # Frozen-Pi4 Joint Loop-Closure Subwindow verification over ALL historical chunks
+                    if (
+                        self.cfg.sim3.enable_loop_subwindow_pgo
+                        and chunk_idx >= int(self.cfg.sim3.loop_subwindow_min_chunk_gap)
+                        and (chunk_idx - last_loop_chunk) >= int(self.cfg.sim3.loop_subwindow_cooldown_chunks)
+                        and num_loop_edges < int(self.cfg.sim3.loop_max_total_edges)
+                    ):
+                        loop_hits = self.anchor_mgr.retrieve_loop_chunks(
+                            place_p,
+                            current_chunk_idx=chunk_idx,
+                            min_chunk_gap=int(self.cfg.sim3.loop_subwindow_min_chunk_gap),
+                            cos_thresh=float(self.cfg.sim3.loop_subwindow_cos_thresh),
+                            max_hits=int(self.cfg.sim3.loop_max_candidates_per_chunk),
+                        )
+                        for src_c, _cos_s in loop_hits:
+                            if num_loop_edges >= int(self.cfg.sim3.loop_max_total_edges):
+                                break
+                            loop_edge = self._verify_loop_closure_subwindow(
+                                images_cpu=images_cpu,
+                                src_chunk=src_c,
+                                dst_chunk=chunk_idx,
+                                src_frames=chunk_frames_map.get(src_c, []),
+                                dst_frames=chunk_frames_map.get(chunk_idx, []),
+                                global_poses=global_poses,
+                                global_local_pts=global_local_pts,
+                                global_conf=global_conf,
+                                global_dyn=global_dyn,
+                                chunk_sim3_init=chunk_sim3_init,
+                                frame_scales=frame_scales,
+                            )
+                            if loop_edge is not None:
+                                pose_graph_edges.append(loop_edge)
+                                num_loop_edges += 1
+                                last_loop_chunk = chunk_idx
                     if use_static_bank and "bank_hidden" in chunk_geo:
                         dyn_p = F.avg_pool2d(
                             torch.as_tensor(dyn_chunk[best_li])[None, None].float(), 16, stride=16
@@ -1675,6 +1909,8 @@ class AsymStreamPi4Pipeline:
                             )
                         )
                 if periodic_hit or loop_hit or surprise_hit:
+                    sub_span = int(self.cfg.gcr.max_submap_span_frames)
+                    sub_start = max(0, prev_end - sub_span) if (sub_span > 0 and prev_end > sub_span) else 0
                     r_frames = self._select_gcr_keyframes(
                         chunk_keyframes,
                         self.cfg.gcr.max_keyframes,
@@ -1683,6 +1919,7 @@ class AsymStreamPi4Pipeline:
                         global_conf=global_conf,
                         global_poses=global_poses,
                         images_cpu=images_cpu,
+                        start_frame=sub_start,
                     )
                     gcr_res = self._run_bidirectional_gcr(
                         images_cpu=images_cpu,
@@ -1700,8 +1937,11 @@ class AsymStreamPi4Pipeline:
                         width=w,
                         use_static_bank=use_static_bank,
                         origin_3d=origin_3d,
+                        start_frame=sub_start,
+                        frame_scales=frame_scales,
                     )
                     if gcr_res.get("applied", 0.0) > 0.5:
+                        _sync_chunk_graph_after_gcr(gcr_res, prev_end)
                         last_gcr_chunk = chunk_idx
                         gcr_count += 1
 
@@ -1714,6 +1954,8 @@ class AsymStreamPi4Pipeline:
             and chunk_idx >= self.cfg.gcr.min_chunks_to_trigger
             and (chunk_idx - 1) > last_gcr_chunk
         ):
+            sub_span = int(self.cfg.gcr.max_submap_span_frames)
+            sub_start = max(0, t_len - sub_span) if (sub_span > 0 and t_len > sub_span) else 0
             r_frames = self._select_gcr_keyframes(
                 chunk_keyframes,
                 self.cfg.gcr.max_keyframes,
@@ -1722,6 +1964,7 @@ class AsymStreamPi4Pipeline:
                 global_conf=global_conf,
                 global_poses=global_poses,
                 images_cpu=images_cpu,
+                start_frame=sub_start,
             )
             gcr_res = self._run_bidirectional_gcr(
                 images_cpu=images_cpu,
@@ -1739,32 +1982,84 @@ class AsymStreamPi4Pipeline:
                 width=w,
                 use_static_bank=use_static_bank,
                 origin_3d=origin_3d,
+                start_frame=sub_start,
+                frame_scales=frame_scales,
             )
             if gcr_res.get("applied", 0.0) > 0.5:
+                _sync_chunk_graph_after_gcr(gcr_res, t_len)
                 gcr_count += 1
 
         # 5. Global Sim(3) Pose-Graph Optimization over loop-closed chunks
         pg_stats: Dict[str, float] = {"init_cost": 0.0, "final_cost": 0.0, "iters": 0.0}
-        if self.cfg.sim3.enable_pose_graph_opt and num_loop_edges > 0 and chunk_idx >= 3:
+        want_pgo = self.cfg.sim3.enable_pose_graph_opt or self.cfg.sim3.enable_loop_subwindow_pgo
+        if want_pgo and num_loop_edges > 0 and chunk_idx >= 3:
             pg_opt = Sim3PoseGraphOptimizer(
                 max_iters=self.cfg.sim3.pose_graph_max_iters,
                 huber_delta=self.cfg.sim3.huber_delta,
             )
             opt_nodes, pg_stats = pg_opt.optimize(chunk_sim3_init, pose_graph_edges)
-            for k in range(chunk_idx):
-                f_mask = chunk_frame_owner == k
-                if not np.any(f_mask):
-                    continue
-                delta_k = opt_nodes[k].compose(chunk_sim3_init[k].inverse())
-                global_poses[f_mask] = delta_k.apply_camera_poses(global_poses[f_mask]).astype(np.float32)
-                global_world_pts[f_mask] = delta_k.apply_points(global_world_pts[f_mask]).astype(np.float32)
-                global_local_pts[f_mask] = (global_local_pts[f_mask] * float(delta_k.scale)).astype(np.float32)
-                if out_3d is not None:
-                    out_3d[:, f_mask] = delta_k.apply_points(out_3d[:, f_mask]).astype(np.float32)
-                if ref_3d is not None:
-                    ref_3d[:, f_mask] = delta_k.apply_points(ref_3d[:, f_mask]).astype(np.float32)
-                if origin_3d is not None:
-                    origin_3d[:, f_mask] = delta_k.apply_points(origin_3d[:, f_mask]).astype(np.float32)
+            if self.cfg.sim3.enable_loop_subwindow_pgo:
+                # Smooth ray-invariant trajectory warp anchored at every chunk keyframe (zero seam jumps)
+                pg_kfs: List[int] = []
+                pg_tgts: List[np.ndarray] = []
+                pg_scales: List[float] = []
+                for k in range(chunk_idx):
+                    kf = chunk_keyframes.get(k)
+                    if kf is None or not (0 <= kf < t_len):
+                        continue
+                    delta_k = opt_nodes[k].compose(chunk_sim3_init[k].inverse())
+                    pg_kfs.append(int(kf))
+                    pg_tgts.append(delta_k.apply_camera_poses(global_poses[kf]))
+                    pg_scales.append(float(delta_k.scale))
+                if len(pg_kfs) >= 2:
+                    new_poses, scales_pf, deltas_pf = warp_trajectory_to_keyframe_poses(
+                        global_poses, pg_kfs, np.stack(pg_tgts, axis=0), pg_scales
+                    )
+                    global_poses[:] = new_poses.astype(np.float32)
+                    for t in range(t_len):
+                        dt = deltas_pf[t]
+                        if frame_scales is not None:
+                            frame_scales[t] *= float(scales_pf[t])
+                        else:
+                            global_local_pts[t] = (global_local_pts[t] * float(scales_pf[t])).astype(np.float32)
+                        if out_3d is not None:
+                            fin = np.isfinite(out_3d[:, t]).all(axis=-1)
+                            if np.any(fin):
+                                out_3d[fin, t] = dt.apply_points(out_3d[fin, t]).astype(np.float32)
+                        if ref_3d is not None:
+                            rfin = np.isfinite(ref_3d[:, t]).all(axis=-1)
+                            if np.any(rfin):
+                                ref_3d[rfin, t] = dt.apply_points(ref_3d[rfin, t]).astype(np.float32)
+                        if origin_3d is not None:
+                            ofin = np.isfinite(origin_3d[:, t]).all(axis=-1)
+                            if np.any(ofin):
+                                origin_3d[ofin, t] = dt.apply_points(origin_3d[ofin, t]).astype(np.float32)
+            else:
+                for k in range(chunk_idx):
+                    f_mask = chunk_frame_owner == k
+                    if not np.any(f_mask):
+                        continue
+                    delta_k = opt_nodes[k].compose(chunk_sim3_init[k].inverse())
+                    global_poses[f_mask] = delta_k.apply_camera_poses(global_poses[f_mask]).astype(np.float32)
+                    global_world_pts[f_mask] = delta_k.apply_points(global_world_pts[f_mask]).astype(np.float32)
+                    if frame_scales is not None:
+                        frame_scales[f_mask] *= float(delta_k.scale)
+                    else:
+                        global_local_pts[f_mask] = (global_local_pts[f_mask] * float(delta_k.scale)).astype(np.float32)
+                    if out_3d is not None:
+                        out_3d[:, f_mask] = delta_k.apply_points(out_3d[:, f_mask]).astype(np.float32)
+                    if ref_3d is not None:
+                        ref_3d[:, f_mask] = delta_k.apply_points(ref_3d[:, f_mask]).astype(np.float32)
+                    if origin_3d is not None:
+                        origin_3d[:, f_mask] = delta_k.apply_points(origin_3d[:, f_mask]).astype(np.float32)
+
+        # Materialize lazy per-frame scale multipliers once (avoids 10+ full memmap rewrites during GCR)
+        if frame_scales is not None:
+            for t in range(t_len):
+                sf = float(frame_scales[t])
+                if abs(sf - 1.0) > 1e-6:
+                    global_local_pts[t] = (global_local_pts[t] * sf).astype(np.float32)
+                    frame_scales[t] = 1.0
 
         # Anchor world coordinates to Camera Frame 0 (Identity) for consistent 3D tracking & Tier-2 SSM
         if origin_3d is not None:

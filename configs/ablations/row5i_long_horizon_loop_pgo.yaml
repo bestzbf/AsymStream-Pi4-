@@ -1,0 +1,34 @@
+# Row 5i: Long-Horizon Hierarchical Co-Visible Submap GCR + Frozen-Pi4 Visual Loop-Subwindow Sim(3) PGO
+# Designed to preserve <=1000-frame SOTA (Sintel/Bonn/TUM Long/PointOdyssey) while scaling O(1)-VRAM
+# accuracy & speed (~4x faster via point_head_batch_size=8 + lazy_local_point_scaling) to 4,000+ frame outdoor loops.
+base: row5g_asymstream_pose_gcr.yaml
+name: row5i_long_horizon_loop_pgo
+window:
+  w_max: 64
+  k_static: 4
+  overlap: 12
+  chunk_new: 48
+  covis_gated_static_anchors: true
+  anchor_inject_cos_thresh: 0.65
+  anchor_inject_min_cov: 0.15
+asym_kv:
+  point_head_batch_size: 8
+sim3:
+  scale_normalized_inv_depth: true
+  enable_loop_subwindow_pgo: true
+  loop_subwindow_half_frames: 16
+  loop_subwindow_min_chunk_gap: 12
+  loop_subwindow_cooldown_chunks: 3
+  loop_subwindow_cos_thresh: 0.78
+  loop_subwindow_max_residual: 0.15
+  loop_subwindow_max_scale_log_diff: 0.45
+  loop_subwindow_edge_weight: 0.80
+  loop_max_candidates_per_chunk: 1
+  loop_max_total_edges: 24
+  pose_graph_max_iters: 20
+gcr:
+  multi_keyframe_gauge: true
+  max_submap_span_frames: 1080
+  interval_chunks: 10
+  reject_low_covis_pairs: true
+  lazy_local_point_scaling: true

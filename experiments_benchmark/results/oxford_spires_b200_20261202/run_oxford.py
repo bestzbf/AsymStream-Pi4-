@@ -21,7 +21,7 @@ import tempfile
 import time
 from unittest.mock import patch
 
-METHODS = ("row5g", "lingbot-map-v2-causal", "stable3r-bounded", "pi4-joint")
+METHODS = ("row5g", "row5i", "lingbot-map-v2-causal", "stable3r-bounded", "pi4-joint")
 OFFICIAL_COMMIT = "6d38be3d17a5ed926d6e1f9edc2eb23e9e7d94cf"
 
 
@@ -236,9 +236,18 @@ def row5g(args, rgb, wh, out, timer, scratch):
 
     weights = args.assets / "weights/pi4/model.safetensors"
     backbone_source = args.pi4_source or args.assets / "sources/pi4"
-    config = args.asym_source / "configs/ablations/row5g_asymstream_pose_gcr.yaml"
+    config = (
+        Path(args.asym_config).resolve()
+        if getattr(args, "asym_config", None)
+        else args.asym_source
+        / (
+            "configs/ablations/row5i_long_horizon_loop_pgo.yaml"
+            if args.method == "row5i"
+            else "configs/ablations/row5g_asymstream_pose_gcr.yaml"
+        )
+    )
     cfg = load_config(config)
-    if not cfg.gcr.final_pass:
+    if args.method == "row5g" and not cfg.gcr.final_pass:
         raise ValueError("Expected the frozen default Row 5g, including final GCR")
     pipe = build_tier1_pipeline(args.assets, cfg, pi4_source=backbone_source)
     schedule = pipe.scheduler.build_step
@@ -394,6 +403,7 @@ def main():
     parser.add_argument("--assets", required=True, type=Path)
     parser.add_argument("--lingbot-source", required=True, type=Path)
     parser.add_argument("--asym-source", required=True, type=Path)
+    parser.add_argument("--asym-config", type=Path, help="Optional YAML config override for row5i/diagnostic ablations")
     parser.add_argument("--pi4-source", type=Path, help="Existing Row 5g-only file-backed Pi4 source copy")
     parser.add_argument("--plan", required=True, type=Path)
     parser.add_argument("--method", required=True, choices=METHODS)
@@ -445,7 +455,7 @@ def main():
                     report["model"] = lingbot(args, plan, row, rgb, out, timer)
                 elif args.method == "stable3r-bounded":
                     report["model"] = stable3r(args, rgb, proto["input_wh"], out, timer)
-                elif args.method == "row5g":
+                elif args.method in ("row5g", "row5i"):
                     report["model"] = row5g(args, rgb, proto["input_wh"], out, timer, scratch)
                 else:
                     report["model"] = pi4_joint(args, rgb, out, timer)

@@ -211,12 +211,14 @@ class FrozenPi4Adapter:
             raise ValueError("Sparse origin readout requires GPU windows and the Pi4 sparse readout patch")
 
         self.dino_cache = _LRUTensorCache(max_items=max_cache_frames)
+        self.dino_proto_cache: Dict[int, np.ndarray] = {}
         self.tracker_feat_cache = _LRUTensorCache(max_items=max_cache_frames)
         self.motion_mask_cache = _LRUTensorCache(max_items=max_cache_frames)
         self.geo_conf_cache = _LRUTensorCache(max_items=max_cache_frames)
 
     def reset_caches(self) -> None:
         self.dino_cache.clear()
+        self.dino_proto_cache.clear()
         self.tracker_feat_cache.clear()
         self.motion_mask_cache.clear()
         self.geo_conf_cache.clear()
@@ -252,13 +254,19 @@ class FrozenPi4Adapter:
         return F.normalize(feats, dim=-1, eps=1e-8)
 
     def get_frame_dino_prototype(self, frame_idx: int) -> Optional[np.ndarray]:
-        """Return L2-normalized [1024] DINOv3 global prototype vector from cached frame tokens."""
-        cached = self.dino_cache.get(int(frame_idx))
+        """Return L2-normalized [1024] DINOv3 global prototype vector (retained permanently on CPU)."""
+        idx = int(frame_idx)
+        cached_p = self.dino_proto_cache.get(idx)
+        if cached_p is not None:
+            return cached_p
+        cached = self.dino_cache.get(idx)
         if cached is None:
             return None
         proto = cached.float().mean(dim=0)
         proto = F.normalize(proto, dim=-1, eps=1e-8)
-        return proto.numpy().astype(np.float32)
+        arr = proto.numpy().astype(np.float32)
+        self.dino_proto_cache[idx] = arr
+        return arr
 
     @torch.inference_mode()
     def encode_frames_cached(
@@ -292,7 +300,10 @@ class FrozenPi4Adapter:
             for pos, g_pos in enumerate(missing_pos):
                 g_idx = int(frame_indices[g_pos])
                 tok = enc_miss[pos].detach()
-                self.dino_cache.put(g_idx, tok.cpu().to(torch.bfloat16))
+                tok_cpu = tok.cpu().to(torch.bfloat16)
+                self.dino_cache.put(g_idx, tok_cpu)
+                proto = F.normalize(tok.float().mean(dim=0), dim=-1, eps=1e-8).cpu().numpy().astype(np.float32)
+                self.dino_proto_cache[g_idx] = proto
                 tokens_out[g_pos] = tok
 
         return torch.stack([t for t in tokens_out if t is not None], dim=0)
@@ -637,8 +648,9 @@ class FrozenPi4Adapter:
         del features
 
         points, confidences = [], []
+        ph_bs = max(1, int(getattr(self.asym_cfg, "point_head_batch_size", 1)))
         with torch.autocast("cuda", enabled=False):
-            for frame_tokens in geometry[:, 5:].split(1):
+            for frame_tokens in geometry[:, 5:].split(ph_bs):
                 rays, log_depth, confidence, feature = self.model.point_head(
                     frame_tokens, height, width
                 )

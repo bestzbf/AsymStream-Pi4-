@@ -1,0 +1,6 @@
+# Diagnostic ablation of Row 5i without loop-subwindow PGO: isolates Co-Visible Submap GCR +
+# co-vis-gated anchors + scale-normalized inverse depth + batched point_head speedup on Oxford Spires.
+base: row5i_long_horizon_loop_pgo.yaml
+name: row5i_submap_gcr_only
+sim3:
+  enable_loop_subwindow_pgo: false

@@ -28,6 +28,9 @@ class WindowConfig:
     anchor_min_depth_span: float = 0.08
     anchor_novelty_threshold: float = 0.12
     single_chunk_if_fits: bool = True
+    covis_gated_static_anchors: bool = False
+    anchor_inject_cos_thresh: float = 0.65
+    anchor_inject_min_cov: float = 0.15
 
 
 @dataclass
@@ -76,6 +79,7 @@ class AsymKVConfig:
     fastvggt_salient_keep_ratio: float = 0.35
     enable_high_dyn_twopass: bool = False
     high_dyn_twopass_thresh: float = 0.20
+    point_head_batch_size: int = 1
 
 
 @dataclass
@@ -103,9 +107,20 @@ class Sim3Config:
     salad_min_static_ratio: float = 0.20
     enable_triplet_loop_check: bool = False
     inverse_depth_weighting: bool = False
+    scale_normalized_inv_depth: bool = False
     pose_consistency_weight: float = 0.0
     blend_overlap_poses: bool = False
     align_overlap_only: bool = False
+    enable_loop_subwindow_pgo: bool = False
+    loop_subwindow_half_frames: int = 16
+    loop_subwindow_min_chunk_gap: int = 6
+    loop_subwindow_cos_thresh: float = 0.78
+    loop_subwindow_max_residual: float = 0.15
+    loop_subwindow_max_scale_log_diff: float = 0.45
+    loop_subwindow_edge_weight: float = 0.80
+    loop_max_candidates_per_chunk: int = 1
+    loop_max_total_edges: int = 24
+    loop_subwindow_cooldown_chunks: int = 3
 
 
 @dataclass
@@ -197,6 +212,9 @@ class GCRConfig:
     dense_uniform_keyframes: bool = False
     multi_keyframe_gauge: bool = False
     use_motion_kcenter_keyframes: bool = False
+    max_submap_span_frames: int = 0
+    reject_low_covis_pairs: bool = False
+    lazy_local_point_scaling: bool = False
 
 
 @dataclass
