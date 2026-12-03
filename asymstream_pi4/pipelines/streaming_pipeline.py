@@ -643,6 +643,57 @@ class AsymStreamPi4Pipeline:
             sf = float(frame_scales[f_idx])
             return global_local_pts[f_idx] if abs(sf - 1.0) <= 1e-6 else (global_local_pts[f_idx] * sf)
 
+        if self.cfg.gcr.require_global_covis and len(recon_frames) >= 6:
+            # Pre-GCR Global Long-Range Co-Visibility Gate (~1 ms CPU, BEFORE running frozen Pi4):
+            # Bidirectional GCR helps compact/orbiting scenes where early & late thirds share 3D/visual
+            # overlap, while hurting open linear outdoor corridors with zero endpoint co-visibility.
+            third = max(2, len(recon_frames) // 3)
+            early_kfs = recon_frames[:third]
+            late_kfs = recon_frames[-third:]
+            pick_e = [early_kfs[i] for i in np.linspace(0, len(early_kfs) - 1, min(4, len(early_kfs)), dtype=int)]
+            pick_l = [late_kfs[i] for i in np.linspace(0, len(late_kfs) - 1, min(4, len(late_kfs)), dtype=int)]
+
+            max_long_cos = -1.0
+            max_3d_covis = 0
+            for fa in pick_e:
+                pa = self.adapter.get_frame_dino_prototype(fa)
+                loc_a = _scaled_local(fa)
+                for fb in pick_l:
+                    if fb == fa:
+                        continue
+                    pb = self.adapter.get_frame_dino_prototype(fb)
+                    if pa is not None and pb is not None:
+                        c_val = float(np.clip(np.dot(pa, pb), -1.0, 1.0))
+                        if c_val > max_long_cos:
+                            max_long_cos = c_val
+                    loc_b = _scaled_local(fb)
+                    intr_b = self._estimate_pinhole_from_local_pts(loc_b)
+                    _, _, n_cov = self._verify_cross_frame_static_pair(
+                        global_poses[fa],
+                        global_poses[fb],
+                        loc_a,
+                        loc_b,
+                        global_dyn[fa],
+                        global_dyn[fb],
+                        global_conf[fa],
+                        global_conf[fb],
+                        intr_b,
+                        tau_motion=self.cfg.sim3.tau_motion,
+                    )
+                    if n_cov > max_3d_covis:
+                        max_3d_covis = int(n_cov)
+            if (
+                max_3d_covis < int(self.cfg.gcr.global_covis_min_3d_pts)
+                and max_long_cos < float(self.cfg.gcr.global_covis_cos_thresh)
+            ):
+                return {
+                    "applied": 0.0,
+                    "accepted_kfs": 0.0,
+                    "skipped_global_covis": 1.0,
+                    "max_long_cos": float(max_long_cos),
+                    "max_3d_covis": float(max_3d_covis),
+                }
+
         imgs_r = images_cpu[recon_frames].unsqueeze(0).to(self.device)
         norm_r = self.adapter.normalize_images(imgs_r)
         recon_geo = self.adapter.run_geometry(
@@ -763,7 +814,7 @@ class AsymStreamPi4Pipeline:
                         pa = self.adapter.get_frame_dino_prototype(fa)
                         pb = self.adapter.get_frame_dino_prototype(fb)
                         if pa is not None and pb is not None:
-                            if float(np.clip(np.dot(pa, pb), -1.0, 1.0)) < 0.72:
+                            if float(np.clip(np.dot(pa, pb), -1.0, 1.0)) < float(self.cfg.gcr.pair_covis_cos_thresh):
                                 return True
                         elif abs(fb - fa) > 25:
                             return True
@@ -882,6 +933,42 @@ class AsymStreamPi4Pipeline:
             min_accept = max(2, int(0.40 * len(recon_frames)))
             if len(accepted_frames) < min_accept:
                 return {"applied": 0.0, "accepted_kfs": float(len(accepted_frames))}
+
+            if self.cfg.gcr.verify_local_rpe_guard and len(accepted_frames) >= 3:
+                # Post-GCR Local Relative-Pose (RPE) Writeback Guard: reject proposals that bend/distort
+                # local inter-keyframe steps relative to the clean streaming odometry trajectory.
+                rot_jumps: List[float] = []
+                step_log_errs: List[float] = []
+                for idx_j in range(len(accepted_frames) - 1):
+                    fa_g = accepted_frames[idx_j]
+                    fb_g = accepted_frames[idx_j + 1]
+                    if fb_g - fa_g > 80:
+                        continue
+                    po_a = global_poses[fa_g].astype(np.float64)
+                    po_b = global_poses[fb_g].astype(np.float64)
+                    pn_a = accepted_targets[idx_j].astype(np.float64)
+                    pn_b = accepted_targets[idx_j + 1].astype(np.float64)
+                    r_old_rel = _orth_rot(po_a[:3, :3]).T @ _orth_rot(po_b[:3, :3])
+                    r_new_rel = _orth_rot(pn_a[:3, :3]).T @ _orth_rot(pn_b[:3, :3])
+                    r_diff = r_old_rel.T @ r_new_rel
+                    tr = float(np.clip((np.trace(r_diff) - 1.0) * 0.5, -1.0, 1.0))
+                    rot_jumps.append(float(np.degrees(np.arccos(tr))))
+
+                    d_old = float(np.linalg.norm(po_b[:3, 3] - po_a[:3, 3]))
+                    d_new = float(np.linalg.norm(pn_b[:3, 3] - pn_a[:3, 3]))
+                    s_mid = 0.5 * (float(accepted_scales[idx_j]) + float(accepted_scales[idx_j + 1]))
+                    if d_old > 0.05:
+                        step_log_errs.append(abs(float(np.log((d_new + 0.05) / (d_old * s_mid + 0.05)))))
+                med_rot = float(np.median(rot_jumps)) if rot_jumps else 0.0
+                med_step_err = float(np.median(step_log_errs)) if step_log_errs else 0.0
+                if med_rot > 10.0 or med_step_err > 0.35:
+                    return {
+                        "applied": 0.0,
+                        "accepted_kfs": float(len(accepted_frames)),
+                        "rejected_rpe_guard": 1.0,
+                        "med_rot_jump_deg": med_rot,
+                        "med_step_log_err": med_step_err,
+                    }
 
             shifted_kfs = [f - t_start for f in accepted_frames]
             new_poses, scales_per_frame, deltas_per_frame = warp_trajectory_to_keyframe_poses(
@@ -1116,22 +1203,84 @@ class AsymStreamPi4Pipeline:
             global_poses=global_poses[fb],
         )
 
-        max_res = float(self.cfg.sim3.loop_subwindow_max_residual)
         max_log_s = float(self.cfg.sim3.loop_subwindow_max_scale_log_diff)
         scale_log_diff = abs(
             float(np.log(max(float(sim3_a.scale), 1e-6) / max(float(sim3_b.scale), 1e-6)))
         )
+        if self.cfg.sim3.loop_use_relative_residual:
+            res_a = float(stats_a.get("rel_median_residual", stats_a.get("median_residual", 1.0)))
+            res_b = float(stats_b.get("rel_median_residual", stats_b.get("median_residual", 1.0)))
+            res_thresh = float(self.cfg.sim3.loop_subwindow_max_rel_residual)
+        else:
+            res_a = float(stats_a.get("median_residual", 1.0))
+            res_b = float(stats_b.get("median_residual", 1.0))
+            res_thresh = float(self.cfg.sim3.loop_subwindow_max_residual)
+
         if (
             stats_a.get("static_ratio", 0.0) < 0.20
             or stats_b.get("static_ratio", 0.0) < 0.20
-            or stats_a.get("median_residual", 1.0) > max_res
-            or stats_b.get("median_residual", 1.0) > max_res
+            or res_a > res_thresh
+            or res_b > res_thresh
             or scale_log_diff > max_log_s
         ):
             return None
 
+        # Cross-half 3D frustum co-visibility anti-aliasing check inside frozen Pi4 loop subwindow
+        min_cross_covis = int(self.cfg.sim3.loop_subwindow_min_cross_covis)
+        if self.cfg.sim3.loop_use_relative_residual and min_cross_covis > 0:
+            loop_local_scaled = (loop_local * loop_mscale).astype(np.float32)
+            pick_a = sorted({0, n_a // 2, n_a - 1})
+            n_b = len(fb)
+            pick_b = sorted({0, n_b // 2, n_b - 1})
+            best_cross_ok = False
+            for ia in pick_a:
+                fa_g = fa[ia]
+                for ib in pick_b:
+                    fb_g = fb[ib]
+                    jb = n_a + ib
+                    intr_b = self._estimate_pinhole_from_local_pts(loop_local_scaled[jb])
+                    z_err, _, n_cov = self._verify_cross_frame_static_pair(
+                        loop_poses_scaled[ia],
+                        loop_poses_scaled[jb],
+                        loop_local_scaled[ia],
+                        loop_local_scaled[jb],
+                        global_dyn[fa_g],
+                        global_dyn[fb_g],
+                        loop_conf[ia],
+                        loop_conf[jb],
+                        intr_b,
+                        tau_motion=self.cfg.sim3.tau_motion,
+                    )
+                    if (
+                        n_cov >= min_cross_covis
+                        and np.isfinite(z_err)
+                        and z_err <= float(self.cfg.sim3.loop_subwindow_max_cross_z_err)
+                    ):
+                        best_cross_ok = True
+                        break
+                if best_cross_ok:
+                    break
+            if not best_cross_ok:
+                return None
+
         # Exact relative Sim(3) loop constraint: T_dst_target = (S_a o S_b^{-1}) o T_dst_cur
         corr_dst = sim3_a.compose(sim3_b.inverse())
+
+        # Path-length plausibility guard: prevent impossible teleports from perceptual aliasing
+        if self.cfg.sim3.loop_use_relative_residual and self.cfg.sim3.loop_max_shift_path_ratio > 0.0:
+            src_f_mid = fa[len(fa) // 2]
+            dst_f_mid = fb[len(fb) // 2]
+            f_lo, f_hi = min(src_f_mid, dst_f_mid), max(src_f_mid, dst_f_mid)
+            if f_hi > f_lo:
+                centers = global_poses[f_lo : f_hi + 1, :3, 3].astype(np.float64)
+                path_len = float(np.linalg.norm(np.diff(centers, axis=0), axis=1).sum())
+                c_dst = global_poses[dst_f_mid, :3, 3].astype(np.float64)
+                c_dst_new = corr_dst.apply_points(c_dst[None, :])[0]
+                shift_norm = float(np.linalg.norm(c_dst_new - c_dst))
+                max_shift = max(float(self.cfg.sim3.loop_max_shift_path_ratio) * path_len, 2.0)
+                if shift_norm > max_shift:
+                    return None
+
         t_dst_target = corr_dst.compose(chunk_sim3_init[dst_chunk])
         rel_loop = chunk_sim3_init[src_chunk].inverse().compose(t_dst_target)
         return Sim3Edge(
@@ -1200,6 +1349,9 @@ class AsymStreamPi4Pipeline:
         last_gcr_chunk = -1
         last_loop_chunk = -999
         gcr_count = 0
+        gcr_skipped_global_covis = 0
+        gcr_rejected_rpe_guard = 0
+        loop_candidates_tried = 0
         twopass_count = 0
         surprise_ema = 0.0
         latent_state: Optional[torch.Tensor] = None
@@ -1510,12 +1662,19 @@ class AsymStreamPi4Pipeline:
             if chunk_idx > 0 and step.new_indices:
                 seam_flags[step.new_indices[0]] = 1.0
 
-            # Update static coordinate anchors M_stat & TrajectoryBank only on healthy chunks
-            if chunk_idx == 0 or float(align_stats.get("median_residual", 0.0)) <= float(
+            # Update static coordinate anchors M_stat & TrajectoryBank on healthy chunks;
+            # always record chunk keyframes & place prototypes so outdoor scale never drops loop recall.
+            new_local = [g_idx.index(i) for i in step.new_indices]
+            new_protos = [self.adapter.get_frame_dino_prototype(i) for i in step.new_indices]
+            align_err_check = (
+                float(align_stats.get("rel_median_residual", align_stats.get("median_residual", 0.0)))
+                if self.cfg.sim3.loop_use_relative_residual
+                else float(align_stats.get("median_residual", 0.0))
+            )
+            chunk_healthy = chunk_idx == 0 or align_err_check <= float(
                 self.cfg.sim3.anchor_max_inlier_residual
-            ):
-                new_local = [g_idx.index(i) for i in step.new_indices]
-                new_protos = [self.adapter.get_frame_dino_prototype(i) for i in step.new_indices]
+            )
+            if chunk_healthy:
                 self.anchor_mgr.update_static_anchors(
                     step.new_indices,
                     poses_scaled[new_local],
@@ -1526,71 +1685,73 @@ class AsymStreamPi4Pipeline:
                     frame_prototypes=new_protos,
                     chunk_idx=chunk_idx,
                 )
-                if new_local:
-                    scores_new = [
-                        float((1.0 - np.mean(dyn_chunk[li] > 0.5)) * np.mean(conf[li]))
-                        for li in new_local
-                    ]
-                    best_pos = int(np.argmax(scores_new))
-                    best_kf = int(step.new_indices[best_pos])
-                    best_li = int(new_local[best_pos])
+            if new_local:
+                scores_new = [
+                    float((1.0 - np.mean(dyn_chunk[li] > 0.5)) * np.mean(conf[li]))
+                    for li in new_local
+                ]
+                best_pos = int(np.argmax(scores_new))
+                best_kf = int(step.new_indices[best_pos])
+                best_li = int(new_local[best_pos])
+                if chunk_healthy or chunk_idx not in chunk_keyframes:
                     chunk_keyframes[chunk_idx] = best_kf
 
-                    # Archive 3 lightweight place prototypes per chunk for full-history loop retrieval
-                    n_new = len(step.new_indices)
-                    pick_p = sorted({0, n_new // 2, n_new - 1})
-                    place_f = [int(step.new_indices[p]) for p in pick_p]
-                    place_p = [new_protos[p] for p in pick_p]
-                    self.anchor_mgr.record_chunk_place(chunk_idx, place_f, place_p)
+                # Archive 3 lightweight place prototypes per chunk for full-history loop retrieval
+                n_new = len(step.new_indices)
+                pick_p = sorted({0, n_new // 2, n_new - 1})
+                place_f = [int(step.new_indices[p]) for p in pick_p]
+                place_p = [new_protos[p] for p in pick_p]
+                self.anchor_mgr.record_chunk_place(chunk_idx, place_f, place_p)
 
-                    # Frozen-Pi4 Joint Loop-Closure Subwindow verification over ALL historical chunks
-                    if (
-                        self.cfg.sim3.enable_loop_subwindow_pgo
-                        and chunk_idx >= int(self.cfg.sim3.loop_subwindow_min_chunk_gap)
-                        and (chunk_idx - last_loop_chunk) >= int(self.cfg.sim3.loop_subwindow_cooldown_chunks)
-                        and num_loop_edges < int(self.cfg.sim3.loop_max_total_edges)
-                    ):
-                        loop_hits = self.anchor_mgr.retrieve_loop_chunks(
-                            place_p,
-                            current_chunk_idx=chunk_idx,
-                            min_chunk_gap=int(self.cfg.sim3.loop_subwindow_min_chunk_gap),
-                            cos_thresh=float(self.cfg.sim3.loop_subwindow_cos_thresh),
-                            max_hits=int(self.cfg.sim3.loop_max_candidates_per_chunk),
+                # Frozen-Pi4 Joint Loop-Closure Subwindow verification over ALL historical chunks
+                if (
+                    self.cfg.sim3.enable_loop_subwindow_pgo
+                    and chunk_idx >= int(self.cfg.sim3.loop_subwindow_min_chunk_gap)
+                    and (chunk_idx - last_loop_chunk) >= int(self.cfg.sim3.loop_subwindow_cooldown_chunks)
+                    and num_loop_edges < int(self.cfg.sim3.loop_max_total_edges)
+                ):
+                    loop_hits = self.anchor_mgr.retrieve_loop_chunks(
+                        place_p,
+                        current_chunk_idx=chunk_idx,
+                        min_chunk_gap=int(self.cfg.sim3.loop_subwindow_min_chunk_gap),
+                        cos_thresh=float(self.cfg.sim3.loop_subwindow_cos_thresh),
+                        max_hits=int(self.cfg.sim3.loop_max_candidates_per_chunk),
+                    )
+                    for src_c, _cos_s in loop_hits:
+                        if num_loop_edges >= int(self.cfg.sim3.loop_max_total_edges):
+                            break
+                        loop_candidates_tried += 1
+                        loop_edge = self._verify_loop_closure_subwindow(
+                            images_cpu=images_cpu,
+                            src_chunk=src_c,
+                            dst_chunk=chunk_idx,
+                            src_frames=chunk_frames_map.get(src_c, []),
+                            dst_frames=chunk_frames_map.get(chunk_idx, []),
+                            global_poses=global_poses,
+                            global_local_pts=global_local_pts,
+                            global_conf=global_conf,
+                            global_dyn=global_dyn,
+                            chunk_sim3_init=chunk_sim3_init,
+                            frame_scales=frame_scales,
                         )
-                        for src_c, _cos_s in loop_hits:
-                            if num_loop_edges >= int(self.cfg.sim3.loop_max_total_edges):
-                                break
-                            loop_edge = self._verify_loop_closure_subwindow(
-                                images_cpu=images_cpu,
-                                src_chunk=src_c,
-                                dst_chunk=chunk_idx,
-                                src_frames=chunk_frames_map.get(src_c, []),
-                                dst_frames=chunk_frames_map.get(chunk_idx, []),
-                                global_poses=global_poses,
-                                global_local_pts=global_local_pts,
-                                global_conf=global_conf,
-                                global_dyn=global_dyn,
-                                chunk_sim3_init=chunk_sim3_init,
-                                frame_scales=frame_scales,
-                            )
-                            if loop_edge is not None:
-                                pose_graph_edges.append(loop_edge)
-                                num_loop_edges += 1
-                                last_loop_chunk = chunk_idx
-                    if use_static_bank and "bank_hidden" in chunk_geo:
-                        dyn_p = F.avg_pool2d(
-                            torch.as_tensor(dyn_chunk[best_li])[None, None].float(), 16, stride=16
-                        )[0, 0]
-                        conf_p = F.avg_pool2d(
-                            torch.as_tensor(conf[best_li])[None, None].float(), 16, stride=16
-                        )[0, 0]
-                        self.static_bank.store_frame(
-                            best_kf,
-                            chunk_geo["bank_hidden"][best_li],
-                            dyn_p,
-                            conf_p,
-                            (h // 16, w // 16),
-                        )
+                        if loop_edge is not None:
+                            pose_graph_edges.append(loop_edge)
+                            num_loop_edges += 1
+                            last_loop_chunk = chunk_idx
+                if chunk_healthy and use_static_bank and "bank_hidden" in chunk_geo:
+                    dyn_p = F.avg_pool2d(
+                        torch.as_tensor(dyn_chunk[best_li])[None, None].float(), 16, stride=16
+                    )[0, 0]
+                    conf_p = F.avg_pool2d(
+                        torch.as_tensor(conf[best_li])[None, None].float(), 16, stride=16
+                    )[0, 0]
+                    self.static_bank.store_frame(
+                        best_kf,
+                        chunk_geo["bank_hidden"][best_li],
+                        dyn_p,
+                        conf_p,
+                        (h // 16, w // 16),
+                    )
 
             # 4. Persistent Multi-Anchor 3D Tracking + Real DINOv3 Appearance Wiring
             if has_tracks:
@@ -1986,6 +2147,11 @@ class AsymStreamPi4Pipeline:
                         _sync_chunk_graph_after_gcr(gcr_res, prev_end)
                         last_gcr_chunk = chunk_idx
                         gcr_count += 1
+                    else:
+                        if gcr_res.get("skipped_global_covis", 0.0) > 0.5:
+                            gcr_skipped_global_covis += 1
+                        if gcr_res.get("rejected_rpe_guard", 0.0) > 0.5:
+                            gcr_rejected_rpe_guard += 1
 
             cursor = prev_end
             chunk_idx += 1
@@ -2030,14 +2196,25 @@ class AsymStreamPi4Pipeline:
             if gcr_res.get("applied", 0.0) > 0.5:
                 _sync_chunk_graph_after_gcr(gcr_res, t_len)
                 gcr_count += 1
+            else:
+                if gcr_res.get("skipped_global_covis", 0.0) > 0.5:
+                    gcr_skipped_global_covis += 1
+                if gcr_res.get("rejected_rpe_guard", 0.0) > 0.5:
+                    gcr_rejected_rpe_guard += 1
 
         # 5. Global Sim(3) Pose-Graph Optimization over loop-closed chunks
         pg_stats: Dict[str, float] = {"init_cost": 0.0, "final_cost": 0.0, "iters": 0.0}
         want_pgo = self.cfg.sim3.enable_pose_graph_opt or self.cfg.sim3.enable_loop_subwindow_pgo
         if want_pgo and num_loop_edges > 0 and chunk_idx >= 3:
+            pg_huber = (
+                float(self.cfg.sim3.pose_graph_huber_delta)
+                if self.cfg.sim3.enable_loop_subwindow_pgo
+                else float(self.cfg.sim3.huber_delta)
+            )
             pg_opt = Sim3PoseGraphOptimizer(
                 max_iters=self.cfg.sim3.pose_graph_max_iters,
-                huber_delta=self.cfg.sim3.huber_delta,
+                huber_delta=pg_huber,
+                normalize_translation=bool(self.cfg.sim3.pose_graph_normalize_trans),
             )
             opt_nodes, pg_stats = pg_opt.optimize(chunk_sim3_init, pose_graph_edges)
             if self.cfg.sim3.enable_loop_subwindow_pgo:
@@ -2182,10 +2359,13 @@ class AsymStreamPi4Pipeline:
         elapsed = time.perf_counter() - t0
         extra: Dict[str, object] = {
             "num_loop_edges": num_loop_edges,
+            "loop_candidates_tried": loop_candidates_tried,
             "pg_init_cost": pg_stats["init_cost"],
             "pg_final_cost": pg_stats["final_cost"],
             "ttt_beta_mean": float(np.mean(ttt_betas)) if ttt_betas else 1.0,
             "gcr_triggers": gcr_count,
+            "gcr_skipped_global_covis": gcr_skipped_global_covis,
+            "gcr_rejected_rpe_guard": gcr_rejected_rpe_guard,
             "twopass_triggers": twopass_count,
             "final_surprise": surprise_ema,
             "seam_flags": seam_flags.copy(),

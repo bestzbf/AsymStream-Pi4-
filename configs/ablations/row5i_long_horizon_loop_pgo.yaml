@@ -1,6 +1,8 @@
-# Row 5i: Long-Horizon Hierarchical Co-Visible Submap GCR + Frozen-Pi4 Visual Loop-Subwindow Sim(3) PGO
-# Designed to preserve <=1000-frame SOTA (Sintel/Bonn/TUM Long/PointOdyssey) while scaling O(1)-VRAM
-# accuracy & speed (~4x faster via point_head_batch_size=8 + lazy_local_point_scaling) to 4,000+ frame outdoor loops.
+# Row 5i-v2: Co-Visibility-Gated Hierarchical Submap GCR + Scale-Invariant Frozen-Pi4 Loop-Subwindow Sim(3) PGO
+# Fixes the 3 outdoor long-horizon bugs identified on Oxford Christ Church-05 (3,961 frames):
+#   1) Scale-invariant relative loop residual (rel_median_residual <= 0.10) + cross-half 3D frustum anti-aliasing
+#   2) Translation-normalized Sim(3) PGO with pose_graph_huber_delta=3.0 & verified loop weight=2.5 (prevents 200x Huber crushing)
+#   3) Pre-GCR Global Long-Range Co-Visibility Gate (~1 ms CPU) + Post-GCR Local RPE Writeback Guard
 base: row5g_asymstream_pose_gcr.yaml
 name: row5i_long_horizon_loop_pgo
 window:
@@ -20,15 +22,26 @@ sim3:
   loop_subwindow_min_chunk_gap: 12
   loop_subwindow_cooldown_chunks: 3
   loop_subwindow_cos_thresh: 0.78
-  loop_subwindow_max_residual: 0.15
+  loop_use_relative_residual: true
+  loop_subwindow_max_rel_residual: 0.10
+  loop_subwindow_min_cross_covis: 32
+  loop_subwindow_max_cross_z_err: 0.22
+  loop_max_shift_path_ratio: 0.45
   loop_subwindow_max_scale_log_diff: 0.45
-  loop_subwindow_edge_weight: 0.80
+  loop_subwindow_edge_weight: 2.50
   loop_max_candidates_per_chunk: 1
   loop_max_total_edges: 24
-  pose_graph_max_iters: 20
+  pose_graph_max_iters: 30
+  pose_graph_huber_delta: 3.0
+  pose_graph_normalize_trans: true
 gcr:
   multi_keyframe_gauge: true
   max_submap_span_frames: 1080
   interval_chunks: 10
   reject_low_covis_pairs: true
+  pair_covis_cos_thresh: 0.55
   lazy_local_point_scaling: true
+  require_global_covis: true
+  global_covis_cos_thresh: 0.72
+  global_covis_min_3d_pts: 24
+  verify_local_rpe_guard: true

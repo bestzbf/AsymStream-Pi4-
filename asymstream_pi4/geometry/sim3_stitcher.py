@@ -156,17 +156,28 @@ class Sim3Edge:
 class Sim3PoseGraphOptimizer:
     """VGGT-Long-inspired pure-Python sparse Levenberg-Marquardt Sim(3) pose-graph optimizer."""
 
-    def __init__(self, max_iters: int = 15, huber_delta: float = 0.05, lambda_init: float = 1e-3):
+    def __init__(
+        self,
+        max_iters: int = 15,
+        huber_delta: float = 0.05,
+        lambda_init: float = 1e-3,
+        normalize_translation: bool = False,
+    ):
         self.max_iters = int(max_iters)
         self.huber_delta = float(huber_delta)
         self.lambda_init = float(lambda_init)
+        self.normalize_translation = bool(normalize_translation)
+        self._eff_trans_norm = 1.0
 
-    @staticmethod
-    def _edge_residual(nodes: Sequence[Sim3Transform], edge: Sim3Edge) -> np.ndarray:
+    def _edge_residual(self, nodes: Sequence[Sim3Transform], edge: Sim3Edge) -> np.ndarray:
         t_i = nodes[edge.src]
         t_j = nodes[edge.dst]
         err = edge.rel_sim3.inverse().compose(t_i.inverse()).compose(t_j)
-        return sim3_log(err)
+        r = sim3_log(err)
+        if self.normalize_translation and self._eff_trans_norm > 0.0:
+            r = r.copy()
+            r[:3] /= self._eff_trans_norm
+        return r
 
     def _compute_cost(self, nodes: Sequence[Sim3Transform], edges: Sequence[Sim3Edge]) -> float:
         total = 0.0
@@ -198,6 +209,19 @@ class Sim3PoseGraphOptimizer:
         valid_edges = [e for e in edges if 0 <= e.src < n_nodes and 0 <= e.dst < n_nodes and e.src != e.dst]
         if n_nodes < 2 or not valid_edges:
             return nodes, {"init_cost": 0.0, "final_cost": 0.0, "iters": 0.0}
+
+        if self.normalize_translation:
+            seq_steps = [
+                float(np.linalg.norm(e.rel_sim3.translation))
+                for e in valid_edges
+                if abs(e.dst - e.src) == 1
+            ]
+            if not seq_steps:
+                seq_steps = [float(np.linalg.norm(e.rel_sim3.translation)) for e in valid_edges]
+            med_step = float(np.median(seq_steps)) if seq_steps else 1.0
+            self._eff_trans_norm = max(med_step, 0.25)
+        else:
+            self._eff_trans_norm = 1.0
 
         init_cost = self._compute_cost(nodes, valid_edges)
         cur_cost = init_cost
@@ -422,7 +446,24 @@ class DynamicMaskedSim3Stitcher:
         else:
             dist_all = np.linalg.norm(src, axis=1)
 
-        valid = np.isfinite(src).all(axis=1) & np.isfinite(dst).all(axis=1) & np.isfinite(dist_all)
+        if (
+            global_poses is not None
+            and global_world_pts.ndim == 4
+            and len(global_poses) == global_world_pts.shape[0]
+        ):
+            g_cam_c = np.asarray(global_poses, dtype=np.float64)[:, None, None, :3, 3]
+            dst_dist_all = np.linalg.norm(global_world_pts.astype(np.float64) - g_cam_c, axis=-1).reshape(-1)
+        else:
+            fin_dst = np.isfinite(dst).all(axis=1)
+            dst_med = np.median(dst[fin_dst], axis=0, keepdims=True) if np.any(fin_dst) else np.zeros((1, 3))
+            dst_dist_all = np.linalg.norm(dst - dst_med, axis=1)
+
+        valid = (
+            np.isfinite(src).all(axis=1)
+            & np.isfinite(dst).all(axis=1)
+            & np.isfinite(dist_all)
+            & np.isfinite(dst_dist_all)
+        )
         if valid.sum() < 16:
             return Sim3Transform.identity(), {"static_ratio": 0.0, "num_inliers": 0.0, "scale": 1.0}
 
@@ -461,11 +502,18 @@ class DynamicMaskedSim3Stitcher:
         dst_k = dst[keep]
         w_k = base_w[keep]
         dist_k = dist_all[keep]
+        dst_dist_k = dst_dist_all[keep]
 
         if src_k.shape[0] > max_samples:
             rng = np.random.default_rng(0)
             sel = rng.choice(src_k.shape[0], size=max_samples, replace=False)
-            src_k, dst_k, w_k, dist_k = src_k[sel], dst_k[sel], w_k[sel], dist_k[sel]
+            src_k, dst_k, w_k, dist_k, dst_dist_k = (
+                src_k[sel],
+                dst_k[sel],
+                w_k[sel],
+                dist_k[sel],
+                dst_dist_k[sel],
+            )
 
         fix_scale = (
             self.cfg.mode == "masked_dual_anchor"
@@ -550,11 +598,13 @@ class DynamicMaskedSim3Stitcher:
                 )
 
         final_res = np.linalg.norm(transform.apply_points(src_k) - dst_k, axis=1)
+        rel_res = final_res / np.maximum(dst_dist_k, 0.25)
         stats = {
             "static_ratio": static_ratio,
             "num_inliers": float((final_res < 3.0 * delta).sum()),
             "scale": float(transform.scale),
             "median_residual": float(np.median(final_res)),
+            "rel_median_residual": float(np.median(rel_res)),
         }
         return transform, stats
 

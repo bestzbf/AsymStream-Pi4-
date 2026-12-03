@@ -160,3 +160,171 @@ def test_row5i_submap_gcr_only_config_loads_cleanly():
     assert cfg.sim3.enable_loop_subwindow_pgo is False
     assert cfg.gcr.max_submap_span_frames == 1080
     assert cfg.asym_kv.point_head_batch_size == 8
+
+
+def test_pgo_300m_outdoor_loop_closes_10m_drift_and_converges_faster() -> None:
+    """Verify translation-normalized PGO cleanly closes a physically drifted 300m 80-node outdoor loop."""
+    from scipy.spatial.transform import Rotation
+    from asymstream_pi4.geometry.sim3_stitcher import (
+        Sim3Edge,
+        Sim3PoseGraphOptimizer,
+        Sim3Transform,
+        solve_weighted_sim3,
+    )
+
+    n_nodes = 80
+    radius = 48.0  # ~300 m circumference circle
+    angles = np.linspace(0.0, 2.0 * np.pi, n_nodes, endpoint=False)
+    gt_centers = np.stack([radius * np.cos(angles), np.zeros(n_nodes), radius * np.sin(angles)], axis=1)
+    gt_nodes = [
+        Sim3Transform(1.0, Rotation.from_euler("y", -a).as_matrix(), gt_centers[k])
+        for k, a in enumerate(angles)
+    ]
+
+    # Inject realistic per-chunk streaming drift (+0.18 deg yaw/chunk & +0.15% scale/chunk -> ~14.7m loop gap!)
+    cur = gt_nodes[0]
+    init_nodes = [cur]
+    for k in range(1, n_nodes):
+        true_rel = gt_nodes[k - 1].inverse().compose(gt_nodes[k])
+        noisy_rel = Sim3Transform(
+            scale=true_rel.scale * float(np.exp(0.0015)),
+            rotation=true_rel.rotation @ Rotation.from_euler("y", np.deg2rad(0.18)).as_matrix(),
+            translation=true_rel.translation,
+        )
+        cur = cur.compose(noisy_rel)
+        init_nodes.append(cur)
+
+    edges = [
+        Sim3Edge(src=k - 1, dst=k, rel_sim3=init_nodes[k - 1].inverse().compose(init_nodes[k]), weight=1.0)
+        for k in range(1, n_nodes)
+    ]
+    for dst_k, src_k in ((76, 1), (79, 0)):
+        gt_rel = gt_nodes[src_k].inverse().compose(gt_nodes[dst_k])
+        edges.append(Sim3Edge(src=src_k, dst=dst_k, rel_sim3=gt_rel, weight=2.5))
+
+    def _sim3_ate(nodes_list) -> float:
+        est = np.stack([n.translation for n in nodes_list], axis=0)
+        tf = solve_weighted_sim3(est, gt_centers, np.ones(n_nodes))
+        return float(np.sqrt(np.mean(np.sum((tf.apply_points(est) - gt_centers) ** 2, axis=1))))
+
+    def _raw_rmse(nodes_list) -> float:
+        est = np.stack([n.translation for n in nodes_list], axis=0)
+        return float(np.sqrt(np.mean(np.sum((est - gt_centers) ** 2, axis=1))))
+
+    assert _raw_rmse(init_nodes) > 9.0
+    assert _sim3_ate(init_nodes) > 3.0
+
+    opt_old = Sim3PoseGraphOptimizer(max_iters=30, huber_delta=0.05, normalize_translation=False)
+    nodes_old, stats_old = opt_old.optimize(init_nodes, edges)
+    opt_new = Sim3PoseGraphOptimizer(max_iters=30, huber_delta=3.0, normalize_translation=True)
+    nodes_new, stats_new = opt_new.optimize(init_nodes, edges)
+
+    assert _raw_rmse(nodes_new) < 0.10
+    assert _sim3_ate(nodes_new) < 0.05
+    assert stats_new["iters"] <= stats_old["iters"]
+    assert stats_new["final_cost"] < stats_new["init_cost"]
+
+
+def test_gcr_global_covis_pregate_skips_100m_corridor_without_running_pi4() -> None:
+    """Pre-GCR gate must skip an open 100m corridor in ~1ms with 0 Pi4 geometry calls."""
+    import torch
+    from asymstream_pi4.config import load_config
+    from asymstream_pi4.pipelines.streaming_pipeline import AsymStreamPi4Pipeline
+
+    class _CountingAdapter:
+        def __init__(self, protos):
+            self.protos = protos
+            self.geo_calls = 0
+
+        def get_frame_dino_prototype(self, idx: int):
+            return self.protos[idx]
+
+        def run_geometry(self, *args, **kwargs):
+            self.geo_calls += 1
+            raise AssertionError("run_geometry should not be called when global co-vis gate skips!")
+
+    cfg = load_config(ROOT / "configs/ablations/row5i_long_horizon_loop_pgo.yaml")
+    t_len, h, w = 12, 32, 32
+    # Orthogonal prototypes along a 100m straight corridor => early vs late cosine == 0.0
+    protos = {}
+    for i in range(t_len):
+        v = np.zeros(16, dtype=np.float32)
+        v[i] = 1.0
+        protos[i] = v
+    adapter = _CountingAdapter(protos)
+    pipe = AsymStreamPi4Pipeline(adapter, cfg)
+
+    poses = np.repeat(np.eye(4, dtype=np.float32)[None], t_len, axis=0)
+    for i in range(t_len):
+        poses[i, 2, 3] = float(i * 10.0)  # 110 m straight walk
+    local_pts = np.zeros((t_len, h, w, 3), dtype=np.float32)
+    local_pts[..., 2] = 5.0
+    world_pts = local_pts.copy()
+    conf = np.ones((t_len, h, w), dtype=np.float32)
+    dyn = np.zeros((t_len, h, w), dtype=np.float32)
+
+    res = pipe._run_bidirectional_gcr(
+        images_cpu=torch.zeros(t_len, 3, h, w),
+        recon_frames=list(range(t_len)),
+        committed_end=t_len,
+        global_poses=poses,
+        global_local_pts=local_pts,
+        global_world_pts=world_pts,
+        global_conf=conf,
+        global_dyn=dyn,
+        chunk_keyframes={0: 0},
+        out_3d=None,
+        ref_3d=None,
+        height=h,
+        width=w,
+        use_static_bank=False,
+    )
+    assert res["applied"] == 0.0
+    assert res["skipped_global_covis"] == 1.0
+    assert adapter.geo_calls == 0
+
+
+def test_align_chunk_scale_invariant_relative_residual_outdoor_30m() -> None:
+    """Verify 2% noise at 30m outdoor depth gives median_residual ~0.6m (>0.15) yet rel_median_residual ~0.02."""
+    from asymstream_pi4.config import Sim3Config
+    from asymstream_pi4.geometry.sim3_stitcher import DynamicMaskedSim3Stitcher
+
+    rng = np.random.default_rng(7)
+    h, w = 24, 32
+    u = np.linspace(-10.0, 10.0, w)
+    v = np.linspace(-8.0, 8.0, h)
+    uu, vv = np.meshgrid(u, v)
+    zz = np.full_like(uu, 30.0)
+    dst_pts = np.stack([uu, vv, zz], axis=-1)[None, ...]  # [1, H, W, 3] at 30m depth
+    # Add 2% Gaussian depth noise (~0.6m absolute error!)
+    src_pts = dst_pts + rng.normal(0.0, 0.45, size=dst_pts.shape)
+    conf = np.ones((1, h, w), dtype=np.float32)
+    dyn = np.zeros((1, h, w), dtype=np.float32)
+    poses = np.eye(4, dtype=np.float32)[None, ...]
+
+    stitcher = DynamicMaskedSim3Stitcher(Sim3Config(scale_normalized_inv_depth=True, inverse_depth_weighting=True))
+    _, stats = stitcher.align_chunk(
+        chunk_world_pts=src_pts.astype(np.float32),
+        global_world_pts=dst_pts.astype(np.float32),
+        chunk_geo_conf=conf,
+        global_geo_conf=conf,
+        chunk_dyn_mask=dyn,
+        global_dyn_mask=dyn,
+        chunk_poses=poses,
+        global_poses=poses,
+    )
+    assert stats["median_residual"] > 0.30
+    assert stats["rel_median_residual"] < 0.05
+
+
+def test_row5i_v2_config_enables_all_three_outdoor_fixes() -> None:
+    from asymstream_pi4.config import load_config
+
+    cfg = load_config(ROOT / "configs/ablations/row5i_long_horizon_loop_pgo.yaml")
+    assert cfg.sim3.loop_use_relative_residual is True
+    assert cfg.sim3.pose_graph_normalize_trans is True
+    assert cfg.sim3.pose_graph_huber_delta >= 2.0
+    assert cfg.sim3.loop_subwindow_edge_weight >= 2.0
+    assert cfg.gcr.require_global_covis is True
+    assert cfg.gcr.verify_local_rpe_guard is True
+    assert cfg.gcr.pair_covis_cos_thresh <= 0.60

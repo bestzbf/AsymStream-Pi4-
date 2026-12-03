@@ -263,8 +263,19 @@ def row5g(args, rgb, wh, out, timer, scratch):
     if output.oom_triggered:
         raise torch.OutOfMemoryError("Row 5g reported CUDA OOM")
     out.append(output.camera_poses, points=output.local_points)
+    diag_keys = (
+        "num_loop_edges",
+        "loop_candidates_tried",
+        "gcr_triggers",
+        "gcr_skipped_global_covis",
+        "gcr_rejected_rpe_guard",
+        "pg_init_cost",
+        "pg_final_cost",
+    )
+    diag = {k: output.extra[k] for k in diag_keys if isinstance(output.extra, dict) and k in output.extra}
     return dict(weights_sha256=sha256(weights), revision=revision(args.asym_source), config_sha256=sha256(config),
-                pi4_revision=revision(backbone_source), num_chunks=output.num_chunks, full_rgb_frames=len(rgb), retained_outputs="disk-backed host")
+                pi4_revision=revision(backbone_source), num_chunks=output.num_chunks, full_rgb_frames=len(rgb),
+                retained_outputs="disk-backed host", pipeline_diag=diag)
 
 
 def pi4_joint(args, rgb, out, timer):

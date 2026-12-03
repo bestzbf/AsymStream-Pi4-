@@ -121,6 +121,13 @@ class Sim3Config:
     loop_max_candidates_per_chunk: int = 1
     loop_max_total_edges: int = 24
     loop_subwindow_cooldown_chunks: int = 3
+    loop_use_relative_residual: bool = False
+    loop_subwindow_max_rel_residual: float = 0.10
+    loop_subwindow_min_cross_covis: int = 32
+    loop_subwindow_max_cross_z_err: float = 0.22
+    loop_max_shift_path_ratio: float = 0.45
+    pose_graph_huber_delta: float = 0.05
+    pose_graph_normalize_trans: bool = False
 
 
 @dataclass
@@ -214,7 +221,12 @@ class GCRConfig:
     use_motion_kcenter_keyframes: bool = False
     max_submap_span_frames: int = 0
     reject_low_covis_pairs: bool = False
+    pair_covis_cos_thresh: float = 0.72
     lazy_local_point_scaling: bool = False
+    require_global_covis: bool = False
+    global_covis_cos_thresh: float = 0.72
+    global_covis_min_3d_pts: int = 24
+    verify_local_rpe_guard: bool = False
 
 
 @dataclass
