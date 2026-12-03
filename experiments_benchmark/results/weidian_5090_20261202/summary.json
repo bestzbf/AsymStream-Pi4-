@@ -1,10 +1,10 @@
 {
-  "updated_utc": "2026-12-03T10:07:58Z",
+  "updated_utc": "2026-12-03T10:28:08Z",
   "live_5090": {
     "reachable": true,
     "gpus": [
-      "0, 19111 MiB, 32607 MiB, 98 %, 548.64 W",
-      "1, 13124 MiB, 32607 MiB, 3 %, 223.88 W"
+      "0, 12562 MiB, 32607 MiB, 98 %, 569.46 W",
+      "1, 10937 MiB, 32607 MiB, 61 %, 371.66 W"
     ],
     "project_local_nvme_gib": 14.05,
     "local_nvme_breakdown_gib": {
@@ -19,16 +19,16 @@
     "root_avail_gib": 141,
     "gpu0_tail": [
       "==> /mnt/zbf/AsymStream-Pi4/logs/queue_gpu0_main.log <==",
-      "[125/156] pstudio/softball_5.npz: {'seq': 'pstudio/softball_5.npz', 'T': 150, 'oom': False, 'peak_vram_gib': 4.716971397399902, 'fps': 0.13152363420830812, 'num_chunks': 4, 'aj_3d': 0.7836083022884512, 'apd_3d': 0.9108239598334176, 'oa': 0.8779199613689865, 'official_aj_3d': 0.05562378119680637, 'official_apd_3d': 0.0747921464538038, 'official_oa': 0.5496194824961949, 'official_post_query_aj_3d': 0.09177099447707937, 'official_post_query_apd_3d': 0.1483906122290118, 'official_post_query_oa': 0.8779199613689865, 'aj_3d_reapp': 0.7461139896373058, 'apd_3d_reapp': 0.7720207253886009, 'oa_reapp': 0.9067357512953368, 'num_long_occl_tracks': 12}",
       "[126/156] pstudio/softball_6.npz: {'seq': 'pstudio/softball_6.npz', 'T': 150, 'oom': False, 'peak_vram_gib': 4.716971397399902, 'fps': 0.1455704291778081, 'num_chunks': 4, 'aj_3d': 0.7027153670551483, 'apd_3d': 0.9417995786939513, 'oa': 0.7861179176876532, 'official_aj_3d': 0.09174164397194587, 'official_apd_3d': 0.13201656578528193, 'official_oa': 0.5637669376693767, 'official_post_query_aj_3d': 0.14428412855973471, 'official_post_query_apd_3d': 0.23748119169425222, 'official_post_query_oa': 0.7861179176876532, 'aj_3d_reapp': 0.8, 'apd_3d_reapp': 0.8, 'oa_reapp': 1.0, 'num_long_occl_tracks': 4}",
+      "[127/156] pstudio/softball_7.npz: {'seq': 'pstudio/softball_7.npz', 'T': 150, 'oom': False, 'peak_vram_gib': 4.716971397399902, 'fps': 0.12028276266139064, 'num_chunks': 4, 'aj_3d': 0.6326219117837278, 'apd_3d': 0.8090143540669856, 'oa': 0.8110118517991245, 'official_aj_3d': 0.012867093142423023, 'official_apd_3d': 0.024150751209574738, 'official_oa': 0.5710144927536231, 'official_post_query_aj_3d': 0.01913898629448308, 'official_post_query_apd_3d': 0.044669856459330144, 'official_post_query_oa': 0.8110118517991245, 'aj_3d_reapp': 0.6457242582897034, 'apd_3d_reapp': 0.7134380453752182, 'oa_reapp': 0.7521815008726004, 'num_long_occl_tracks': 23}",
       "==> /mnt/zbf/AsymStream-Pi4-fast/logs/queue_gpu0_fast.log <==",
-      "[22/25] [shard 1/2] pstudio/tennis_2.npz: {'seq': 'pstudio/tennis_2.npz', 'T': 150, 'oom': False, 'peak_vram_gib': 5.187463283538818, 'fps': 0.23521259394581226, 'num_chunks': 4, 'aj_3d': 0.646717415389014, 'apd_3d': 0.8940668047177457, 'oa': 0.709296757422356, 'official_aj_3d': 0.0861997874036875, 'official_apd_3d': 0.11971450521672326, 'official_oa': 0.5277304964539007, 'official_post_query_aj_3d': 0.13090073887962106, 'official_post_query_apd_3d': 0.21189340055820655, 'official_post_query_oa': 0.709296757422356, 'aj_3d_reapp': 0.3757009345794392, 'apd_3d_reapp': 0.663551401869159, 'oa_reapp': 0.5514018691588785, 'num_long_occl_tracks': 5}",
-      "[23/25] [shard 0/2] pstudio/tennis_22.npz: {'seq': 'pstudio/tennis_22.npz', 'T': 150, 'oom': False, 'peak_vram_gib': 5.302819728851318, 'fps': 0.23793738632180142, 'num_chunks': 4, 'aj_3d': 0.5945452341508748, 'apd_3d': 0.8519023531999121, 'oa': 0.7244060475161987, 'official_aj_3d': 0.038870974609976267, 'official_apd_3d': 0.05998014450388837, 'official_oa': 0.5509598603839442, 'official_post_query_aj_3d': 0.058803595649451104, 'official_post_query_apd_3d': 0.11762700681768198, 'official_post_query_oa': 0.7244060475161987, 'aj_3d_reapp': 0.3951219512195122, 'apd_3d_reapp': 0.5619512195121951, 'oa_reapp': 0.6292682926829268, 'num_long_occl_tracks': 15}"
+      "|----------------------------|--------------------------|---------|------------------------------------------------------------------|----------|---------|---------------|----------|----------------|--------|--------------|------------------------|--------|------------|------------------|-------------------|---------------|-----------------------------|------------------------------|--------------------------|--------|-----------------|----------------------|---------------------|------------|------------|------------------------|",
+      "| row5g_po_static_visibility | tapvid3d_pstudio_minival | test    | 1c1a65639c1955e6b4c5ce8b7c1b79cea87a33f2eae0dab670f307533cd1b93d | 150.0000 |  0.7010 |        0.5125 |   0.8610 |         0.6216 | 0.2753 |       4.0000 |                 6.0800 | 0.8257 |     0.7815 |           0.0439 |            0.0602 |        0.5531 |                      0.0706 |                       0.1140 |                   0.8257 | 0.0000 |          5.2866 |               5.2866 |              5.3454 |     0.2753 |     0.0000 |                    150 |"
     ],
     "gpu1_tail": [
       "==> /mnt/zbf/AsymStream-Pi4/logs/queue_gpu1_tracking.log <==",
-      "[127/156] pstudio/softball_7.npz: {'seq': 'pstudio/softball_7.npz', 'T': 150, 'oom': False, 'peak_vram_gib': 4.716971397399902, 'fps': 0.2064552642933494, 'num_chunks': 4, 'aj_3d': 0.6468330961928168, 'apd_3d': 0.827043062200957, 'oa': 0.8110118517991245, 'official_aj_3d': 0.017997968033094763, 'official_apd_3d': 0.032126305067481535, 'official_oa': 0.5710144927536231, 'official_post_query_aj_3d': 0.02705466766508387, 'official_post_query_apd_3d': 0.059655502392344496, 'official_post_query_oa': 0.8110118517991245, 'aj_3d_reapp': 0.6886561954624782, 'apd_3d_reapp': 0.7574171029668413, 'oa_reapp': 0.7521815008726004, 'num_long_occl_tracks': 23}",
-      "[128/156] pstudio/softball_8.npz: {'seq': 'pstudio/softball_8.npz', 'T': 150, 'oom': False, 'peak_vram_gib': 4.716971397399902, 'fps': 0.19672220331359, 'num_chunks': 4, 'aj_3d': 0.836239878992793, 'apd_3d': 0.9468666047965615, 'oa': 0.8957905544147844, 'official_aj_3d': 0.05840338167815638, 'official_apd_3d': 0.07964632199435098, 'official_oa': 0.5142038216560509, 'official_post_query_aj_3d': 0.09778312185470464, 'official_post_query_apd_3d': 0.14918184926488548, 'official_post_query_oa': 0.8957905544147844, 'aj_3d_reapp': nan, 'apd_3d_reapp': nan, 'oa_reapp': nan, 'num_long_occl_tracks': 0}",
+      "[129/156] pstudio/softball_9.npz: {'seq': 'pstudio/softball_9.npz', 'T': 150, 'oom': False, 'peak_vram_gib': 4.716971397399902, 'fps': 0.2055689675027127, 'num_chunks': 4, 'aj_3d': 0.6878975416881554, 'apd_3d': 0.8658184487399069, 'oa': 0.8174886191198786, 'official_aj_3d': 0.022164883585951367, 'official_apd_3d': 0.040048369980997506, 'official_oa': 0.5427548209366391, 'official_post_query_aj_3d': 0.0346024938015792, 'official_post_query_apd_3d': 0.07179838512356251, 'official_post_query_oa': 0.8174886191198786, 'aj_3d_reapp': 0.6622950819672131, 'apd_3d_reapp': 0.6967213114754098, 'oa_reapp': 0.9508196721311475, 'num_long_occl_tracks': 10}",
+      "[130/156] pstudio/tennis_1.npz: {'seq': 'pstudio/tennis_1.npz', 'T': 150, 'oom': False, 'peak_vram_gib': 4.719168663024902, 'fps': 0.19820708860513045, 'num_chunks': 4, 'aj_3d': 0.559016154853733, 'apd_3d': 0.8656236275801493, 'oa': 0.6764036043172591, 'official_aj_3d': 0.04751449149632987, 'official_apd_3d': 0.07565349373208162, 'official_oa': 0.527136640557006, 'official_post_query_aj_3d': 0.07020269206218024, 'official_post_query_apd_3d': 0.14241326306543697, 'official_post_query_oa': 0.6764036043172591, 'aj_3d_reapp': 0.6839999999999999, 'apd_3d_reapp': 0.6839999999999999, 'oa_reapp': 1.0, 'num_long_occl_tracks': 7}",
       "==> /mnt/zbf/AsymStream-Pi4-fast/logs/queue_gpu1_fast.log <==",
       "[2026-12-03 09:19:24] [GPU 1] [DONE] Synced row5g_target_surface/tapvid3d_pstudio_minival -> /media/f/zbf/shared_results/weidian-5090-gpu1/tapvid3d_pstudio_minival/",
       "[2026-12-03 09:19:24] [GPU 1] All queued jobs completed cleanly."
@@ -98,6 +98,24 @@
       }
     ],
     "gpu1": [
+      {
+        "file": "row5i_long_horizon_loop_pgo_bonn_test_results.json",
+        "run_name": "row5i_long_horizon_loop_pgo_bonn_test",
+        "num_sequences": 8,
+        "metrics": {
+          "ate_rmse": 0.038647,
+          "rpe_trans": 0.012731,
+          "rpe_rot_deg": 0.939305,
+          "abs_rel": 0.034203,
+          "delta_125": 0.989403,
+          "mean_peak_vram_gib": 5.685751,
+          "max_peak_vram_gib": 5.685751,
+          "mean_fps": 3.17213,
+          "oom_rate": 0.0
+        },
+        "sha256": "dfbee94b1713d08c",
+        "dataset": "bonn"
+      },
       {
         "file": "row5g_focal_surface_pointodyssey_test_results.json",
         "run_name": "row5g_focal_surface_pointodyssey_test",
