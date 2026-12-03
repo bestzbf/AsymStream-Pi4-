@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-03T18:51:07Z",
+  "updated_utc": "2026-12-03T19:11:18Z",
   "tier2_paired_20261201": {
     "state": "complete",
     "stage": "pstudio_transfer",
@@ -116,10 +116,26 @@
         },
         "sha256": "ba294af68a98b59c",
         "dataset": "sintel"
+      },
+      {
+        "file": "row4_hybrid_window_bonn_test_results.json",
+        "run_name": "row4_hybrid_window_bonn_test",
+        "num_sequences": 8,
+        "metrics": {
+          "ate_rmse": 0.159908,
+          "rpe_trans": 0.02391,
+          "rpe_rot_deg": 0.984764,
+          "abs_rel": 0.080255,
+          "delta_125": 0.927209,
+          "mean_peak_vram_gib": 5.044918,
+          "max_peak_vram_gib": 5.04639,
+          "mean_fps": 2.838901,
+          "oom_rate": 0.0
+        },
+        "sha256": "4c43eda256b93233",
+        "dataset": "bonn"
       }
     ],
-    "pending": [
-      "row4_hybrid_window:bonn"
-    ]
+    "pending": []
   }
 }
