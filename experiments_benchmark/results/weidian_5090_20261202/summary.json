@@ -1,10 +1,10 @@
 {
-  "updated_utc": "2026-12-03T15:49:50Z",
+  "updated_utc": "2026-12-03T16:10:01Z",
   "live_5090": {
     "reachable": true,
     "gpus": [
-      "0, 12830 MiB, 32607 MiB, 48 %, 495.07 W",
-      "1, 5403 MiB, 32607 MiB, 99 %, 567.09 W"
+      "0, 12412 MiB, 32607 MiB, 98 %, 561.79 W",
+      "1, 7577 MiB, 32607 MiB, 99 %, 586.30 W"
     ],
     "project_local_nvme_gib": 14.05,
     "local_nvme_breakdown_gib": {
@@ -19,8 +19,8 @@
     "root_avail_gib": 141,
     "gpu0_tail": [
       "==> /mnt/zbf/AsymStream-Pi4/logs/queue_gpu0_main.log <==",
-      "[151/156] pstudio/tennis_4.npz: {'seq': 'pstudio/tennis_4.npz', 'T': 150, 'oom': False, 'peak_vram_gib': 4.716971397399902, 'fps': 0.23539965320592993, 'num_chunks': 4, 'aj_3d': 0.48096594280289545, 'apd_3d': 0.8477166998955663, 'oa': 0.6199793495095508, 'official_aj_3d': 0.026738013382565345, 'official_apd_3d': 0.046176132673959744, 'official_oa': 0.4986011904761905, 'official_post_query_aj_3d': 0.03776966465479198, 'official_post_query_apd_3d': 0.08723060856356214, 'official_post_query_oa': 0.6199793495095508, 'aj_3d_reapp': 0.45414847161572053, 'apd_3d_reapp': 0.5851528384279476, 'oa_reapp': 0.7816593886462883, 'num_long_occl_tracks': 19}",
-      "[152/156] pstudio/tennis_5.npz: {'seq': 'pstudio/tennis_5.npz', 'T': 150, 'oom': False, 'peak_vram_gib': 4.716971397399902, 'fps': 0.1921028693913764, 'num_chunks': 4, 'aj_3d': 0.6643857019865438, 'apd_3d': 0.9049745595223075, 'oa': 0.7478890582854463, 'official_aj_3d': 0.05835210974523928, 'official_apd_3d': 0.08203172933648874, 'official_oa': 0.5567103347889374, 'official_post_query_aj_3d': 0.08974246440103802, 'official_post_query_apd_3d': 0.15694041461671082, 'official_post_query_oa': 0.7478890582854463, 'aj_3d_reapp': 0.5929411764705883, 'apd_3d_reapp': 0.6470588235294118, 'oa_reapp': 0.9411764705882353, 'num_long_occl_tracks': 8}",
+      "[153/156] pstudio/tennis_6.npz: {'seq': 'pstudio/tennis_6.npz', 'T': 150, 'oom': False, 'peak_vram_gib': 4.719168663024902, 'fps': 0.18227618597377904, 'num_chunks': 4, 'aj_3d': 0.5276768298942615, 'apd_3d': 0.8794851915025585, 'oa': 0.6923398911678527, 'official_aj_3d': 0.06211582875271414, 'official_apd_3d': 0.09773690584317288, 'official_oa': 0.5686427145708582, 'official_post_query_aj_3d': 0.0962010758491179, 'official_post_query_apd_3d': 0.1922313536982478, 'official_post_query_oa': 0.6923398911678527, 'aj_3d_reapp': 0.16307692307692306, 'apd_3d_reapp': 0.4953846153846154, 'oa_reapp': 0.6307692307692307, 'num_long_occl_tracks': 7}",
+      "[154/156] pstudio/tennis_7.npz: {'seq': 'pstudio/tennis_7.npz', 'T': 150, 'oom': False, 'peak_vram_gib': 4.716971397399902, 'fps': 0.18949645602631615, 'num_chunks': 4, 'aj_3d': 0.5671451474590805, 'apd_3d': 0.8170095742513752, 'oa': 0.7090672332259612, 'official_aj_3d': 0.03844931199503927, 'official_apd_3d': 0.061510969373728484, 'official_oa': 0.5503030303030303, 'official_post_query_aj_3d': 0.05526925167570416, 'official_post_query_apd_3d': 0.11093909146465677, 'official_post_query_oa': 0.7090672332259612, 'aj_3d_reapp': 0.5298429319371727, 'apd_3d_reapp': 0.581151832460733, 'oa_reapp': 0.900523560209424, 'num_long_occl_tracks': 14}",
       "==> /mnt/zbf/AsymStream-Pi4-fast/logs/queue_gpu0_fast.log <==",
       "[2026-12-03 10:29:33] [GPU 0] [DONE] Synced row5g_po_static_visibility/tapvid3d_pstudio_minival -> /media/f/zbf/shared_results/weidian-5090-gpu0/tapvid3d_pstudio_minival/",
       "[2026-12-03 10:29:33] [GPU 0] All queued jobs completed cleanly."
@@ -363,6 +363,24 @@
           "oom_rate": 0.0
         },
         "sha256": "f04103fec008ce0d",
+        "dataset": "tum_dynamics"
+      },
+      {
+        "file": "row5j_3d_covis_pcm_pgo_tum_dynamics_test_results.json",
+        "run_name": "row5j_3d_covis_pcm_pgo_tum_dynamics_test",
+        "num_sequences": 4,
+        "metrics": {
+          "ate_rmse": 0.024008,
+          "rpe_trans": 0.007095,
+          "rpe_rot_deg": 0.286628,
+          "abs_rel": 0.062983,
+          "delta_125": 0.949128,
+          "mean_peak_vram_gib": 5.691405,
+          "max_peak_vram_gib": 5.699021,
+          "mean_fps": 3.872051,
+          "oom_rate": 0.0
+        },
+        "sha256": "6982799db69506bd",
         "dataset": "tum_dynamics"
       }
     ]
