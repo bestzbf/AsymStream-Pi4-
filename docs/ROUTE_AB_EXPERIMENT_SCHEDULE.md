@@ -35,75 +35,22 @@
 
 ---
 
-## 3. B200 立即执行的 Stage 1 命令（验证 Route A 拆解与 `Row 5i`）
+## 3. 各服务器最新可执行队列（B200 专属 B1–B3 vs 5090 接管调参）
 
-```bash
-git pull --ff-only origin main
+### A. B200 接下来只跑 B1 → B2 → B3（紧接当前 `Row 5i-v2` 两项 `Christ Church-05` 验证之后）
+- **停止原则**：当前正在 B200 跑的 `Row 5i-v2`（`只开 PGO` + `GCR + PGO` @ `christ-church-05`）提交结果后，**不再占用 B200 做任何 `< 24 GiB` 的我方反复调参**（全部交由 5090 接管）。
+- **B1（立即接棒）**：
+  1. `pi4-joint` 跑 `Oxford christ-church-05` **Dense 384 帧**（~60–170 GiB，5090 装不下）与最短全轨迹路线 OOM 边界；
+  2. `lingbot-map-v2-causal` & `stable3r-bounded` 补齐 Oxford **剩余 9 条路线**（Full 轨迹 + Dense TLS），一次性建成全 10 路线外部基线主表。
+- **B2（高显存核心新竞品）**：
+  - 接入并评测 **`VGGT-Long`**（直接竞品：分块 VGGT + $\operatorname{Sim}(3)$ PGO）于 `TUM Long (2)`、`Bonn (8)`、`TUM Dynamics (4)`、`PointOdyssey test (13)`、`Oxford christ-church-05`；视开源权重情况跟进 `TTT3R / Point4D / HorizonStream / RetrieveVGGT`。
+- **B3（最终定稿一次发榜）**：
+  - 待 5090 决出 Route A / Route B / Route A+B 最终胜出架构后，在 B200 一次性跑完该胜出方案的 **Oxford 全 10 条路线**（74,834 帧 + 3,839 Dense TLS）。
 
-# 1. TUM Long 拆解消融（约 6 分钟）：直接拆清 Clean Sim(3) vs Flat GCR vs Row 5i
-python experiments_benchmark/run_full_benchmark.py \
-  --method asymstream-row5g-no-gcr \
-  --manifest "$ASSETS/manifests/tum_long.json" \
-  --data-root "$DATA" --asset-root "$ASSETS" \
-  --output "$OUTPUT/route_ab/tum_long_row5g_no_gcr"
-
-python experiments_benchmark/run_full_benchmark.py \
-  --method asymstream-row5i \
-  --manifest "$ASSETS/manifests/tum_long.json" \
-  --data-root "$DATA" --asset-root "$ASSETS" \
-  --output "$OUTPUT/route_ab/tum_long_row5i"
-
-# 2. Oxford christ-church-05 (3,961 帧) 2x2 因子实验（每组约 4-6 分钟，已启用 point_head_batch_size=8）
-# 2a. Row 5i 完整版（Submap GCR + Loop-Subwindow Sim(3) PGO）
-python experiments_benchmark/results/oxford_spires_b200_20261202/run_oxford.py \
-  --assets "$ASSETS" --lingbot-source "$LINGBOT_V2" \
-  --asym-source "$PWD" \
-  --asym-config "$PWD/configs/ablations/row5i_long_horizon_loop_pgo.yaml" \
-  --plan "$POSE_PLAN" --method row5i --scene christ-church-05 \
-  --output "$OUTPUT/oxford_route_a/row5i_full_pose"
-
-# 2b. 仅 Loop-Subwindow PGO（无 GCR）
-python experiments_benchmark/results/oxford_spires_b200_20261202/run_oxford.py \
-  --assets "$ASSETS" --lingbot-source "$LINGBOT_V2" \
-  --asym-source "$PWD" \
-  --asym-config "$PWD/configs/ablations/row5i_no_gcr_loop_pgo_only.yaml" \
-  --plan "$POSE_PLAN" --method row5i --scene christ-church-05 \
-  --output "$OUTPUT/oxford_route_a/row5i_loop_pgo_only_pose"
-
-# 2c. 仅分层子图 GCR（无 Loop PGO）
-python experiments_benchmark/results/oxford_spires_b200_20261202/run_oxford.py \
-  --assets "$ASSETS" --lingbot-source "$LINGBOT_V2" \
-  --asym-source "$PWD" \
-  --asym-config "$PWD/configs/ablations/row5i_submap_gcr_only.yaml" \
-  --plan "$POSE_PLAN" --method row5i --scene christ-church-05 \
-  --output "$OUTPUT/oxford_route_a/row5i_submap_gcr_only_pose"
-
-# 2d. Oxford Dense 384 帧（验证 CD 与 F1@4m）
-python experiments_benchmark/results/oxford_spires_b200_20261202/run_oxford.py \
-  --assets "$ASSETS" --lingbot-source "$LINGBOT_V2" \
-  --asym-source "$PWD" \
-  --asym-config "$PWD/configs/ablations/row5i_long_horizon_loop_pgo.yaml" \
-  --plan "$DENSE_PLAN" --method row5i --scene christ-church-05 \
-  --output "$OUTPUT/oxford_route_a/row5i_full_dense"
-```
-
-### B200 Stage 2 命令（等 5090 训练完 Route B `best.pt` 后执行）
-```bash
-# 将 5090 产出的 best.pt 拷至 $LATENT_CKPT 后，直接正面对比 Route B (row7a) 与 Route A+B (row7b)
-python experiments_benchmark/run_full_benchmark.py \
-  --method asymstream-row7a \
-  --override "latent_adapter.checkpoint=$LATENT_CKPT" \
-  --manifest "$ASSETS/manifests/tum_long.json" \
-  --data-root "$DATA" --asset-root "$ASSETS" \
-  --output "$OUTPUT/route_ab/tum_long_row7a"
-
-python experiments_benchmark/run_full_benchmark.py \
-  --method asymstream-row7b \
-  --override "latent_adapter.checkpoint=$LATENT_CKPT" \
-  --manifest "$ASSETS/manifests/tum_long.json" \
-  --data-root "$DATA" --asset-root "$ASSETS" \
-  --output "$OUTPUT/route_ab/tum_long_row7b"
-```
+### B. `weidian-5090` 接管全部 `< 28 GiB` 消融与调参（含 `TUM Long` 与 `Oxford Christ Church-05`）
+`zbf-3090` 纯 CPU 后台正在将 `TUM Long`（`3.14 GiB`）与 `Oxford christ-church-05`（`images.zip 3.18 GB + gt-tum.txt + calibration`）直接下载至 5.2 TB NAS `/home/zbf/16t/f/zbf/asymstream_pi4_data/`（**`0 GiB` 占 5090 本地盘**）。落盘后 5090 双卡接管：
+- `TUM Long`：`row5g_no_gcr`、`row5i_v2`、`row7a`、`row7b`；
+- `Oxford christ-church-05`（仅 `7.6 GiB` VRAM）：后续所有 `Row 5i-v2` 微调及 `row7a / row7b` 对比。
 
 ---
 

@@ -95,12 +95,31 @@ RTX 3090 产出的正式版 Stage-2 权重可拷到 B200 评估。ADT 先用固�
 
 ---
 
-## 五、显存硬阈值分工（B200 仅跑 `> 30 GiB` 任务；Oxford `Row 5i-v2 / 7a / 7b` 调参下沉 5090）
+## 五、B200 下一阶段专属任务队列（严格仅跑 `> 30 GiB` 与 B200 独占发榜任务）
 
-实测我方 `AsymStream-Pi4`（`Row 5g / 5i / 5i-v2 / 7a / 7b`）在 `Oxford Christ Church-05`（3,961 帧）峰值显存仅 **`7.59 GiB`**，在 `TUM Long` 仅 **`5.5 GiB`**，完全无需消耗 180 GB B200 做反复调参与消融：
-- **B200（180 GB）严格只保留**：`> 30 GiB` 的高显存外部基线（`pi4-joint`、`Stable3R-full`、`Stable3R-bounded` 长序列、`StreamVGGT / PAGE-4D / MonST3R / CUT3R / omega-*` 长程、以及未来新增大显存 SOTA 对比），以及**最终定稿胜出模型**的最后一次全 10 条 Oxford 正式发榜。
-- **`weidian-5090`（2× 32 GB, 251 GiB RAM, 5.2 TB NAS）承接全部 `≤ 28 GiB` 消融与训练**：只要把 `TUM Long`（~4 GB）和 `Oxford Christ Church-05` 预处理资产放到 5.2 TB NAS `/media/f/zbf/asymstream_pi4_data/`（`0 GiB` 占本地盘），所有 `Row 5i-v2`、`Route B (row7a)`、`Route A+B (row7b)` 的 Oxford / TUM Long 调参和双卡并行跑均在 5090 完成。
+> **当前状态**：B200 正在收尾 `Row 5i-v2` 在 `Oxford Christ Church-05` 上的两项验证（`只开 PGO` 与 `GCR + PGO`，对照纯拼接 `5.33 m / RPE-800 3.22 m / 595 s`）。
+> **交接铁律**：这两项跑完并提交结果（含 `pipeline_diag`）后，**立刻停止在 B200 上做任何 `< 24 GiB` 的我方调参/反复消融**（`TUM Long` 与 `Oxford Christ Church-05` 正在向 5.2 TB NAS 拉取，后续所有 `Row 5i-v2` / `Route B (row7a)` / `Route A+B (row7b)` 调参全部由双卡 **RTX 5090** 以 `7.6 GiB` 显存接管）。
 
-完整三服务器按显存硬阈值分工表与命令详见：
+B200 接下来按 **B1 → B2 → B3** 顺序执行，只跑 **5090 显存装不下** 或 **B200 本地已有全 10 条 Oxford TLS 资产** 的高杠杆任务：
+
+### B1 · Oxford Spires 全 10 路线高显存与外部基线主表（紧接当前 2 项完成后立刻开跑）
+B200 本地已备齐 Oxford 10 条路线（74,834 帧轨迹 + 3,839 帧 TLS Dense 参考），先把外部对比主表一次跑全，避免任何重复工作：
+1. **`pi4-joint` 高显存实测 / OOM 上界（5090 绝对装不下）**：
+   - 在 `christ-church-05` **Dense 384 帧**轨道跑 `pi4-joint`（~60–170 GiB，直接补齐 Dense 表的离线全帧上界或确认 OOM）；
+   - 在 10 条路线中最短的一条完整轨迹上补测一次 `pi4-joint` OOM 边界。
+2. **外部流式基线补齐剩余 9 条 Oxford 路线（Full 轨迹 + Dense 384/3,839 帧）**：
+   - `lingbot-map-v2-causal`（剩余 9 条 Full + Dense，单条仅 ~3 分钟，全部跑完约 35–45 分钟）；
+   - `stable3r-bounded`（剩余 9 条 Full + 10 条 Dense，注意长路线显存可达 `20–40+ GiB`，B200 一次稳跑零 OOM）。
+
+### B2 · 新增高显存直接竞品基线（`> 30 GiB`，5090 跑不动 / 审稿必问）
+1. **`VGGT-Long`**（分块 VGGT + $\operatorname{Sim}(3)$ PGO，是我方 Route A 最直接的同赛道竞品）：
+   - 优先补跑 **`TUM Long (2)`**、**`Bonn (8)`**、**`TUM Dynamics (4)`**、**`PointOdyssey test (13)`** 以及 **`Oxford Christ Church-05`**，使用仓库内冻结清单与统一评测脚本。
+2. **其他已开源权重的高显存 2025/2026 流式 3D/4D 基线**（如 `TTT3R` / `Point4D` / `HorizonStream` / `RetrieveVGGT` 等，优先检查官方开源权重可用性后再入列）。
+
+### B3 · 论文最终定稿一次发榜（等 5090 决出 Route A vs Route B vs A+B 胜者后执行）
+- 等 `weidian-5090` 在 `Bonn / TUM Dynamics / TUM Long / PointOdyssey / Oxford Christ Church-05` 跑完 `Row 5i-v2`、`Row 7a`、`Row 7b` 对决，且 `zbf-3090` 产出正式 Tier-2 v2 权重后：
+  - 在 B200 上仅把**唯一胜出的最终主方法**一次性跑完 **Oxford Spires 全 10 条路线**（Full 74,834 帧 + Dense TLS 3,839 帧），与 B1 产出的 `LingBot-Map 2.0 causal` / `Stable3R-bounded` / `VGGT-Long` 直接成表发榜。
+
+完整三服务器按显存硬阈值分工明细与复现命令见：
 - [`docs/ROUTE_AB_EXPERIMENT_SCHEDULE.md`](../docs/ROUTE_AB_EXPERIMENT_SCHEDULE.md)
 - [`docs/OXFORD_LONG_HORIZON_FIX_PLAN.md`](../docs/OXFORD_LONG_HORIZON_FIX_PLAN.md)
