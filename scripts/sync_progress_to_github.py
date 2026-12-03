@@ -161,14 +161,14 @@ def probe_5090_live(timeout_sec: int = 10) -> Dict[str, Any]:
         "weidian-5090",
         (
             "echo '===GPU===';"
-            "nvidia-smi --query-gpu=index,memory.used,memory.total,utilization.gpu --format=csv,noheader;"
+            "nvidia-smi --query-gpu=index,memory.used,memory.total,utilization.gpu,power.draw --format=csv,noheader;"
             "echo '===DISK===';"
             "du -sBM /mnt/zbf ~/.conda/envs/pi4_stream ~/.cache/torch ~/.cache/huggingface ~/.triton 2>/dev/null || true;"
             "df -BG --output=used,avail,pcent / | tail -n 1;"
             "echo '===G0===';"
-            "tail -n 3 /mnt/zbf/AsymStream-Pi4/logs/queue_gpu0_main.log 2>/dev/null || true;"
+            "tail -n 2 /mnt/zbf/AsymStream-Pi4/logs/queue_gpu0_main.log /mnt/zbf/AsymStream-Pi4-fast/logs/queue_gpu0_fast.log 2>/dev/null || true;"
             "echo '===G1===';"
-            "tail -n 3 /mnt/zbf/AsymStream-Pi4/logs/queue_gpu1_tracking.log 2>/dev/null || true"
+            "tail -n 2 /mnt/zbf/AsymStream-Pi4/logs/queue_gpu1_tracking.log /mnt/zbf/AsymStream-Pi4-fast/logs/queue_gpu1_fast.log 2>/dev/null || true"
         ),
     ]
     try:
