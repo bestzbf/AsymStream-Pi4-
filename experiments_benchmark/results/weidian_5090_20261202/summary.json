@@ -1,10 +1,10 @@
 {
-  "updated_utc": "2026-12-03T17:10:35Z",
+  "updated_utc": "2026-12-03T17:50:47Z",
   "live_5090": {
     "reachable": true,
     "gpus": [
-      "0, 6827 MiB, 32607 MiB, 0 %, 178.42 W",
-      "1, 7417 MiB, 32607 MiB, 100 %, 409.92 W"
+      "0, 7129 MiB, 32607 MiB, 77 %, 130.06 W",
+      "1, 0 MiB, 32607 MiB, 0 %, 7.28 W"
     ],
     "project_local_nvme_gib": 14.05,
     "local_nvme_breakdown_gib": {
@@ -516,6 +516,24 @@
           "oom_rate": 0.0
         },
         "sha256": "be8ebc9e22968cf7",
+        "dataset": "tum_long"
+      },
+      {
+        "file": "row5j_3d_covis_pcm_pgo_tum_long_test_results.json",
+        "run_name": "row5j_3d_covis_pcm_pgo_tum_long_test",
+        "num_sequences": 2,
+        "metrics": {
+          "ate_rmse": 0.038524,
+          "rpe_trans": 0.004164,
+          "rpe_rot_deg": 0.249997,
+          "abs_rel": 0.040223,
+          "delta_125": 0.983614,
+          "mean_peak_vram_gib": 5.696212,
+          "max_peak_vram_gib": 5.706673,
+          "mean_fps": 3.557918,
+          "oom_rate": 0.0
+        },
+        "sha256": "0499d46b459f8aa1",
         "dataset": "tum_long"
       }
     ]
