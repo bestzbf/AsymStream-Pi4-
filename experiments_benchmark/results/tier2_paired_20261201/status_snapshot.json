@@ -1,9 +1,9 @@
 {
-  "updated_utc": "2026-12-03T05:46:55Z",
+  "updated_utc": "2026-12-03T06:07:05Z",
   "tier2_paired_20261201": {
-    "state": "waiting_gpu",
+    "state": "running",
     "stage": "full_train_control",
-    "updated_utc": "2026-12-03T05:46:46+00:00",
+    "updated_utc": "2026-12-03T05:49:46+00:00",
     "resume_at_local": null,
     "resume_at_utc": null,
     "completed_stages": [
