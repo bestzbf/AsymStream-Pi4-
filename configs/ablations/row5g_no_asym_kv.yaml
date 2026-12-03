@@ -1,0 +1,9 @@
+# Route A Diagnostic Ablation: Row 5g WITHOUT Asymmetric Dual-Branch KV Routing
+# Clean single-variable ablation of PAGE-4D dynamic key bias & QueryTokenBank on top of Clean Sim(3) + GCR.
+base: row5g_asymstream_pose_gcr.yaml
+name: row5g_no_asym_kv
+asym_kv:
+  enabled: false
+  geo_soft_bias_enabled: false
+  inject_query_bank: false
+  point_head_batch_size: 8

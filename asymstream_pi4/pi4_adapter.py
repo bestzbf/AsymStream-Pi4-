@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import OrderedDict
+from contextlib import nullcontext
 from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -415,6 +416,8 @@ class FrozenPi4Adapter:
         historical_local_mask: Optional[torch.Tensor] = None,
         static_bank: Optional[StaticTrajectoryBank] = None,
         return_bank_hidden: bool = False,
+        latent_adapter: Optional[torch.nn.Module] = None,
+        latent_state: Optional[torch.Tensor] = None,
     ) -> Dict[str, torch.Tensor]:
         """Run frozen Encoder + GeometryDecoder (with Asymmetric KV Routing, PAGE4D Bias, & StaticTrajectoryBank) + Heads."""
         from pi4.models.layers import patch_positions
@@ -639,6 +642,19 @@ class FrozenPi4Adapter:
                             return_ffn=want_kv_prune,
                         )
 
+                if (
+                    latent_adapter is not None
+                    and latent_state is not None
+                    and latent_adapter.should_inject(index)
+                ):
+                    features, _ = latent_adapter.read_at_loop(
+                        loop_index=index,
+                        features=features.reshape(bsz, frames * token_count, 1024),
+                        state=latent_state,
+                        frames=frames,
+                        token_count=token_count,
+                    )
+
                 if want_capture_bank and index == capture_loop:
                     bank_hidden = features.reshape(frames, token_count, 1024).detach()
 
@@ -681,6 +697,153 @@ class FrozenPi4Adapter:
         }
         if bank_hidden is not None:
             out["bank_hidden"] = bank_hidden
+        return out
+
+    def run_geometry_trainable_chunk(
+        self,
+        normalized_images: torch.Tensor,
+        latent_adapter: torch.nn.Module,
+        latent_state: torch.Tensor,
+        frame_indices: Optional[Sequence[int]] = None,
+        depth_sample_indices: Optional[Sequence[int]] = None,
+        use_checkpointing: bool = True,
+        patch_positions_fn=None,
+    ) -> Dict[str, torch.Tensor]:
+        """Differentiable GeometryDecoder chunk pass for Route B LatentAdapter TBPTT training.
+
+        Runs frozen encoder + loops 0..start_loop under torch.no_grad(), then injects the trainable
+        O(1) LatentRecurrentCrossChunkAdapter at loops start_loop..end_loop with optional gradient
+        checkpointing on frozen blocks so 99% of Pi4 stays frozen and VRAM stays <= 14 GiB.
+        """
+        if patch_positions_fn is None:
+            from pi4.models.layers import patch_positions as patch_positions_fn
+
+        bsz, frames, _, height, width = normalized_images.shape
+        device = normalized_images.device
+        grid_hw = (height // 16, width // 16)
+        positions = patch_positions_fn(bsz * frames, grid_hw[0], grid_hw[1], device)
+        dec = self.model.geometry_decoder
+        start_loop = int(getattr(latent_adapter, "start_loop", 12))
+        num_loops = int(getattr(dec.frame_gates, "encoding", torch.empty(16, 1)).shape[0])
+
+        amp_ctx = (
+            torch.autocast("cuda", dtype=torch.bfloat16)
+            if device.type == "cuda"
+            else nullcontext()
+        )
+        fp32_ctx = (
+            torch.autocast("cuda", enabled=False)
+            if device.type == "cuda"
+            else nullcontext()
+        )
+
+        # Prefix: frozen encoder + loops up to start_loop's frame/global blocks under no_grad()
+        with torch.no_grad(), amp_ctx:
+            if frame_indices is not None and self.asym_cfg.cache_dino_tokens and bsz == 1:
+                tokens = self.encode_frames_cached(normalized_images, frame_indices)
+            else:
+                tokens = self.model.encoder(normalized_images.flatten(0, 1))
+            reg = dec.register_tokens.expand(bsz, frames, -1, -1).reshape(bsz * frames, 5, -1)
+            features = torch.cat((reg, tokens), dim=1)
+            token_count = features.shape[1]
+            hidden_dim = features.shape[-1]
+
+            for index in range(min(start_loop + 1, num_loops)):
+                features = dec.frame_block(
+                    features.reshape(bsz * frames, token_count, hidden_dim),
+                    positions,
+                    gates=dec.frame_gates(index, bsz * frames),
+                )
+                features = dec.global_block(
+                    features.reshape(bsz, frames * token_count, hidden_dim),
+                    gates=dec.global_gates(index, bsz),
+                )
+
+        # Differentiable suffix: adapter injection at start_loop..end_loop + readout + heads
+        features = features.detach().clone()
+        delta_reg_total = features.new_zeros((), dtype=torch.float32)
+
+        with amp_ctx:
+            if start_loop < num_loops and latent_adapter.should_inject(start_loop):
+                features, d_loss = latent_adapter.read_at_loop(
+                    loop_index=start_loop,
+                    features=features.reshape(bsz, frames * token_count, hidden_dim),
+                    state=latent_state,
+                    frames=frames,
+                    token_count=token_count,
+                )
+                delta_reg_total = delta_reg_total + d_loss
+
+            for index in range(start_loop + 1, num_loops):
+                f_in = features.reshape(bsz * frames, token_count, hidden_dim)
+                f_gates = dec.frame_gates(index, bsz * frames)
+                if use_checkpointing and f_in.requires_grad:
+                    features = torch.utils.checkpoint.checkpoint(
+                        lambda x, p, g: dec.frame_block(x, p, gates=g),
+                        f_in,
+                        positions,
+                        f_gates,
+                        use_reentrant=False,
+                    )
+                else:
+                    features = dec.frame_block(f_in, positions, gates=f_gates)
+
+                g_in = features.reshape(bsz, frames * token_count, hidden_dim)
+                g_gates = dec.global_gates(index, bsz)
+                if use_checkpointing and g_in.requires_grad:
+                    features = torch.utils.checkpoint.checkpoint(
+                        lambda x, g: dec.global_block(x, gates=g),
+                        g_in,
+                        g_gates,
+                        use_reentrant=False,
+                    )
+                else:
+                    features = dec.global_block(g_in, gates=g_gates)
+
+                if latent_adapter.should_inject(index):
+                    features, d_loss = latent_adapter.read_at_loop(
+                        loop_index=index,
+                        features=features.reshape(bsz, frames * token_count, hidden_dim),
+                        state=latent_state,
+                        frames=frames,
+                        token_count=token_count,
+                    )
+                    delta_reg_total = delta_reg_total + d_loss
+
+            r_in = features.reshape(bsz * frames, token_count, hidden_dim)
+            if use_checkpointing and r_in.requires_grad:
+                geometry = torch.utils.checkpoint.checkpoint(
+                    lambda x, p: dec.readout(x, p),
+                    r_in,
+                    positions,
+                    use_reentrant=False,
+                )
+            else:
+                geometry = dec.readout(r_in, positions)
+
+        with fp32_ctx:
+            cameras = self.model.camera_head(geometry, positions).reshape(bsz, frames, 4, 4)
+            sampled_local_points: Optional[torch.Tensor] = None
+            sampled_conf: Optional[torch.Tensor] = None
+            if depth_sample_indices is not None and len(depth_sample_indices) > 0:
+                idx_t = torch.as_tensor(list(depth_sample_indices), device=device, dtype=torch.long)
+                sub_tokens = geometry.reshape(bsz, frames, token_count, hidden_dim)[:, idx_t, 5:, :]
+                sub_flat = sub_tokens.reshape(bsz * len(depth_sample_indices), token_count - 5, hidden_dim)
+                rays, log_depth, confidence, feat = self.model.point_head(sub_flat, height, width)
+                coarse_depth = log_depth.exp().clamp_min(1e-6).log()
+                pts = self.model.depth_refiner(rays, coarse_depth, feat)
+                sampled_local_points = pts.reshape(bsz, len(depth_sample_indices), height, width, 3)
+                sampled_conf = confidence.reshape(bsz, len(depth_sample_indices), height, width).sigmoid()
+
+        out: Dict[str, torch.Tensor] = {
+            "geometry": geometry.reshape(bsz, frames, token_count, hidden_dim),
+            "camera_poses": cameras,
+            "delta_reg_loss": delta_reg_total,
+        }
+        if sampled_local_points is not None:
+            out["sampled_local_points"] = sampled_local_points
+        if sampled_conf is not None:
+            out["sampled_confidence"] = sampled_conf
         return out
 
     @torch.inference_mode()

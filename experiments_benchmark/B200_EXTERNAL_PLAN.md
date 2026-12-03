@@ -95,7 +95,12 @@ RTX 3090 产出的正式版 Stage-2 权重可拷到 B200 评估。ADT 先用固�
 
 ---
 
-## 五、P0-Oxford 超长程闭环紧急验证（Row 5i vs Row 5g / LingBot-Map 2.0）
+## 五、P0-Oxford 超长程闭环与 Route A vs Route B 终审计划
 
-针对 `christ-church-05`（3,961 帧）暴露出的扁平 60 帧 GCR 共视断层（`ATE 38.97 m`）与 `point_head split(1)` 耗时黑洞（`1,341 s`），已落地 **`Row 5i`**（分层共视子图 GCR + 共视门控静态锚 + 尺度归一化逆深度 + 冻结 $\pi^4$ 联合回环子窗 $\operatorname{Sim}(3)$ PGO + 懒尺度数组 + `point_head_batch_size=8`），并在 `run_oxford.py` 接入 `--method row5i` 与 `--asym-config`。完整 5090 硬件剖析与三阶段（Stage A Dense 384 → Stage B Pose 3,961 → Stage C TUM Long & 其余路线）一键验证命令详见：
-* **[`docs/OXFORD_LONG_HORIZON_FIX_PLAN.md`](../docs/OXFORD_LONG_HORIZON_FIX_PLAN.md)**
+针对 `christ-church-05`（3,961 帧）暴露出的扁平 60 帧 GCR 共视断层（`ATE 38.97 m`）与 `point_head split(1)` 耗时黑洞（`1,341 s`），以及进一步提升创新深度的双路线并行验证需求：
+- **Route A（训练无关拓扑流式 + Tier-2 追踪）**：`row5g_no_gcr`（纯 Clean $\operatorname{Sim}(3)$ 对照）、`row5i_submap_gcr_only`、`row5i_no_gcr_loop_pgo_only`、`row5i_long_horizon_loop_pgo`（分层共视子图 GCR + 冻结 $\pi^4$ 视觉回环子窗 $\operatorname{Sim}(3)$ PGO + `point_head_batch_size=8` + 懒尺度数组）。
+- **Route B（冻结底座内部可训练 $O(1)$ 跨块隐状态适配器）**：`row7a_latent_adapter_no_gcr`（`LatentRecurrentCrossChunkAdapter`, ~4.1M 参数, 32 KB 状态）与 `row7b_latent_adapter_plus_row5i`（Route A+B 联合架构）。
+
+完整三服务器分工与 B200 Stage 1（立即开跑）/ Stage 2 / Stage 3 一键命令详见：
+- [`docs/ROUTE_AB_EXPERIMENT_SCHEDULE.md`](../docs/ROUTE_AB_EXPERIMENT_SCHEDULE.md)
+- [`docs/OXFORD_LONG_HORIZON_FIX_PLAN.md`](../docs/OXFORD_LONG_HORIZON_FIX_PLAN.md)

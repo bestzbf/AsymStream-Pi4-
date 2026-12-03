@@ -1,0 +1,15 @@
+# Route B Standalone: O(1) Latent Recurrent Cross-Chunk Adapter + Clean Sim(3) (GCR OFF)
+# Direct head-to-head comparison against Route A pure streaming (row5g_no_gcr) & flat GCR (row5g).
+base: row5g_no_gcr.yaml
+name: row7a_latent_adapter_no_gcr
+latent_adapter:
+  enabled: true
+  checkpoint: null
+  num_slots: 64
+  mem_dim: 256
+  num_heads: 8
+  start_loop: 12
+  end_loop: 15
+  dropout: 0.0
+  update_static_gamma: 2.0
+  residual_scale_max: 0.5

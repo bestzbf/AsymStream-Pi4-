@@ -43,7 +43,7 @@ from asymstream_pi4.evaluation import (
     summarize_efficiency,
     world_to_camera_tracks,
 )
-from asymstream_pi4.models import CrossChunkDualStateSSMRefiner
+from asymstream_pi4.models import CrossChunkDualStateSSMRefiner, LatentRecurrentCrossChunkAdapter
 from asymstream_pi4.pi4_adapter import FrozenPi4Adapter
 from asymstream_pi4.pipelines import (
     AsymStreamPi4Pipeline,
@@ -85,7 +85,7 @@ def build_dataset(name: str, data_root: Path, cfg: ExperimentConfig, split: str 
 
 
 def compute_run_provenance(cfg: ExperimentConfig) -> Dict[str, str]:
-    """Compute SHA-256 fingerprints of config and Tier-2 checkpoint for strict reproducibility."""
+    """Compute SHA-256 fingerprints of config and trainable checkpoints for strict reproducibility."""
     prov: Dict[str, str] = {
         "config_sha256": hashlib.sha256(
             json.dumps(cfg.to_dict(), sort_keys=True, default=str).encode("utf-8")
@@ -95,6 +95,10 @@ def compute_run_provenance(cfg: ExperimentConfig) -> Dict[str, str]:
         ckpt_path = Path(cfg.ssm_refiner.checkpoint)
         if ckpt_path.is_file():
             prov["tier2_checkpoint_sha256"] = hashlib.sha256(ckpt_path.read_bytes()).hexdigest()
+    if cfg.latent_adapter.enabled and cfg.latent_adapter.checkpoint:
+        la_path = Path(cfg.latent_adapter.checkpoint)
+        if la_path.is_file():
+            prov["latent_adapter_checkpoint_sha256"] = hashlib.sha256(la_path.read_bytes()).hexdigest()
     return prov
 
 
@@ -117,6 +121,27 @@ def load_tier2_refiner_strict(cfg: ExperimentConfig, device: str = "cuda") -> Cr
     return ssm_refiner
 
 
+def load_latent_adapter_strict(
+    cfg: ExperimentConfig, device: str = "cuda"
+) -> LatentRecurrentCrossChunkAdapter:
+    """Instantiate and strictly load Route B LatentAdapter weights; fail loud if checkpoint is missing."""
+    if not cfg.latent_adapter.checkpoint:
+        raise ValueError(
+            "latent_adapter.enabled=True requires an explicit latent_adapter.checkpoint path; "
+            "refusing to run an uninitialized latent adapter."
+        )
+    ckpt_path = Path(cfg.latent_adapter.checkpoint)
+    if not ckpt_path.is_file():
+        raise FileNotFoundError(
+            f"LatentAdapter checkpoint not found: {ckpt_path}. "
+            "Refusing to silently fall back to random initialization."
+        )
+    la = LatentRecurrentCrossChunkAdapter(cfg.latent_adapter).to(device).eval()
+    state = torch.load(ckpt_path, map_location=device, weights_only=True)
+    la.load_state_dict(state["model"] if isinstance(state, dict) and "model" in state else state)
+    return la
+
+
 def build_pipeline(cfg: ExperimentConfig):
     from pi4 import Pi4
 
@@ -124,6 +149,9 @@ def build_pipeline(cfg: ExperimentConfig):
     adapter = FrozenPi4Adapter(model, cfg.asym_kv)
 
     ssm_refiner = load_tier2_refiner_strict(cfg, device="cuda") if cfg.ssm_refiner.enabled else None
+    latent_adapter = (
+        load_latent_adapter_strict(cfg, device="cuda") if cfg.latent_adapter.enabled else None
+    )
 
     if cfg.method == "full_joint":
         return FullJointPi4Pipeline(adapter, cfg)
@@ -131,7 +159,9 @@ def build_pipeline(cfg: ExperimentConfig):
         return StrideSubsamplePi4Pipeline(adapter, cfg)
     if cfg.method == "naive_chunk":
         return NaiveChunkPi4Pipeline(adapter, cfg)
-    return AsymStreamPi4Pipeline(adapter, cfg, ssm_refiner=ssm_refiner)
+    return AsymStreamPi4Pipeline(
+        adapter, cfg, ssm_refiner=ssm_refiner, latent_adapter=latent_adapter
+    )
 
 
 def evaluate_sample(sample: SequenceSample, out, cfg: ExperimentConfig) -> Dict[str, Any]:

@@ -444,6 +444,10 @@ ADAPTERS = {
         "configs/ablations/row5g_asymstream_pose_gcr.yaml",
         "AsymStream-Pi4 row5g Pose-Anchored GCR + clean Sim(3); frozen Pi4 weights",
     ),
+    "asymstream-row5g-no-gcr": asymstream_from_config(
+        "configs/ablations/row5g_no_gcr.yaml",
+        "AsymStream-Pi4 row5g clean Sim(3) control with GCR disabled; frozen Pi4 weights",
+    ),
     "asymstream-row5h": asymstream_from_config(
         "configs/ablations/row5h_asymstream_pose_gcr_v2.yaml",
         "AsymStream-Pi4 row5h multi-keyframe gauge + motion/k-center GCR; frozen Pi4 weights",
@@ -451,6 +455,14 @@ ADAPTERS = {
     "asymstream-row5i": asymstream_from_config(
         "configs/ablations/row5i_long_horizon_loop_pgo.yaml",
         "AsymStream-Pi4 row5i hierarchical co-visible submap GCR + Pi4 loop-subwindow Sim(3) PGO + batched point_head",
+    ),
+    "asymstream-row7a": asymstream_from_config(
+        "configs/ablations/row7a_latent_adapter_no_gcr.yaml",
+        "AsymStream-Pi4 Route B row7a O(1) LatentRecurrentCrossChunkAdapter + clean Sim(3) (GCR OFF)",
+    ),
+    "asymstream-row7b": asymstream_from_config(
+        "configs/ablations/row7b_latent_adapter_plus_row5i.yaml",
+        "AsymStream-Pi4 Route A+B row7b O(1) LatentRecurrentCrossChunkAdapter + Row 5i Loop-Subwindow PGO",
     ),
     "asymstream-row6d": asymstream_from_config(
         "configs/ablations/row6d_asymstream_gcr_ssm.yaml",

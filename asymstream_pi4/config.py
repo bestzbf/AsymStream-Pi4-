@@ -218,6 +218,22 @@ class GCRConfig:
 
 
 @dataclass
+class LatentAdapterConfig:
+    """Route B: Trainable O(1)-VRAM Latent Recurrent Cross-Chunk State Adapter for frozen Pi4."""
+
+    enabled: bool = False
+    checkpoint: Optional[str] = None
+    num_slots: int = 64
+    mem_dim: int = 256
+    num_heads: int = 8
+    start_loop: int = 12
+    end_loop: int = 15
+    dropout: float = 0.0
+    update_static_gamma: float = 2.0
+    residual_scale_max: float = 0.5
+
+
+@dataclass
 class ExperimentConfig:
     """Top-level experiment configuration."""
 
@@ -236,6 +252,7 @@ class ExperimentConfig:
     ssm_refiner: SSMRefinerConfig = field(default_factory=SSMRefinerConfig)
     eval: EvalConfig = field(default_factory=EvalConfig)
     gcr: GCRConfig = field(default_factory=GCRConfig)
+    latent_adapter: LatentAdapterConfig = field(default_factory=LatentAdapterConfig)
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)

@@ -1,0 +1,7 @@
+# Route A Diagnostic Ablation: Frozen-Pi4 Visual Loop-Subwindow Sim(3) PGO ONLY (Submap GCR disabled)
+# Completes the 2x2 factorial matrix (Submap GCR x Loop-Subwindow PGO) on Oxford Spires, TUM Long & PointOdyssey.
+base: row5i_long_horizon_loop_pgo.yaml
+name: row5i_no_gcr_loop_pgo_only
+gcr:
+  enabled: false
+  final_pass: false

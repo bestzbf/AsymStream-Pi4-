@@ -1,5 +1,9 @@
 """Trainable lightweight models for Tier 2 post-chunk trajectory, N2N spatial, & occlusion calibration."""
 
+from .latent_adapter import (
+    LatentRecurrentCrossChunkAdapter,
+    LatentStateReadBlock,
+)
 from .ssm_refiner import (
     CrossChunkDualStateSSMRefiner,
     GatedDeltaNetBlock,
@@ -15,6 +19,8 @@ from .ssm_refiner import (
 __all__ = [
     "CrossChunkDualStateSSMRefiner",
     "GatedDeltaNetBlock",
+    "LatentRecurrentCrossChunkAdapter",
+    "LatentStateReadBlock",
     "SelectiveDiagonalSSMBlock",
     "Spatial3DNeighborhoodCoupler",
     "Tier2RefinerLoss",

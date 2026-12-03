@@ -17,6 +17,7 @@
 * [`experiments_benchmark/README.md`](experiments_benchmark/README.md) — 高显存服务器复现指南。
 * [`experiments_benchmark/MULTI_SERVER_SCHEDULE.md`](experiments_benchmark/MULTI_SERVER_SCHEDULE.md) — **三机（B200 + 双卡 RTX 5090 + RTX 3090）实时任务分工、5090 本地磁盘 `<100 GiB` 审计与 GitHub 里程碑自动同步总表**。
 * [`docs/OXFORD_LONG_HORIZON_FIX_PLAN.md`](docs/OXFORD_LONG_HORIZON_FIX_PLAN.md) — **Oxford Spires 3,961 帧超长程退化根因审计、5090 硬件剖析（`point_head split(8)` 5.4× 提速）、`Row 5i` 架构升级与 B200 验证计划**。
+* [`docs/ROUTE_AB_EXPERIMENT_SCHEDULE.md`](docs/ROUTE_AB_EXPERIMENT_SCHEDULE.md) — **Route A（共视层级 GCR + 神经回环 PGO + Tier-2 SSM）vs Route B（冻结 $\pi^4$ 内部 $O(1)$ 跨块隐状态适配器 `Row 7a/7b`）联合实验与三服务器分工计划**。
 * [`experiments_benchmark/B200_EXTERNAL_PLAN.md`](experiments_benchmark/B200_EXTERNAL_PLAN.md) — 双机（RTX 3090 + B200）严格零重复分工与 P0/P1/P2 执行清单。
 * [`experiments_benchmark/results/b200_full_single_gpu_20261128/README.md`](experiments_benchmark/results/b200_full_single_gpu_20261128/README.md) — B200 单卡全量评估与外部基线实时结果总表。
 * [`experiments_benchmark/RESULTS_SUMMARY.md`](experiments_benchmark/RESULTS_SUMMARY.md) — RTX 3090 消融与基准汇总。

@@ -1,0 +1,9 @@
+# Route A Diagnostic Ablation: Clean Sim(3) ONLY (Pose-Anchored GCR disabled)
+# Isolates the exact contribution of Clean Sim(3) vs Pose-Anchored GCR on Bonn/TUM/TUM-Long/PointOdyssey.
+base: row5g_asymstream_pose_gcr.yaml
+name: row5g_no_gcr
+asym_kv:
+  point_head_batch_size: 8
+gcr:
+  enabled: false
+  final_pass: false

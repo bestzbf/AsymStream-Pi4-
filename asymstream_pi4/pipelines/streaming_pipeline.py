@@ -31,6 +31,7 @@ from ..memory.anchor_manager import (
 )
 from ..memory.asym_kv_routing import QueryTokenBank, StaticTrajectoryBank
 from ..memory.window_scheduler import HybridWindowScheduler
+from ..models.latent_adapter import LatentRecurrentCrossChunkAdapter
 from ..models.po_static_visibility import po_static_visibility_from_channels
 from ..models.ssm_refiner import (
     CrossChunkDualStateSSMRefiner,
@@ -64,6 +65,7 @@ class AsymStreamPi4Pipeline:
         adapter: FrozenPi4Adapter,
         cfg: ExperimentConfig,
         ssm_refiner: Optional[CrossChunkDualStateSSMRefiner] = None,
+        latent_adapter: Optional[LatentRecurrentCrossChunkAdapter] = None,
     ):
         self.adapter = adapter
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -83,6 +85,7 @@ class AsymStreamPi4Pipeline:
             include_registers=cfg.asym_kv.static_bank_include_registers,
         )
         self.ssm_refiner = ssm_refiner
+        self.latent_adapter = latent_adapter
 
     @staticmethod
     def _zbuf_surface_score(
@@ -1199,6 +1202,12 @@ class AsymStreamPi4Pipeline:
         gcr_count = 0
         twopass_count = 0
         surprise_ema = 0.0
+        latent_state: Optional[torch.Tensor] = None
+        if self.latent_adapter is not None:
+            state_dtype = torch.bfloat16 if self.device.type == "cuda" else torch.float32
+            latent_state = self.latent_adapter.init_scene_state(
+                batch_size=1, device=self.device, dtype=state_dtype
+            )
 
         def _sync_chunk_graph_after_gcr(gcr_res: Dict[str, Any], committed_end: int) -> None:
             """Keep chunk_sim3_init & sequential odometry edges synced after Submap/Full GCR."""
@@ -1266,12 +1275,18 @@ class AsymStreamPi4Pipeline:
             norm_imgs = self.adapter.normalize_images(imgs_chunk)
 
             # 1. Geometry Branch (DINOv3 cache + Asymmetric Per-Head KV Routing + PAGE4D Soft Bias + StaticBank)
+            geo_extra_kwargs: Dict[str, Any] = (
+                {"latent_adapter": self.latent_adapter, "latent_state": latent_state}
+                if self.latent_adapter is not None
+                else {}
+            )
             chunk_geo = self.adapter.run_geometry(
                 norm_imgs,
                 frame_indices=g_idx,
                 historical_local_mask=hist_mask,
                 static_bank=(self.static_bank if use_static_bank else None),
                 return_bank_hidden=use_static_bank,
+                **geo_extra_kwargs,
             )
             local_pts = chunk_geo["local_points"][0].cpu().numpy()
             poses = chunk_geo["camera_poses"][0].cpu().numpy()
@@ -1314,6 +1329,7 @@ class AsymStreamPi4Pipeline:
                         historical_local_mask=hist_mask,
                         static_bank=(self.static_bank if use_static_bank else None),
                         return_bank_hidden=use_static_bank,
+                        **geo_extra_kwargs,
                     )
                     local_pts = chunk_geo["local_points"][0].cpu().numpy()
                     poses = chunk_geo["camera_poses"][0].cpu().numpy()
@@ -1337,6 +1353,32 @@ class AsymStreamPi4Pipeline:
                 raw_world_pts = _world_points_from_local(local_pts, poses, mscale)
                 raw_poses_scaled = poses.copy()
                 raw_poses_scaled[:, :3, 3] *= mscale
+
+            if self.latent_adapter is not None and latent_state is not None:
+                new_loc_la = [g_idx.index(i) for i in step.new_indices]
+                if new_loc_la:
+                    with torch.inference_mode():
+                        geom_new = chunk_geo["geometry"][new_loc_la].unsqueeze(0)
+                        dyn_new_t = torch.from_numpy(dyn_chunk[new_loc_la]).to(
+                            device=self.device, dtype=torch.float32
+                        )
+                        conf_new_t = torch.from_numpy(conf[new_loc_la]).to(
+                            device=self.device, dtype=torch.float32
+                        )
+                        dyn_p = F.avg_pool2d(dyn_new_t.unsqueeze(1), 16, stride=16)[:, 0].reshape(
+                            1, len(new_loc_la), -1
+                        )
+                        conf_p = F.avg_pool2d(conf_new_t.unsqueeze(1), 16, stride=16)[:, 0].reshape(
+                            1, len(new_loc_la), -1
+                        )
+                        static_w = (1.0 - dyn_p).clamp(0.0, 1.0).pow(
+                            self.latent_adapter.update_static_gamma
+                        ) * conf_p.clamp(0.05, 1.0)
+                        latent_state = self.latent_adapter.update_state(
+                            latent_state,
+                            geom_new,
+                            static_patch_weights=static_w,
+                        ).detach()
 
             # 3. Dynamic-Masked Dual-Anchor Sim(3) Alignment + Optional Pose-Graph Edges
             sim3 = Sim3Transform.identity()
