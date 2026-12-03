@@ -39,8 +39,12 @@ The ten-route run was paused after the first matched comparison. This table cont
 
 | Method | CD ↓ (m) | F1@4m ↑ (%) | Accuracy ↓ (m) | Completeness ↓ (m) | Device peak ↓ (GiB) | Final inference ↓ (s) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Row 5g | Pending | — | — | — | — | — |
-| LingBot-Map 2.0 causal | Pending | — | — | — | — | — |
+| Row 5g | 2.28 | 82.14 | 3.08 | 1.48 | 7.45 | 128.35 |
+| LingBot-Map 2.0 causal | 1.76 | 86.29 | 2.44 | 1.08 | 12.27 | 30.68 |
+
+### Pose diagnostic
+
+On the full trajectory, Row 5g has lower consecutive-frame RPE but higher global ATE and lower all-pair AUC than LingBot-Map 2.0. In the separate dense input stream, the translation RPE at gaps of 16 and 128 selected frames is 15.94 / 55.25 m for Row 5g and 11.12 / 24.21 m for LingBot-Map 2.0. This is a one-route diagnostic using the official stream's sampled views and a fixed per-method whole-sequence Sim(3). It supports investigating long-range consistency. [Diagnostic by frame gap](dense_pose_gap_diagnostic.json)
 
 ## Reproduction
 

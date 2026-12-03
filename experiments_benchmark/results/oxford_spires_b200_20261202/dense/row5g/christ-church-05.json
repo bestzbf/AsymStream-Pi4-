@@ -1,0 +1,123 @@
+{
+  "adapter_sha256": "6a135bc7aa0bdf57a5f6f58ae244884869bf098506e16d402b0efdd9091b7a10",
+  "final_inference_seconds": 128.34715035697445,
+  "first_prediction_scope": "first committed chunk in memory, before final GCR",
+  "first_prediction_seconds": 28.139457213692367,
+  "frame_count": 384,
+  "geometry_output": "pose_and_dense",
+  "gpu": "NVIDIA B200",
+  "gpu_memory_before_mib": 4,
+  "gpu_total_mib": 183359,
+  "inference_wall_elapsed_seconds": 1361.043028458953,
+  "input_scope": "selected_views",
+  "input_sha256": "ae0187d56b0c95f2d905faa87cfea4c6a3d650c49e3dd18df5ca225b66de5260",
+  "input_wh": [
+    512,
+    384
+  ],
+  "method": "row5g",
+  "metrics": {
+    "accuracy_m": 3.0800600510068676,
+    "cd_m": 2.279223231027966,
+    "completeness_m": 1.4783864110490643,
+    "f1_pct": 82.14009791455,
+    "f1_threshold_m": 4.0,
+    "icp": [
+      [
+        0.9999978474216411,
+        -0.0013699524098303494,
+        -0.0015583268200854209,
+        0.029365441168439508
+      ],
+      [
+        0.0013840194989559152,
+        0.9999579807619713,
+        0.009062074843660315,
+        0.13405867235514365
+      ],
+      [
+        0.0015458467291095397,
+        -0.009064212091539079,
+        0.9999577243149104,
+        -0.005901030356286179
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "icp_fitness": 0.15920460088780275,
+    "points_gt": 4110265,
+    "points_pred": 8583213,
+    "precision_pct": 75.41001254425353,
+    "recall_pct": 90.18917271757417,
+    "reference_source_id": "2b344a68f262889911370bd17329f306374ca6cce0a0474e39b3223e94658673",
+    "shared_roi_pixels": 10348333,
+    "sim3": {
+      "rotation": [
+        [
+          0.372885360899823,
+          -0.012765264363889466,
+          0.9277896074284993
+        ],
+        [
+          -0.924604444036914,
+          -0.08902245062050883,
+          0.3703803792761015
+        ],
+        [
+          0.07786610105686781,
+          -0.9959478155562365,
+          -0.04499798878797329
+        ]
+      ],
+      "scale": 1.433677085266149,
+      "translation": [
+        -50.53626526579383,
+        25.815478764830274,
+        3.3672474446462006
+      ]
+    }
+  },
+  "model": {
+    "config_sha256": "8539ee6aa5081106d54797bc7f58ac8a2ef28c881e0244117850d913c29f1bfc",
+    "full_rgb_frames": 384,
+    "num_chunks": 9,
+    "pi4_revision": "ee0d1f041b3b7cf5a7164d23722ec03673eb2e67",
+    "retained_outputs": "disk-backed host",
+    "revision": "280bfa6f6d387482ea9559b0111108c2d30c1f81",
+    "weights_sha256": "fefacac1fb3d23d33c628c41f40d3ce3be98ca064c271948371805db7b5a0e69"
+  },
+  "official_scorer_revision": "6d38be3d17a5ed926d6e1f9edc2eb23e9e7d94cf",
+  "peak_rss_gib": 8.88058090209961,
+  "pinhole_fit_px_scene_medians": [
+    0.32066229504877175,
+    1.1015645008116517
+  ],
+  "plan_id": "50b74f6b1b9a466842e2f6155903aa08a6e7013aad1890756b00b7652d348d92",
+  "prediction_receipts": {
+    "depth.npy": "97ce12a06c7aa2b9b4a347c862e25e2845db5989464f8da84d2eebcc17201ed4",
+    "intrinsics.npy": "e0e29edc97d622a90d9da6ef7fcbf0721c81e1d8df15dc2cbb04ed838d0f019d",
+    "poses_c2w.npy": "a33f765eca0558152ee36815b6558d677aefcd976b8df347480761e10f98433a"
+  },
+  "protocol": "oxford_dense",
+  "raw_ids_sha256": "36daed2b3a3f1c1905ddcc91199a32472ac3c95e68036d9086e28f16404e049f",
+  "scene": "christ-church-05",
+  "scorer_versions": {
+    "numpy": "1.26.4",
+    "open3d": "0.19.0",
+    "scipy": "1.13.1"
+  },
+  "scoring_seconds": 1214.0186931621283,
+  "seconds_through_prediction_save": 147.02401519892737,
+  "status": "scored",
+  "timing_scope": "cold scene; model load and staging included in through-prediction-save, excluded from first/final inference; H2D transfers and streamed prediction copies are timed; final output conversion, hashing and official scoring are measured separately",
+  "torch": "2.11.0+cu128",
+  "vram_peak_allocated_gib": 5.473584175109863,
+  "vram_peak_reserved_gib": 6.333984375,
+  "device_vram_peak_gib_sampled": 7.451171875,
+  "device_vram_samples": 6809,
+  "device_vram_sample_interval_ms": 200
+}

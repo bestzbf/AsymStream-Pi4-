@@ -1,0 +1,77 @@
+{
+  "scope": "diagnostic from the separate stride-10 metric stream, not the 3961-frame trajectory",
+  "scene": "christ-church-05",
+  "plan_id": "50b74f6b1b9a466842e2f6155903aa08a6e7013aad1890756b00b7652d348d92",
+  "methods": {
+    "row5g": {
+      "ate_m": 23.50941260613893,
+      "rpe_by_selected_frame_gap": {
+        "1": {
+          "pairs": 383,
+          "t_rmse_m": 2.0380355778251125,
+          "rot_rmse_deg": 7.3578899507645055
+        },
+        "4": {
+          "pairs": 380,
+          "t_rmse_m": 6.694363223736627,
+          "rot_rmse_deg": 25.62601365187903
+        },
+        "16": {
+          "pairs": 368,
+          "t_rmse_m": 15.937899621891424,
+          "rot_rmse_deg": 56.50573504309691
+        },
+        "32": {
+          "pairs": 352,
+          "t_rmse_m": 24.03455293450609,
+          "rot_rmse_deg": 54.668179499038736
+        },
+        "64": {
+          "pairs": 320,
+          "t_rmse_m": 31.27625889965843,
+          "rot_rmse_deg": 51.797760516594685
+        },
+        "128": {
+          "pairs": 256,
+          "t_rmse_m": 55.24936444251194,
+          "rot_rmse_deg": 53.68046919764605
+        }
+      }
+    },
+    "lingbot-map-v2-causal": {
+      "ate_m": 17.241948512683845,
+      "rpe_by_selected_frame_gap": {
+        "1": {
+          "pairs": 383,
+          "t_rmse_m": 1.4524447525642852,
+          "rot_rmse_deg": 4.1486027792907985
+        },
+        "4": {
+          "pairs": 380,
+          "t_rmse_m": 4.4055544461209735,
+          "rot_rmse_deg": 10.953264256504628
+        },
+        "16": {
+          "pairs": 368,
+          "t_rmse_m": 11.117290876531811,
+          "rot_rmse_deg": 30.795821141220244
+        },
+        "32": {
+          "pairs": 352,
+          "t_rmse_m": 14.217938435759363,
+          "rot_rmse_deg": 48.96825467991982
+        },
+        "64": {
+          "pairs": 320,
+          "t_rmse_m": 19.499647127751352,
+          "rot_rmse_deg": 61.89552182251138
+        },
+        "128": {
+          "pairs": 256,
+          "t_rmse_m": 24.208989515106158,
+          "rot_rmse_deg": 84.54999807959474
+        }
+      }
+    }
+  }
+}
