@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -21,6 +23,20 @@ def format_latex_table(rows: List[Dict[str, Any]], floatfmt: str = ".4f") -> str
     return tabulate(rows, headers="keys", tablefmt="latex_booktabs", floatfmt=floatfmt)
 
 
+def _atomic_write_text(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(text)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_path, path)
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+
 def save_eval_results(
     output_dir: str | Path,
     run_name: str,
@@ -35,15 +51,12 @@ def save_eval_results(
         "per_sequence": per_sequence,
     }
     json_file = out_path / f"{run_name}_results.json"
-    with json_file.open("w", encoding="utf-8") as fh:
-        json.dump(payload, fh, indent=2)
+    _atomic_write_text(json_file, json.dumps(payload, indent=2))
 
     md_file = out_path / f"{run_name}_table.md"
-    with md_file.open("w", encoding="utf-8") as fh:
-        fh.write(format_markdown_table(summary_rows) + "\n")
+    _atomic_write_text(md_file, format_markdown_table(summary_rows) + "\n")
 
     tex_file = out_path / f"{run_name}_table.tex"
-    with tex_file.open("w", encoding="utf-8") as fh:
-        fh.write(format_latex_table(summary_rows) + "\n")
+    _atomic_write_text(tex_file, format_latex_table(summary_rows) + "\n")
 
     return json_file

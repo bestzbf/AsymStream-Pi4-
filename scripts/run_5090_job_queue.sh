@@ -16,10 +16,22 @@ SHARED_OUT="${SHARED_OUT:-/media/f/zbf/shared_results/weidian-5090-gpu${GPU_ID}}
 WAIT_FOR_SYNC="${WAIT_FOR_SYNC:-1}"
 MAX_LOCAL_GB="${MAX_LOCAL_GB:-95}"
 MIN_ROOT_FREE_GB="${MIN_ROOT_FREE_GB:-25}"
+WORKERS_PER_GPU="${WORKERS_PER_GPU:-2}"
+FAST_TRACKER="${FAST_TRACKER:-1}"
+FAST_TRACKER_CHUNK="${FAST_TRACKER_CHUNK:-256}"
+THREADS_PER_WORKER="${THREADS_PER_WORKER:-4}"
+PI4_PATCHED_SRC="${PI4_PATCHED_SRC:-}"
 
 export PYTHONNOUSERSITE=1
 export CUDA_VISIBLE_DEVICES="${GPU_ID}"
 export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}"
+export OMP_NUM_THREADS="${THREADS_PER_WORKER}"
+export MKL_NUM_THREADS="${THREADS_PER_WORKER}"
+export OPENBLAS_NUM_THREADS="${THREADS_PER_WORKER}"
+export NUMEXPR_NUM_THREADS="${THREADS_PER_WORKER}"
+if [[ -n "${PI4_PATCHED_SRC}" && -d "${PI4_PATCHED_SRC}" ]]; then
+  export PYTHONPATH="${PI4_PATCHED_SRC}:${PYTHONPATH:-}"
+fi
 # Route any future model/HF/torch caches onto the 5.2T NAS rather than local NVMe (<100 GiB cap)
 mkdir -p /media/f/zbf/.cache/huggingface /media/f/zbf/.cache/torch
 export HF_HOME="/media/f/zbf/.cache/huggingface"
@@ -86,14 +98,69 @@ for job in ${JOBS}; do
     continue
   fi
 
-  log "[START] config=${cfg_stem} dataset=${ds} split=${split}"
+  log "[START] config=${cfg_stem} dataset=${ds} split=${split} workers=${WORKERS_PER_GPU} fast_tracker=${FAST_TRACKER} omp=${THREADS_PER_WORKER}"
   enforce_disk_budget
-  "${PY_BIN}" -u scripts/run_eval.py \
-    --config "${cfg}" \
-    --dataset "${ds}" \
-    --split "${split}" \
-    --data-root "${DATA_ROOT}" \
-    --override "output_dir=${LOCAL_OUT}"
+
+  extra_args=()
+  if [[ "${FAST_TRACKER}" == "1" ]]; then
+    extra_args+=(--fast-tracker --fast-tracker-chunk "${FAST_TRACKER_CHUNK}")
+  fi
+
+  # Use multi-worker sharding on datasets with >= 12 sequences to saturate RTX 5090 32G/600W
+  eff_workers="${WORKERS_PER_GPU}"
+  if [[ "${ds}" == "bonn" || "${ds}" == "tum_dynamics" || "${ds}" == "tum_long" ]]; then
+    eff_workers=1
+  fi
+
+  if [[ "${eff_workers}" -le 1 ]]; then
+    "${PY_BIN}" -u scripts/run_eval.py \
+      --config "${cfg}" \
+      --dataset "${ds}" \
+      --split "${split}" \
+      --data-root "${DATA_ROOT}" \
+      "${extra_args[@]}" \
+      --override "output_dir=${LOCAL_OUT}"
+  else
+    pids=()
+    for ((s=0; s<eff_workers; s++)); do
+      shard_json="${LOCAL_OUT}/${ds}/${cfg_stem}_${ds}_${split}_shard${s}of${eff_workers}_results.json"
+      if [[ -f "${shard_json}" ]]; then
+        log "[SKIP-SHARD] ${s}/${eff_workers} already exists: ${shard_json}"
+        continue
+      fi
+      "${PY_BIN}" -u scripts/run_eval.py \
+        --config "${cfg}" \
+        --dataset "${ds}" \
+        --split "${split}" \
+        --data-root "${DATA_ROOT}" \
+        --shard-idx "${s}" \
+        --num-shards "${eff_workers}" \
+        "${extra_args[@]}" \
+        --override "output_dir=${LOCAL_OUT}" &
+      pids+=($!)
+    done
+    failed=0
+    if (( ${#pids[@]} > 0 )); then
+      for pid in "${pids[@]}"; do
+        if ! wait "${pid}"; then
+          failed=1
+        fi
+      done
+    fi
+    if [[ "${failed}" -ne 0 ]]; then
+      log "[ERROR] One or more shard workers failed for ${cfg_stem}/${ds}"
+      exit 1
+    fi
+    "${PY_BIN}" -u scripts/run_eval.py \
+      --config "${cfg}" \
+      --dataset "${ds}" \
+      --split "${split}" \
+      --data-root "${DATA_ROOT}" \
+      --merge-shards "${eff_workers}" \
+      --cleanup-shards \
+      "${extra_args[@]}" \
+      --override "output_dir=${LOCAL_OUT}"
+  fi
 
   mkdir -p "${SHARED_OUT}/${ds}"
   rsync -rtW --no-perms --no-owner --no-group "${LOCAL_OUT}/${ds}/" "${SHARED_OUT}/${ds}/"

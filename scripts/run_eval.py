@@ -4,13 +4,14 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import nullcontext
 import gc
 import hashlib
 import json
 import sys
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 import numpy as np
 import torch
@@ -234,61 +235,17 @@ def evaluate_sample(sample: SequenceSample, out, cfg: ExperimentConfig) -> Dict[
     return res
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Evaluate AsymStream-Pi4 or baseline on a benchmark")
-    parser.add_argument("--config", required=True, help="Path to YAML config")
-    parser.add_argument(
-        "--dataset",
-        required=True,
-        help="pointodyssey|tapvid3d|tapvid3d_adt|tapvid3d_pstudio|tapvid3d_drivetrack|tum_dynamics|tum_long|bonn|sintel|long3d",
-    )
-    parser.add_argument("--split", default="test", help="Split for PointOdyssey (sample|val|test)")
-    parser.add_argument("--data-root", default=str(ROOT / "data"))
-    parser.add_argument("--max-seqs", type=int, default=None)
-    parser.add_argument("--override", nargs="*", default=[])
-    args = parser.parse_args()
-
-    cfg = load_config(args.config, overrides=args.override)
-    ds = build_dataset(args.dataset, Path(args.data_root), cfg, split=args.split)
-    if len(ds) == 0:
-        raise FileNotFoundError(f"Dataset '{args.dataset}' (split={args.split}) is empty under {args.data_root}")
-
-    pipe = build_pipeline(cfg)
-    seq_results: Dict[str, Any] = {}
-    eff_items = []
-    limit = len(ds) if args.max_seqs is None else min(len(ds), args.max_seqs)
-
-    for idx in range(limit):
-        sample = ds[idx]
-        out = pipe.run(
-            sample.rgb_tensor,
-            query_points_2d=sample.query_points_2d,
-            query_frames=sample.query_frames,
-        )
-        seq_len_t = int(sample.rgb_tensor.shape[0])
-        metrics = evaluate_sample(sample, out, cfg)
-        seq_results[sample.seq_name] = metrics
-        eff_items.append(
-            (
-                seq_len_t,
-                SimpleNamespace(
-                    peak_vram_gib=out.peak_vram_gib,
-                    fps=out.fps,
-                    oom_triggered=out.oom_triggered,
-                ),
-            )
-        )
-        print(f"[{idx + 1}/{limit}] {sample.seq_name}: {metrics}", flush=True)
-        del sample, out
-        gc.collect()
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
-
-    # Aggregate numeric means across non-OOM sequences
+def aggregate_eval_summary(
+    seq_results: Dict[str, Any],
+    cfg: ExperimentConfig,
+    dataset: str,
+    split: str,
+) -> Dict[str, Any]:
+    """Aggregate per-sequence metrics and efficiency statistics into a single summary dict."""
     summary: Dict[str, Any] = {
         "method": cfg.name,
-        "dataset": args.dataset,
-        "split": args.split,
+        "dataset": dataset,
+        "split": split,
         **compute_run_provenance(cfg),
     }
     numeric_keys = sorted(
@@ -304,13 +261,170 @@ def main() -> None:
         vals = [m[k] for m in seq_results.values() if not m.get("oom", False) and k in m and np.isfinite(m[k])]
         if vals:
             summary[k] = float(np.mean(vals))
-    summary.update(summarize_efficiency(eff_items))
 
+    eff_items = [
+        (
+            int(m.get("T", 0)),
+            SimpleNamespace(
+                peak_vram_gib=float(m.get("peak_vram_gib", 0.0)),
+                fps=float(m.get("fps", 0.0)),
+                oom_triggered=bool(m.get("oom", False)),
+            ),
+        )
+        for m in seq_results.values()
+    ]
+    summary.update(summarize_efficiency(eff_items))
+    return summary
+
+
+def merge_eval_shards(
+    output_dir: Path,
+    cfg: ExperimentConfig,
+    dataset: str,
+    split: str,
+    num_shards: int,
+    cleanup_shards: bool = False,
+) -> Path:
+    """Merge round-robin shard result JSONs into the canonical single-file evaluation output."""
+    if num_shards < 2:
+        raise ValueError(f"num_shards must be >= 2 for merging, got {num_shards}")
+    ds_dir = Path(output_dir) / dataset
+    base_name = f"{cfg.name}_{dataset}_{split}"
+    merged_seq: Dict[str, Any] = {}
+    shard_files: List[Path] = []
+    expected_sha: Optional[str] = None
+
+    for shard_idx in range(num_shards):
+        shard_stem = f"{base_name}_shard{shard_idx}of{num_shards}"
+        jf = ds_dir / f"{shard_stem}_results.json"
+        if not jf.is_file():
+            raise FileNotFoundError(f"Missing shard result file: {jf}")
+        payload = json.loads(jf.read_text(encoding="utf-8"))
+        summary_list = payload.get("summary", [])
+        if summary_list and isinstance(summary_list, list):
+            sha = summary_list[0].get("config_sha256")
+            if expected_sha is None:
+                expected_sha = sha
+            elif sha != expected_sha:
+                raise ValueError(
+                    f"Config SHA mismatch across shards ({jf.name}: {sha} != {expected_sha})"
+                )
+        per_seq = payload.get("per_sequence", {})
+        overlap = set(merged_seq) & set(per_seq)
+        if overlap:
+            raise ValueError(f"Duplicate sequences across shards in {jf.name}: {sorted(overlap)[:5]}")
+        merged_seq.update(per_seq)
+        shard_files.append(jf)
+
+    ordered_seq = {k: merged_seq[k] for k in sorted(merged_seq)}
+    summary = aggregate_eval_summary(ordered_seq, cfg, dataset, split)
+    out_json = save_eval_results(ds_dir, base_name, [summary], ordered_seq)
+    if cleanup_shards:
+        for jf in shard_files:
+            stem = jf.name[: -len("_results.json")]
+            for suffix in ("_results.json", "_table.md", "_table.tex"):
+                (ds_dir / f"{stem}{suffix}").unlink(missing_ok=True)
+    return out_json
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Evaluate AsymStream-Pi4 or baseline on a benchmark")
+    parser.add_argument("--config", required=True, help="Path to YAML config")
+    parser.add_argument(
+        "--dataset",
+        required=True,
+        help="pointodyssey|tapvid3d|tapvid3d_adt|tapvid3d_pstudio|tapvid3d_drivetrack|tum_dynamics|tum_long|bonn|sintel|long3d",
+    )
+    parser.add_argument("--split", default="test", help="Split for PointOdyssey (sample|val|test)")
+    parser.add_argument("--data-root", default=str(ROOT / "data"))
+    parser.add_argument("--max-seqs", type=int, default=None)
+    parser.add_argument("--shard-idx", type=int, default=0, help="0-based shard index for parallel GPU evaluation")
+    parser.add_argument("--num-shards", type=int, default=1, help="Total number of round-robin shards")
+    parser.add_argument(
+        "--merge-shards",
+        type=int,
+        default=0,
+        help="If >=2, merge existing shard results into the canonical output without running inference",
+    )
+    parser.add_argument("--cleanup-shards", action="store_true", help="Remove shard files after successful merge")
+    parser.add_argument(
+        "--fast-tracker",
+        action="store_true",
+        help="Enable GPU-resident Pi4 tracker buffers + persistent BF16 tracker weights & DINO map cache",
+    )
+    parser.add_argument(
+        "--fast-tracker-chunk",
+        type=int,
+        default=256,
+        choices=(64, 256, 1024),
+        help="Temporal microbatch size for TrackingHead._framewise under --fast-tracker",
+    )
+    parser.add_argument("--override", nargs="*", default=[])
+    args = parser.parse_args()
+
+    if args.num_shards < 1 or not (0 <= args.shard_idx < args.num_shards):
+        parser.error(f"Invalid shard specification: shard_idx={args.shard_idx}, num_shards={args.num_shards}")
+
+    cfg = load_config(args.config, overrides=args.override)
+    if args.fast_tracker:
+        cfg.asym_kv.tracker_window_on_gpu = True
+
+    if args.merge_shards >= 2:
+        merged = merge_eval_shards(
+            Path(cfg.output_dir),
+            cfg,
+            args.dataset,
+            args.split,
+            num_shards=args.merge_shards,
+            cleanup_shards=args.cleanup_shards,
+        )
+        payload = json.loads(merged.read_text(encoding="utf-8"))
+        print(f"\n=== Merged {args.merge_shards} shards ({len(payload['per_sequence'])} seqs) -> {merged} ===")
+        print(format_markdown_table(payload["summary"]))
+        return
+
+    ds = build_dataset(args.dataset, Path(args.data_root), cfg, split=args.split)
+    if len(ds) == 0:
+        raise FileNotFoundError(f"Dataset '{args.dataset}' (split={args.split}) is empty under {args.data_root}")
+
+    pipe = build_pipeline(cfg)
+    seq_results: Dict[str, Any] = {}
+    limit = len(ds) if args.max_seqs is None else min(len(ds), args.max_seqs)
+    selected_indices = [idx for idx in range(limit) if idx % args.num_shards == args.shard_idx]
+
+    if args.fast_tracker:
+        from experiments_benchmark.compat.b200_fast_tracker import fast_tracker
+
+        ctx = fast_tracker(pipe, temporal_chunk=args.fast_tracker_chunk)
+    else:
+        ctx = nullcontext()
+
+    with ctx:
+        for local_pos, idx in enumerate(selected_indices, start=1):
+            sample = ds[idx]
+            out = pipe.run(
+                sample.rgb_tensor,
+                query_points_2d=sample.query_points_2d,
+                query_frames=sample.query_frames,
+            )
+            metrics = evaluate_sample(sample, out, cfg)
+            seq_results[sample.seq_name] = metrics
+            shard_tag = f" [shard {args.shard_idx}/{args.num_shards}]" if args.num_shards > 1 else ""
+            print(f"[{local_pos}/{len(selected_indices)}]{shard_tag} {sample.seq_name}: {metrics}", flush=True)
+            del sample, out
+            gc.collect()
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+
+    summary = aggregate_eval_summary(seq_results, cfg, args.dataset, args.split)
     print("\n=== Summary ===")
     print(format_markdown_table([summary]))
+    run_name = f"{cfg.name}_{args.dataset}_{args.split}"
+    if args.num_shards > 1:
+        run_name = f"{run_name}_shard{args.shard_idx}of{args.num_shards}"
     save_eval_results(
         Path(cfg.output_dir) / args.dataset,
-        f"{cfg.name}_{args.dataset}_{args.split}",
+        run_name,
         [summary],
         seq_results,
     )
