@@ -1,10 +1,10 @@
 {
-  "updated_utc": "2026-12-03T19:11:18Z",
+  "updated_utc": "2026-12-04T01:32:27Z",
   "live_5090": {
     "reachable": true,
     "gpus": [
-      "0, 0 MiB, 32607 MiB, 1 %, 51.29 W",
-      "1, 0 MiB, 32607 MiB, 0 %, 51.17 W"
+      "0, 30665 MiB, 32607 MiB, 70 %, 531.53 W",
+      "1, 7555 MiB, 32607 MiB, 91 %, 512.50 W"
     ],
     "project_local_nvme_gib": 14.06,
     "local_nvme_breakdown_gib": {
@@ -325,6 +325,60 @@
     ],
     "gpu1": [
       {
+        "file": "row5j_3d_covis_pcm_pgo_bonn_test_results.json",
+        "run_name": "row5j_3d_covis_pcm_pgo_bonn_test",
+        "num_sequences": 8,
+        "metrics": {
+          "ate_rmse": 0.040341,
+          "rpe_trans": 0.012259,
+          "rpe_rot_deg": 0.939676,
+          "abs_rel": 0.035084,
+          "delta_125": 0.989454,
+          "mean_peak_vram_gib": 5.685751,
+          "max_peak_vram_gib": 5.685751,
+          "mean_fps": 3.746648,
+          "oom_rate": 0.0
+        },
+        "sha256": "d47d7bfcb1b91626",
+        "dataset": "archive_row5j_v1_1080"
+      },
+      {
+        "file": "row5j_3d_covis_pcm_pgo_tum_dynamics_test_results.json",
+        "run_name": "row5j_3d_covis_pcm_pgo_tum_dynamics_test",
+        "num_sequences": 4,
+        "metrics": {
+          "ate_rmse": 0.024008,
+          "rpe_trans": 0.007095,
+          "rpe_rot_deg": 0.286628,
+          "abs_rel": 0.062983,
+          "delta_125": 0.949128,
+          "mean_peak_vram_gib": 5.691405,
+          "max_peak_vram_gib": 5.699021,
+          "mean_fps": 3.872051,
+          "oom_rate": 0.0
+        },
+        "sha256": "6982799db69506bd",
+        "dataset": "archive_row5j_v1_1080"
+      },
+      {
+        "file": "row5j_3d_covis_pcm_pgo_tum_long_test_results.json",
+        "run_name": "row5j_3d_covis_pcm_pgo_tum_long_test",
+        "num_sequences": 2,
+        "metrics": {
+          "ate_rmse": 0.038524,
+          "rpe_trans": 0.004164,
+          "rpe_rot_deg": 0.249997,
+          "abs_rel": 0.040223,
+          "delta_125": 0.983614,
+          "mean_peak_vram_gib": 5.696212,
+          "max_peak_vram_gib": 5.706673,
+          "mean_fps": 3.557918,
+          "oom_rate": 0.0
+        },
+        "sha256": "0499d46b459f8aa1",
+        "dataset": "archive_row5j_v1_1080"
+      },
+      {
         "file": "row5i_long_horizon_loop_pgo_bonn_test_results.json",
         "run_name": "row5i_long_horizon_loop_pgo_bonn_test",
         "num_sequences": 8,
@@ -343,37 +397,11 @@
         "dataset": "bonn"
       },
       {
-        "file": "row5j_3d_covis_pcm_pgo_bonn_test_results.json",
-        "run_name": "row5j_3d_covis_pcm_pgo_bonn_test",
-        "num_sequences": 8,
-        "metrics": {
-          "ate_rmse": 0.040341,
-          "rpe_trans": 0.012259,
-          "rpe_rot_deg": 0.939676,
-          "abs_rel": 0.035084,
-          "delta_125": 0.989454,
-          "mean_peak_vram_gib": 5.685751,
-          "max_peak_vram_gib": 5.685751,
-          "mean_fps": 3.746648,
-          "oom_rate": 0.0
-        },
-        "sha256": "d47d7bfcb1b91626",
-        "dataset": "bonn"
-      },
-      {
         "file": "row5i_stitch_only_cc05_results.json",
         "run_name": "row5i_stitch_only_cc05_results",
         "num_sequences": 0,
         "metrics": {},
-        "sha256": "3b253ea598279ee1",
-        "dataset": "oxford_cc05"
-      },
-      {
-        "file": "row5j_3d_covis_pcm_pgo_cc05_results.json",
-        "run_name": "row5j_3d_covis_pcm_pgo_cc05_results",
-        "num_sequences": 0,
-        "metrics": {},
-        "sha256": "881b2342ac9d9712",
+        "sha256": "0131040ca9cd45aa",
         "dataset": "oxford_cc05"
       },
       {
@@ -507,24 +535,6 @@
         "dataset": "tum_dynamics"
       },
       {
-        "file": "row5j_3d_covis_pcm_pgo_tum_dynamics_test_results.json",
-        "run_name": "row5j_3d_covis_pcm_pgo_tum_dynamics_test",
-        "num_sequences": 4,
-        "metrics": {
-          "ate_rmse": 0.024008,
-          "rpe_trans": 0.007095,
-          "rpe_rot_deg": 0.286628,
-          "abs_rel": 0.062983,
-          "delta_125": 0.949128,
-          "mean_peak_vram_gib": 5.691405,
-          "max_peak_vram_gib": 5.699021,
-          "mean_fps": 3.872051,
-          "oom_rate": 0.0
-        },
-        "sha256": "6982799db69506bd",
-        "dataset": "tum_dynamics"
-      },
-      {
         "file": "row5g_no_gcr_tum_long_test_results.json",
         "run_name": "row5g_no_gcr_tum_long_test",
         "num_sequences": 2,
@@ -540,24 +550,6 @@
           "oom_rate": 0.0
         },
         "sha256": "be8ebc9e22968cf7",
-        "dataset": "tum_long"
-      },
-      {
-        "file": "row5j_3d_covis_pcm_pgo_tum_long_test_results.json",
-        "run_name": "row5j_3d_covis_pcm_pgo_tum_long_test",
-        "num_sequences": 2,
-        "metrics": {
-          "ate_rmse": 0.038524,
-          "rpe_trans": 0.004164,
-          "rpe_rot_deg": 0.249997,
-          "abs_rel": 0.040223,
-          "delta_125": 0.983614,
-          "mean_peak_vram_gib": 5.696212,
-          "max_peak_vram_gib": 5.706673,
-          "mean_fps": 3.557918,
-          "oom_rate": 0.0
-        },
-        "sha256": "0499d46b459f8aa1",
         "dataset": "tum_long"
       }
     ]
