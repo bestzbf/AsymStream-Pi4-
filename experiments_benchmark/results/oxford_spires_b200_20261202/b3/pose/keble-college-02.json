@@ -1,0 +1,184 @@
+{
+  "adapter_sha256": "914e47bf7bdc118f138d714e25f9a87aaf605a8e7c124c8a265176bbe6ef9c4b",
+  "final_inference_seconds": 1107.3442297303118,
+  "first_prediction_scope": "first committed chunk in memory, before final GCR",
+  "first_prediction_seconds": 13.032148947007954,
+  "frame_count": 5969,
+  "geometry_output": "pose",
+  "gpu": "NVIDIA B200",
+  "gpu_memory_before_mib": 4,
+  "gpu_total_mib": 183359,
+  "inference_wall_elapsed_seconds": 1341.794108394999,
+  "input_scope": "full_stream",
+  "input_sha256": "2ec788cdc16d397c4fb4bb1f914311ee7fcb880296725e11618603e0a5ed8a74",
+  "input_wh": [
+    512,
+    384
+  ],
+  "method": "row5i",
+  "method_label": "asymstream-row5l",
+  "metrics": {
+    "ate_m": 6.587620100781649,
+    "auc_15_pct": 47.5028990996504,
+    "auc_30_pct": 71.15175579179679,
+    "auc_3_pct": 13.548445928328176,
+    "auc_5_pct": 21.77049958866707,
+    "auc_statistics": {
+      "histograms": {
+        "15": [
+          871352,
+          1509068,
+          1604925,
+          1327922,
+          1518111,
+          992135,
+          653484,
+          425916,
+          345439,
+          525647,
+          767552,
+          832574,
+          1204690,
+          1238876,
+          1134721
+        ],
+        "3": [
+          871352,
+          1509068,
+          1604925
+        ],
+        "30": [
+          871352,
+          1509068,
+          1604925,
+          1327922,
+          1518111,
+          992135,
+          653484,
+          425916,
+          345439,
+          525647,
+          767552,
+          832574,
+          1204690,
+          1238876,
+          1134721,
+          797626,
+          448926,
+          302051,
+          175048,
+          91965,
+          82730,
+          80111,
+          74291,
+          61029,
+          58116,
+          65795,
+          51185,
+          27894,
+          29425,
+          27083
+        ],
+        "5": [
+          871352,
+          1509068,
+          1604925,
+          1327922,
+          1518111
+        ]
+      },
+      "num_pairs": 17805528
+    },
+    "dropped_gt_indices": [
+      5968
+    ],
+    "input_frames": 5969,
+    "relative_accuracy_pct": {
+      "15": [
+        92.88921957270799,
+        90.26560740012877
+      ],
+      "3": [
+        24.75683394505347,
+        51.854137658821465
+      ],
+      "30": [
+        100.0,
+        97.30510097762897
+      ],
+      "5": [
+        40.35585465367834,
+        64.98531804280108
+      ]
+    },
+    "rpe_rotation_deg": 0.14217840168466298,
+    "rpe_translation_m": 0.017316673013264644,
+    "sim3": {
+      "rotation": [
+        [
+          -0.5860194102352074,
+          -0.10388222177918341,
+          -0.8036104372305026
+        ],
+        [
+          0.8099713883324162,
+          -0.10321222064839569,
+          -0.5773158473415441
+        ],
+        [
+          -0.022969564872616893,
+          -0.9892197539005414,
+          0.14462599207098006
+        ]
+      ],
+      "scale": 0.5690003737387992,
+      "translation": [
+        -49.39739741149616,
+        4.145803387850577,
+        -3.889433464937932
+      ]
+    },
+    "valid_gt_frames": 5968
+  },
+  "model": {
+    "config_sha256": "830f2add8ae3d336101a990e4e6b254d19f23c1934f75915f33beed242aec050",
+    "full_rgb_frames": 5969,
+    "num_chunks": 125,
+    "pi4_revision": "ee0d1f041b3b7cf5a7164d23722ec03673eb2e67",
+    "pipeline_diag": {
+      "gcr_rejected_rpe_guard": 0,
+      "gcr_skipped_global_covis": 108,
+      "gcr_triggers": 8,
+      "loop_candidates_tried": 34,
+      "loop_edges_pcm_kept": 7,
+      "loop_skipped_radius": 4050,
+      "num_loop_edges": 9,
+      "pg_final_cost": 0.00017653095271556659,
+      "pg_init_cost": 0.004202081726269686
+    },
+    "retained_outputs": "disk-backed host",
+    "revision": "4058e8cf2535d3c77177cb22c44298d24de72f51",
+    "weights_sha256": "fefacac1fb3d23d33c628c41f40d3ce3be98ca064c271948371805db7b5a0e69"
+  },
+  "official_scorer_revision": "6d38be3d17a5ed926d6e1f9edc2eb23e9e7d94cf",
+  "peak_rss_gib": 58.14022445678711,
+  "plan_id": "223fd9fe299809542d4ec4c4f9dd68cd098e20a4684fc4f8a4d304561c498d29",
+  "prediction_receipts": {
+    "poses_c2w.npy": "98d6b819b4d69267ee393b21da3bff4fe0dd87658d51948668a76d8901f2390b"
+  },
+  "protocol": "oxford_trajectory",
+  "raw_ids_sha256": "41d2353ae5c73024462f3b34134378e4d3affbfce120a934b8b1d6ceedb556ab",
+  "receipt_sha256": "1bcdd619a5c9427f01cf4bdecf43cdad2e3b2f6207d8581d2aca1a2a82f26ac9",
+  "scene": "keble-college-02",
+  "scorer_versions": {
+    "numpy": "1.26.4",
+    "scipy": "1.13.1"
+  },
+  "scoring_seconds": 10.923941494897008,
+  "seconds_through_prediction_save": 1330.8697259481996,
+  "status": "scored",
+  "timing_scope": "cold scene; model load and staging included in through-prediction-save, excluded from first/final inference; H2D transfers and streamed prediction copies are timed; final output conversion, hashing and official scoring are measured separately",
+  "torch": "2.11.0+cu128",
+  "vram_peak_allocated_gib": 5.718463897705078,
+  "vram_peak_reserved_gib": 11.5
+}
