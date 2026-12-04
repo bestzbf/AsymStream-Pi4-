@@ -9,6 +9,16 @@
     "expected": 10,
     "scored": 0
   },
+  "metrictrail/dense": {
+    "cuda_oom": 0,
+    "expected": 10,
+    "scored": 0
+  },
+  "metrictrail/pose": {
+    "cuda_oom": 0,
+    "expected": 10,
+    "scored": 0
+  },
   "pi4-joint/dense": {
     "cc05_development": {
       "cd_m": 3.760488453512745,
