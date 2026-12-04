@@ -675,3 +675,83 @@ def test_row5l_workspace_diag_gate_skips_large_outdoor_basin_before_pi4() -> Non
     assert res["applied"] == 0.0
     assert res["skipped_global_covis"] == 1.0
     assert res["bbox_diag_depth_ratio"] > cfg.gcr.max_submap_diag_depth_ratio
+
+
+def test_arc_pcm_nested_clusters_and_exact_scale_invariance() -> None:
+    """Nested loop clusters (inner 38->51 before outer 12->75 => src_a > src_b!) must unite across any global scale."""
+    from scipy.spatial.transform import Rotation
+    from asymstream_pi4.config import load_config
+    from asymstream_pi4.geometry.sim3_stitcher import (
+        Sim3Edge,
+        Sim3Transform,
+        filter_pcm_consistent_loop_edges,
+    )
+
+    cfg = load_config(ROOT / "configs/ablations/row5l_dual_regime_arc_pcm.yaml")
+    assert cfg.sim3.pcm_scale_invariant_arc is True
+    assert cfg.sim3.loop_require_regime2 is True
+    assert cfg.sim3.loop_skip_when_gcr_applied is True
+    assert cfg.gcr.verify_local_rpe_guard is False
+
+    # Construct an 80-node nested figure-8 / double-lap trajectory where inner loop (35->50) occurs BEFORE outer (10->75)
+    n_nodes = 80
+    gt_nodes_unit = []
+    init_nodes_unit = []
+    cur_gt = np.zeros(3, dtype=np.float64)
+    cur_est = np.zeros(3, dtype=np.float64)
+    for k in range(n_nodes):
+        # Inner detour on k=35..50 returns to k=35, outer lap closes k=10..75
+        th = 2.0 * np.pi * (k / 65.0)
+        r_gt = Rotation.from_euler("y", th).as_matrix()
+        gt_nodes_unit.append(Sim3Transform(1.0, r_gt, cur_gt.copy()))
+        cur_gt = cur_gt + r_gt @ np.array([0.0, 0.0, 10.0])
+
+        drift_deg = 0.25 * k
+        r_est = Rotation.from_euler("y", th + np.deg2rad(drift_deg)).as_matrix()
+        init_nodes_unit.append(Sim3Transform(1.0, r_est, cur_est.copy()))
+        cur_est = cur_est + r_est @ np.array([0.0, 0.0, 10.0])
+
+    # Inner cluster listed FIRST (ea.src = 35..37 > eb.src = 10..12, ea.dst = 50..52 < eb.dst = 75..77)
+    true_pairs = [(35, 50), (36, 51), (37, 52), (10, 75), (11, 76), (12, 77)]
+    false_pairs = [(5, 40), (15, 60), (20, 65), (25, 70)]
+
+    kept_by_scale = {}
+    for global_scale in (0.05, 1.0, 20.0):
+        gt_s = [Sim3Transform(1.0, n.rotation, n.translation * global_scale) for n in gt_nodes_unit]
+        init_s = [Sim3Transform(1.0, n.rotation, n.translation * global_scale) for n in init_nodes_unit]
+        edges = [
+            Sim3Edge(src=s, dst=d, rel_sim3=gt_s[s].inverse().compose(gt_s[d]), weight=2.0)
+            for s, d in true_pairs
+        ]
+        rng = np.random.default_rng(7)
+        for s, d in false_pairs:
+            r_bad = Rotation.from_euler("y", float(rng.uniform(0.8, 2.4))).as_matrix()
+            edges.append(
+                Sim3Edge(
+                    src=s,
+                    dst=d,
+                    rel_sim3=Sim3Transform(1.0, r_bad, rng.normal(0.0, 15.0 * global_scale, 3)),
+                    weight=2.0,
+                )
+            )
+        centers = [n.translation for n in init_s]
+        kept, stats = filter_pcm_consistent_loop_edges(
+            init_s,
+            edges,
+            min_clique_size=2,
+            max_rot_deg=cfg.sim3.pcm_max_rot_deg,
+            max_scale_log=cfg.sim3.pcm_max_scale_log,
+            max_trans_ratio=cfg.sim3.pcm_max_trans_ratio,
+            max_trans_floor=cfg.sim3.pcm_max_trans_floor,
+            chunk_centers=centers,
+            rot_drift_deg_per_100m=cfg.sim3.pcm_rot_drift_per_100m,
+            scale_drift_per_100m=cfg.sim3.pcm_scale_drift_per_100m,
+            scale_invariant_arc=cfg.sim3.pcm_scale_invariant_arc,
+            trans_floor_steps=cfg.sim3.pcm_trans_floor_steps,
+        )
+        kept_pairs = {(e.src, e.dst) for e in kept}
+        assert kept_pairs == set(true_pairs), f"scale={global_scale}: expected {true_pairs}, got {kept_pairs}"
+        assert stats["pcm_kept"] == 6.0
+        kept_by_scale[global_scale] = kept_pairs
+
+    assert kept_by_scale[0.05] == kept_by_scale[1.0] == kept_by_scale[20.0]

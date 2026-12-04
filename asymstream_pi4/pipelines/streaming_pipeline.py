@@ -1359,7 +1359,13 @@ class AsymStreamPi4Pipeline:
                 c_dst = global_poses[dst_f_mid, :3, 3].astype(np.float64)
                 c_dst_new = corr_dst.apply_points(c_dst[None, :])[0]
                 shift_norm = float(np.linalg.norm(c_dst_new - c_dst))
-                max_shift = max(float(self.cfg.sim3.loop_max_shift_path_ratio) * path_len, 2.0)
+                if self.cfg.sim3.pcm_scale_invariant_arc:
+                    n_span_chunks = max(1, abs(int(dst_chunk) - int(src_chunk)))
+                    avg_chunk_step = path_len / float(n_span_chunks)
+                    shift_floor = float(self.cfg.sim3.pcm_trans_floor_steps) * max(avg_chunk_step, 1e-4)
+                else:
+                    shift_floor = 2.0
+                max_shift = max(float(self.cfg.sim3.loop_max_shift_path_ratio) * path_len, shift_floor)
                 if shift_norm > max_shift:
                     return None
 
@@ -1431,6 +1437,7 @@ class AsymStreamPi4Pipeline:
         last_gcr_chunk = -1
         last_loop_chunk = -999
         gcr_count = 0
+        final_gcr_applied = False
         gcr_skipped_global_covis = 0
         gcr_rejected_rpe_guard = 0
         loop_candidates_tried = 0
@@ -1465,7 +1472,41 @@ class AsymStreamPi4Pipeline:
                         weight=e.weight,
                     )
 
+        def _median_chunk_step_now() -> float:
+            kfs_sorted = [chunk_keyframes[k] for k in sorted(chunk_keyframes.keys()) if 0 <= chunk_keyframes[k] < t_len]
+            if len(kfs_sorted) < 2:
+                return 1.0
+            pts_k = global_poses[kfs_sorted, :3, 3].astype(np.float64)
+            steps_k = np.linalg.norm(np.diff(pts_k, axis=0), axis=1)
+            pos_s = steps_k[np.isfinite(steps_k) & (steps_k > 1e-6)]
+            return float(np.median(pos_s)) if len(pos_s) > 0 else 1.0
+
+        def _in_regime2_workspace(committed_end_now: int) -> bool:
+            if gcr_skipped_global_covis > 0:
+                return True
+            thresh_ws = float(self.cfg.gcr.max_submap_diag_depth_ratio)
+            if thresh_ws <= 0.0 or committed_end_now < 4:
+                return True
+            sub_c = global_poses[:committed_end_now, :3, 3].astype(np.float64)
+            fin_c = np.isfinite(sub_c).all(axis=1)
+            if int(fin_c.sum()) < 4:
+                return False
+            c_ok = sub_c[fin_c]
+            bbox_diag = float(np.linalg.norm(c_ok.max(axis=0) - c_ok.min(axis=0)))
+            kfs_now = [chunk_keyframes[k] for k in sorted(chunk_keyframes.keys()) if 0 <= chunk_keyframes[k] < committed_end_now]
+            if not kfs_now:
+                return False
+            z_pick = [kfs_now[i] for i in np.linspace(0, len(kfs_now) - 1, min(8, len(kfs_now)), dtype=int)]
+            z_vals = []
+            for f_z in z_pick:
+                if np.isfinite(global_local_pts[f_z, ..., 2]).any():
+                    sf_z = float(frame_scales[f_z]) if frame_scales is not None else 1.0
+                    z_vals.append(float(np.nanmedian(global_local_pts[f_z, ..., 2])) * sf_z)
+            med_z_ws = max(float(np.median(z_vals)) if z_vals else 1.0, 0.5)
+            return (bbox_diag / med_z_ws) > thresh_ws
+
         while cursor < t_len:
+            final_gcr_applied = False
             if chunk_idx > 0 and use_hybrid_anchors:
                 if self.cfg.window.covis_gated_static_anchors and prev_end > 0:
                     ref_f = prev_end - 1
@@ -1788,12 +1829,20 @@ class AsymStreamPi4Pipeline:
                 self.anchor_mgr.record_chunk_place(chunk_idx, place_f, place_p)
 
                 # Frozen-Pi4 Joint Loop-Closure Subwindow verification over ALL historical chunks
+                cur_committed_end = step.new_indices[-1] + 1 if step.new_indices else prev_end
+                allow_online_loop = (
+                    (not self.cfg.sim3.loop_require_regime2)
+                    or (not self.cfg.gcr.enabled)
+                    or _in_regime2_workspace(cur_committed_end)
+                )
                 if (
                     self.cfg.sim3.enable_loop_subwindow_pgo
+                    and allow_online_loop
                     and chunk_idx >= int(self.cfg.sim3.loop_subwindow_min_chunk_gap)
                     and (chunk_idx - last_loop_chunk) >= int(self.cfg.sim3.loop_subwindow_cooldown_chunks)
                     and num_loop_edges < int(self.cfg.sim3.loop_max_total_edges)
                 ):
+                    med_c_step_online = _median_chunk_step_now() if self.cfg.sim3.pcm_scale_invariant_arc else 8.0
                     max_cand_gpu = max(1, int(self.cfg.sim3.loop_max_candidates_per_chunk))
                     use_geo_pregate = (
                         self.cfg.sim3.loop_spatial_radius_ratio > 0.0
@@ -1841,7 +1890,10 @@ class AsymStreamPi4Pipeline:
                                         - global_poses[sf_m, :3, 3].astype(np.float64)
                                     )
                                 )
-                                max_rad = max(float(self.cfg.sim3.loop_spatial_radius_ratio) * path_l, 4.0)
+                                rad_floor = (
+                                    0.5 * med_c_step_online if self.cfg.sim3.pcm_scale_invariant_arc else 4.0
+                                )
+                                max_rad = max(float(self.cfg.sim3.loop_spatial_radius_ratio) * path_l, rad_floor)
                                 if d_cur > max_rad:
                                     loop_skipped_radius += 1
                                     continue
@@ -2273,6 +2325,8 @@ class AsymStreamPi4Pipeline:
                         _sync_chunk_graph_after_gcr(gcr_res, prev_end)
                         last_gcr_chunk = chunk_idx
                         gcr_count += 1
+                        if sub_start == 0:
+                            final_gcr_applied = True
                     else:
                         if gcr_res.get("skipped_global_covis", 0.0) > 0.5:
                             gcr_skipped_global_covis += 1
@@ -2322,6 +2376,8 @@ class AsymStreamPi4Pipeline:
             if gcr_res.get("applied", 0.0) > 0.5:
                 _sync_chunk_graph_after_gcr(gcr_res, t_len)
                 gcr_count += 1
+                if sub_start == 0:
+                    final_gcr_applied = True
             else:
                 if gcr_res.get("skipped_global_covis", 0.0) > 0.5:
                     gcr_skipped_global_covis += 1
@@ -2330,9 +2386,13 @@ class AsymStreamPi4Pipeline:
 
         # 5. Global Sim(3) Pose-Graph Optimization over PCM-verified loop-closed chunks
         pg_stats: Dict[str, float] = {"init_cost": 0.0, "final_cost": 0.0, "iters": 0.0}
-        want_pgo = self.cfg.sim3.enable_pose_graph_opt or self.cfg.sim3.enable_loop_subwindow_pgo
+        skip_pgo_for_gcr = bool(self.cfg.sim3.loop_skip_when_gcr_applied) and final_gcr_applied
+        want_pgo = (
+            (self.cfg.sim3.enable_pose_graph_opt or self.cfg.sim3.enable_loop_subwindow_pgo)
+            and not skip_pgo_for_gcr
+        )
         active_pg_edges: List[Sim3Edge] = list(pose_graph_edges)
-        effective_loop_count = num_loop_edges
+        effective_loop_count = 0 if skip_pgo_for_gcr else num_loop_edges
         if want_pgo and num_loop_edges > 0 and self.cfg.sim3.enable_pcm_loop_filter:
             seq_edges = [e for e in pose_graph_edges if abs(e.dst - e.src) == 1]
             raw_loops = [e for e in pose_graph_edges if abs(e.dst - e.src) > 1]
@@ -2353,12 +2413,14 @@ class AsymStreamPi4Pipeline:
                 chunk_centers=ch_centers,
                 rot_drift_deg_per_100m=float(self.cfg.sim3.pcm_rot_drift_per_100m),
                 scale_drift_per_100m=float(self.cfg.sim3.pcm_scale_drift_per_100m),
+                scale_invariant_arc=bool(self.cfg.sim3.pcm_scale_invariant_arc),
+                trans_floor_steps=float(self.cfg.sim3.pcm_trans_floor_steps),
             )
             pcm_kept_edges = len(kept_loops)
             effective_loop_count = pcm_kept_edges
             active_pg_edges = seq_edges + kept_loops
         else:
-            pcm_kept_edges = num_loop_edges
+            pcm_kept_edges = 0 if skip_pgo_for_gcr else num_loop_edges
 
         if want_pgo and effective_loop_count > 0 and chunk_idx >= 3:
             pg_huber = (

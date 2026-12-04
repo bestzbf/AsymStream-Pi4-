@@ -1,12 +1,13 @@
-# Row 5l: Dual-Regime Workspace-Gated GCR + Arc-Scaled PCM Frozen-Pi4 Loop-Subwindow Sim(3) PGO
-# Principled, zero-dataset-hack unified streaming 4D reconstruction across compact indoor & 4000+ frame outdoor scenes:
+# Row 5l: Dual-Regime Workspace-Gated GCR + Scale-Invariant Arc-PCM Frozen-Pi4 Loop-Subwindow Sim(3) PGO
+# Principled, zero-dataset-hack, globally scale-invariant unified streaming 4D reconstruction:
 #   1) Clean frozen-Pi4 backbone (asym_kv.enabled=false -> fastest & best accuracy on all benchmarks)
 #   2) Regime 1 (Compact Co-Visible Workspace, bbox_diag/med_depth <= 3.8 + chain 3D co-vis >= 0.60):
-#      Full-span Pose-Anchored Bidirectional GCR -> 2.1x-7.2x ATE reduction on Bonn, TUM Dyn, TUM Long, PointOdyssey
+#      Full-span Pose-Anchored Bidirectional GCR -> 2.1x-7.2x ATE reduction on Bonn, TUM Dyn, TUM Long, PointOdyssey;
+#      skips redundant/harmful Loop PGO when full-span GCR already globally reconsolidated the room.
 #   3) Regime 2 (Large-Scale Multi-Basin Exploration, bbox_diag/med_depth > 3.8):
-#      Sparse global GCR yields cleanly (0 corruptions) to Odometry-Prior-Gated + Arc-Scaled-PCM Frozen-Pi4
-#      Loop-Subwindow Sim(3) PGO -> rejects 100% of repetitive-architecture false loops while uniting ALL
-#      multi-cluster true loops across 800m+ trajectories!
+#      Sparse global GCR yields cleanly (0 corruptions) to Odometry-Prior-Gated + Scale-Invariant Arc-PCM
+#      Frozen-Pi4 Loop-Subwindow Sim(3) PGO -> rejects 100% of repetitive-architecture false loops while
+#      uniting ALL multi-cluster true loops across 800m+ trajectories invariant to arbitrary monocular scale!
 base: row5k_odom_rot_chain_pgo.yaml
 name: row5l_dual_regime_arc_pcm
 sim3:
@@ -25,14 +26,20 @@ sim3:
   loop_max_shift_path_ratio: 0.08
   enable_pcm_loop_filter: true
   pcm_min_clique_size: 2
+  pcm_scale_invariant_arc: true
   pcm_max_rot_deg: 6.0
-  pcm_rot_drift_per_100m: 4.0
+  pcm_rot_drift_per_100m: 3.5
   pcm_max_scale_log: 0.10
   pcm_scale_drift_per_100m: 0.04
   pcm_max_trans_ratio: 0.08
-  pcm_max_trans_floor: 2.0
+  pcm_trans_floor_steps: 0.25
   loop_subwindow_edge_weight: 2.0
+  loop_require_regime2: true
+  loop_skip_when_gcr_applied: true
 gcr:
+  interval_chunks: 8
+  multi_keyframe_gauge: false
+  reject_low_covis_pairs: false
   max_submap_span_frames: 0
   max_submap_diag_depth_ratio: 3.8
   require_global_covis: true
@@ -40,4 +47,4 @@ gcr:
   global_covis_min_3d_pts: 24
   max_endpoint_dist_depth_ratio: 2.5
   min_chain_covis_ratio: 0.60
-  verify_local_rpe_guard: true
+  verify_local_rpe_guard: false

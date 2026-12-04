@@ -132,12 +132,16 @@ class Sim3Config:
     loop_use_max_proto_sim: bool = False
     enable_pcm_loop_filter: bool = False
     pcm_min_clique_size: int = 2
+    pcm_scale_invariant_arc: bool = False
     pcm_max_rot_deg: float = 12.0
     pcm_rot_drift_per_100m: float = 0.0
     pcm_max_scale_log: float = 0.15
     pcm_scale_drift_per_100m: float = 0.0
     pcm_max_trans_ratio: float = 0.15
     pcm_max_trans_floor: float = 2.5
+    pcm_trans_floor_steps: float = 0.25
+    loop_require_regime2: bool = False
+    loop_skip_when_gcr_applied: bool = False
     pose_graph_huber_delta: float = 0.05
     pose_graph_normalize_trans: bool = False
 

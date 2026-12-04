@@ -329,6 +329,8 @@ def filter_pcm_consistent_loop_edges(
     chunk_centers: Optional[Sequence[np.ndarray]] = None,
     rot_drift_deg_per_100m: float = 0.0,
     scale_drift_per_100m: float = 0.0,
+    scale_invariant_arc: bool = False,
+    trans_floor_steps: float = 0.25,
 ) -> Tuple[List[Sim3Edge], Dict[str, float]]:
     """Pairwise Consistent Measurement (PCM) max-clique filter on Sim(3) loop edges.
 
@@ -345,8 +347,9 @@ def filter_pcm_consistent_loop_edges(
         return [], {"raw_loops": float(m), "pcm_kept": 0.0, "max_clique": float(m)}
 
     n_nodes = len(chunk_sim3_init)
-    # Precompute cumulative odometry arc length between nodes for adaptive translation tolerance
+    # Precompute cumulative odometry arc length between nodes for adaptive tolerance
     cum_arc = np.zeros(max(1, n_nodes), dtype=np.float64)
+    step_lens: List[float] = []
     for k in range(1, n_nodes):
         if chunk_centers is not None and k < len(chunk_centers):
             p_cur = np.asarray(chunk_centers[k], dtype=np.float64)
@@ -354,14 +357,18 @@ def filter_pcm_consistent_loop_edges(
         else:
             p_cur = np.asarray(chunk_sim3_init[k].translation, dtype=np.float64)
             p_prev = np.asarray(chunk_sim3_init[k - 1].translation, dtype=np.float64)
-        cum_arc[k] = cum_arc[k - 1] + float(np.linalg.norm(p_cur - p_prev))
+        d_step = float(np.linalg.norm(p_cur - p_prev))
+        cum_arc[k] = cum_arc[k - 1] + d_step
+        if d_step > 1e-6:
+            step_lens.append(d_step)
+    med_step = float(np.median(step_lens)) if step_lens else 1.0
 
     def _arc_dist(u: int, v: int) -> float:
-        lo, hi = min(max(0, u), n_nodes - 1), min(max(0, v), n_nodes - 1)
-        return float(cum_arc[hi] - cum_arc[lo])
+        iu = min(max(0, u), n_nodes - 1)
+        iv = min(max(0, v), n_nodes - 1)
+        return float(abs(cum_arc[iv] - cum_arc[iu]))
 
     adj: List[set[int]] = [set() for _ in range(m)]
-    max_rot_rad = float(np.deg2rad(max_rot_deg))
     for a in range(m):
         ea = loop_edges[a]
         if not (0 <= ea.src < n_nodes and 0 <= ea.dst < n_nodes):
@@ -384,9 +391,16 @@ def filter_pcm_consistent_loop_edges(
             # Evaluate physical cycle translation displacement in world units at node ea.dst
             t_err_world = float(np.linalg.norm(cycle.translation)) * float(chunk_sim3_init[ea.dst].scale)
             local_arc = _arc_dist(ea.src, eb.src) + _arc_dist(ea.dst, eb.dst)
-            rot_tol_deg = float(max_rot_deg) + float(rot_drift_deg_per_100m) * (local_arc / 100.0)
-            scale_tol = float(max_scale_log) + float(scale_drift_per_100m) * (local_arc / 100.0)
-            trans_tol = max(float(max_trans_floor), float(max_trans_ratio) * local_arc)
+            if scale_invariant_arc:
+                # Dimensionless path span in units of 10 median chunk steps -> invariant to global scale c > 0
+                arc_units = (local_arc / max(med_step, 1e-4)) / 10.0
+                trans_floor = float(trans_floor_steps) * med_step
+            else:
+                arc_units = local_arc / 100.0
+                trans_floor = float(max_trans_floor)
+            rot_tol_deg = float(max_rot_deg) + float(rot_drift_deg_per_100m) * arc_units
+            scale_tol = float(max_scale_log) + float(scale_drift_per_100m) * arc_units
+            trans_tol = max(trans_floor, float(max_trans_ratio) * local_arc)
 
             if rot_deg_err <= rot_tol_deg and scale_err <= scale_tol and t_err_world <= trans_tol:
                 adj[a].add(b)
