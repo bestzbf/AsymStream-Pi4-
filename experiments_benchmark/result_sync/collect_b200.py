@@ -159,7 +159,7 @@ def collect_b2(output, counts):
     if not status_path.is_file():
         return
     for name, entry in read(status_path).get("cases", {}).items():
-        if entry.get("state") not in {"scored", "cuda_oom", "existing", "complete"}:
+        if entry.get("state") not in {"scored", "cuda_oom", "existing", "complete", "complete_with_oom"}:
             continue
         try:
             folder = B2 / name
@@ -169,6 +169,7 @@ def collect_b2(output, counts):
             path = folder / ("results.json" if matched else "result.json")
             require(Path(entry["receipt"]) == path, "unexpected B2 receipt path")
             raw = path.read_bytes()
+            require(entry.get("receipt_sha256", sha(raw)) == sha(raw), "B2 receipt hash differs")
             row = json.loads(raw)
             require(row.get("method") == "vggt-long", "unexpected B2 method")
             if matched:
@@ -191,6 +192,7 @@ def collect_b2(output, counts):
                         and (not scored or bool(row["means"])) and all(finite(v) for v in row["means"].values()),
                         "invalid B2 result")
                 row["model"] = model
+                row["status"] = "scored" if len(scored) == count else "complete_with_oom"
             else:
                 kind = name.rsplit("_", 1)[1]
                 scene = "christ-church-05"

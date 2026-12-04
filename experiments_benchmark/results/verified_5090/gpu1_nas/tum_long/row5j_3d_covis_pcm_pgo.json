@@ -1,0 +1,78 @@
+{
+  "coverage": {
+    "expected": 2,
+    "oom": 0,
+    "scored": 2,
+    "terminal": 2
+  },
+  "per_sequence": {
+    "rgbd_dataset_freiburg2_desk": {
+      "T": 2334,
+      "abs_rel": 0.0296951601832198,
+      "ate_rmse": 0.024912104527958567,
+      "delta_125": 0.9835483521329843,
+      "delta_125_2": 0.9906534884361524,
+      "delta_125_3": 0.9957235604138385,
+      "depth_scale": 1.8977051403927752,
+      "fps": 3.5968614420303475,
+      "num_chunks": 49,
+      "oom": false,
+      "peak_vram_gib": 5.717479228973389,
+      "rpe_rot_deg": 0.293127627754497,
+      "rpe_trans": 0.004154091967569066,
+      "seq": "rgbd_dataset_freiburg2_desk",
+      "sim3_scale": 1.856119402665188
+    },
+    "rgbd_dataset_freiburg3_long_office_household": {
+      "T": 2584,
+      "abs_rel": 0.047901944845514216,
+      "ate_rmse": 0.048638385455855526,
+      "delta_125": 0.9841923454325882,
+      "delta_125_2": 0.9939078097797337,
+      "delta_125_3": 0.9973006008725017,
+      "depth_scale": 1.1733607731608062,
+      "fps": 3.6246549053063584,
+      "num_chunks": 54,
+      "oom": false,
+      "peak_vram_gib": 5.685234546661377,
+      "rpe_rot_deg": 0.20657183716443112,
+      "rpe_trans": 0.004183372039657742,
+      "seq": "rgbd_dataset_freiburg3_long_office_household",
+      "sim3_scale": 1.2051828661231228
+    }
+  },
+  "publication": {
+    "benchmark_scope": "benchmark",
+    "host": "weidian-5090",
+    "source_collection": "gpu1_nas",
+    "source_receipt_sha256": "6c8802c5bf89ca3d5be4f98aab097c6d7ea663e65bdd721d0f62cf2c2ea0eee2"
+  },
+  "run_name": "row5j_3d_covis_pcm_pgo_tum_long_test",
+  "summary": [
+    {
+      "T": 2459.0,
+      "abs_rel": 0.03879855251436701,
+      "ate_rmse": 0.03677524499190705,
+      "config_sha256": "24127c75a332088bc7c463e368d921579ee6c3dd34123b930c0e8533644e1382",
+      "dataset": "tum_long",
+      "delta_125": 0.9838703487827862,
+      "delta_125_2": 0.992280649107943,
+      "delta_125_3": 0.9965120806431701,
+      "depth_scale": 1.5355329567767906,
+      "fps": 3.610758173668353,
+      "max_frames_succeeded": 2584,
+      "max_peak_vram_gib": 5.717479228973389,
+      "mean_fps": 3.610758173668353,
+      "mean_peak_vram_gib": 5.701356887817383,
+      "method": "row5j_3d_covis_pcm_pgo",
+      "num_chunks": 51.5,
+      "oom": 0.0,
+      "oom_rate": 0.0,
+      "peak_vram_gib": 5.701356887817383,
+      "rpe_rot_deg": 0.24984973245946407,
+      "rpe_trans": 0.004168732003613404,
+      "sim3_scale": 1.5306511343941553,
+      "split": "test"
+    }
+  ]
+}

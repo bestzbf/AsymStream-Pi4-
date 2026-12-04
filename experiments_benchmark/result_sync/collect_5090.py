@@ -24,14 +24,15 @@ ROUTE_A = (
     "row5g_focal_surface", "row5i_long_horizon_loop_pgo",
     "row5i_no_gcr_loop_pgo_only", "row5j_3d_covis_pcm_pgo",
 )
-ROUTE_B = ("row7a_latent_adapter_no_gcr", "row7b_latent_adapter_plus_row5i")
+ROUTE_B = ("row7a_latent_adapter_no_gcr", "row7b_latent_adapter_plus_row5i",
+           "row7b_route_b_plus_row5k")
 PSTUDIO = {
     "tapvid3d_pstudio": ("row5g_asymstream_pose_gcr", "row5g_focal_surface"),
     "tapvid3d_pstudio_minival": ("row5g_po_static_visibility", "row5g_target_surface"),
 }
 OXFORD = (
     "row5i_stitch_only", "row5i_no_gcr_loop_pgo_only", "row5i_long_horizon_loop_pgo",
-    "row5j_3d_covis_pcm_pgo", *ROUTE_B,
+    "row5j_3d_covis_pcm_pgo", "row5k_odom_rot_chain_pgo", *ROUTE_B,
 )
 SHA_KEYS = (
     "config_sha256", "latent_adapter_checkpoint_sha256", "weights_sha256",
@@ -136,6 +137,8 @@ def take_oxford(payload, origin, digest, method):
     identity = fingerprints(payload.get("provenance", {}))
     if "config_sha256" not in identity:
         raise ValueError("Missing Oxford configuration fingerprint")
+    if method in ROUTE_B and "latent_adapter_checkpoint_sha256" not in identity:
+        raise ValueError("Missing Oxford trained adapter fingerprint")
     return {
         "method": method, "scene": "christ-church-05",
         "publication": metadata(origin, digest, "local_oxford_diagnostic"),
