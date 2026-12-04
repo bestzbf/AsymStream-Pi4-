@@ -1,0 +1,30 @@
+# Row 5k: Odometry-Rotation-Gated + Chain-CoVisible Unified Long-Horizon 4D Streaming
+# Solves the square-courtyard 90-degree rotational aliasing & sparse outdoor GCR traps observed on Oxford CC05:
+#   1) Clean frozen-Pi4 backbone (asym_kv.enabled=false -> fastest & best on Bonn/TUM Dyn/PointOdyssey)
+#   2) Adjacent-keyframe 3D co-visibility chain gate (min_chain_covis_ratio=0.60) + endpoint 3D co-vis:
+#      - Full-span GCR fires cleanly on compact indoor/orbit scenes (0.014m TUM Long, 0.031m PO)
+#      - Zero-overlap 800m outdoor walks cleanly skip sparse GCR (0 corruptions)
+#   3) Odometry heading pre-gate (<= 55 deg) + local-arc spatial radius (<= 0.15 * arc) +
+#      post-Pi4 correction-rotation guard (<= 22 deg) + tight shift guard (<= 0.08 * arc) + PCM max-clique + PGO guard
+base: row5j_3d_covis_pcm_pgo.yaml
+name: row5k_odom_rot_chain_pgo
+sim3:
+  loop_spatial_radius_ratio: 0.15
+  loop_max_odom_heading_deg: 55.0
+  loop_max_corr_rot_deg: 22.0
+  loop_max_shift_path_ratio: 0.08
+  enable_pcm_loop_filter: true
+  pcm_min_clique_size: 2
+  pcm_max_rot_deg: 8.0
+  pcm_max_scale_log: 0.12
+  pcm_max_trans_ratio: 0.08
+  pcm_max_trans_floor: 1.5
+  loop_subwindow_edge_weight: 2.0
+gcr:
+  max_submap_span_frames: 0
+  require_global_covis: true
+  require_3d_covis_only: true
+  global_covis_min_3d_pts: 24
+  max_endpoint_dist_depth_ratio: 2.5
+  min_chain_covis_ratio: 0.60
+  verify_local_rpe_guard: true

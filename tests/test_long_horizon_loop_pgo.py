@@ -493,3 +493,74 @@ def test_row5j_3d_covis_only_blocks_100m_corridor_even_with_identical_dino_proto
     assert res["applied"] == 0.0
     assert res["skipped_global_covis"] == 1.0
     assert adapter.geo_calls == 0
+
+
+def test_row5k_chain_covis_blocks_sparse_outdoor_loop_even_when_endpoints_revisit() -> None:
+    """Even if frame 0 and frame 11 revisit the exact same spot (endpoint 3D covis passes!),
+    Row 5k skips GCR when intermediate keyframes are 30m apart around an outdoor courtyard."""
+    import torch
+    from asymstream_pi4.config import load_config
+    from asymstream_pi4.pipelines.streaming_pipeline import AsymStreamPi4Pipeline
+
+    class _CountingAdapter:
+        def __init__(self):
+            self.proto = np.ones(16, dtype=np.float32) / 4.0
+            self.geo_calls = 0
+
+        def get_frame_dino_prototype(self, idx: int):
+            return self.proto
+
+        def run_geometry(self, *args, **kwargs):
+            self.geo_calls += 1
+            raise AssertionError("Row 5k must skip sparse 30m-gap outdoor loop GCR via min_chain_covis_ratio!")
+
+    cfg = load_config(ROOT / "configs/ablations/row5k_odom_rot_chain_pgo.yaml")
+    assert cfg.gcr.min_chain_covis_ratio >= 0.5
+    assert cfg.sim3.loop_max_odom_heading_deg > 0.0
+    assert cfg.sim3.loop_max_corr_rot_deg > 0.0
+
+    t_len, h, w = 12, 32, 32
+    adapter = _CountingAdapter()
+    pipe = AsymStreamPi4Pipeline(adapter, cfg)
+
+    # Big 100m loop where frame 0 & frame 11 are identical (perfect endpoint revisit),
+    # while adjacent keyframes 0..10 jump by 30m each so consecutive 3D overlap == 0!
+    poses = np.repeat(np.eye(4, dtype=np.float32)[None], t_len, axis=0)
+    angles = np.linspace(0.0, 2.0 * np.pi, t_len)
+    for i, th in enumerate(angles):
+        poses[i, 0, 3] = float(50.0 * np.cos(th))
+        poses[i, 2, 3] = float(50.0 * np.sin(th))
+    # Force exact endpoint coincidence (frame 0 == frame 11)
+    poses[-1] = poses[0].copy()
+
+    # Valid pinhole grid at depth 5m so identical frames 0 & 11 have 100% 3D overlap
+    xs = np.linspace(-2.0, 2.0, w, dtype=np.float32)
+    ys = np.linspace(-2.0, 2.0, h, dtype=np.float32)
+    xx, yy = np.meshgrid(xs, ys)
+    zz = np.full_like(xx, 5.0)
+    pts_one = np.stack([xx, yy, zz], axis=-1)
+    local_pts = np.repeat(pts_one[None], t_len, axis=0)
+    world_pts = local_pts.copy()
+    conf = np.ones((t_len, h, w), dtype=np.float32)
+    dyn = np.zeros((t_len, h, w), dtype=np.float32)
+
+    res = pipe._run_bidirectional_gcr(
+        images_cpu=torch.zeros(t_len, 3, h, w),
+        recon_frames=list(range(t_len)),
+        committed_end=t_len,
+        global_poses=poses,
+        global_local_pts=local_pts,
+        global_world_pts=world_pts,
+        global_conf=conf,
+        global_dyn=dyn,
+        chunk_keyframes={0: 0},
+        out_3d=None,
+        ref_3d=None,
+        height=h,
+        width=w,
+        use_static_bank=False,
+    )
+    assert res["applied"] == 0.0
+    assert res["skipped_global_covis"] == 1.0
+    assert res["chain_covis_ratio"] < cfg.gcr.min_chain_covis_ratio
+    assert adapter.geo_calls == 0

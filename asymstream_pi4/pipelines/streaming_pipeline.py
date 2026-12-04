@@ -700,7 +700,39 @@ class AsymStreamPi4Pipeline:
                 ]
                 med_z_sub = max(float(np.median(z_samples)) if z_samples else 1.0, 0.5)
                 fail_dist = (min_end_dist / med_z_sub) > float(self.cfg.gcr.max_endpoint_dist_depth_ratio)
-            skip_submap = (fail_3d or fail_dist) if self.cfg.gcr.require_3d_covis_only else (fail_3d and fail_cos)
+            fail_chain = False
+            chain_covis_ratio = 1.0
+            if self.cfg.gcr.min_chain_covis_ratio > 0.0 and len(recon_frames) >= 4:
+                n_pairs = len(recon_frames) - 1
+                n_ok = 0
+                min_pts_c = int(self.cfg.gcr.global_covis_min_3d_pts)
+                for m_i in range(n_pairs):
+                    fa_c = recon_frames[m_i]
+                    fb_c = recon_frames[m_i + 1]
+                    loc_a_c = _scaled_local(fa_c)
+                    loc_b_c = _scaled_local(fb_c)
+                    intr_b_c = self._estimate_pinhole_from_local_pts(loc_b_c)
+                    _, _, n_cov_c = self._verify_cross_frame_static_pair(
+                        global_poses[fa_c],
+                        global_poses[fb_c],
+                        loc_a_c,
+                        loc_b_c,
+                        global_dyn[fa_c],
+                        global_dyn[fb_c],
+                        global_conf[fa_c],
+                        global_conf[fb_c],
+                        intr_b_c,
+                        tau_motion=self.cfg.sim3.tau_motion,
+                    )
+                    if int(n_cov_c) >= min_pts_c:
+                        n_ok += 1
+                chain_covis_ratio = float(n_ok) / float(max(n_pairs, 1))
+                fail_chain = chain_covis_ratio < float(self.cfg.gcr.min_chain_covis_ratio)
+            skip_submap = (
+                (fail_3d or fail_dist or fail_chain)
+                if self.cfg.gcr.require_3d_covis_only
+                else ((fail_3d and fail_cos) or fail_chain)
+            )
             if skip_submap:
                 return {
                     "applied": 0.0,
@@ -708,6 +740,7 @@ class AsymStreamPi4Pipeline:
                     "skipped_global_covis": 1.0,
                     "max_long_cos": float(max_long_cos),
                     "max_3d_covis": float(max_3d_covis),
+                    "chain_covis_ratio": float(chain_covis_ratio),
                     "min_end_dist": float(min_end_dist) if np.isfinite(min_end_dist) else -1.0,
                 }
 
@@ -1283,6 +1316,13 @@ class AsymStreamPi4Pipeline:
         # Exact relative Sim(3) loop constraint: T_dst_target = (S_a o S_b^{-1}) o T_dst_cur
         corr_dst = sim3_a.compose(sim3_b.inverse())
 
+        # Odometry-prior rotation consistency guard: reject 90/180-deg symmetric architectural aliasing
+        if self.cfg.sim3.loop_max_corr_rot_deg > 0.0:
+            tr_c = float(np.clip((np.trace(corr_dst.rotation) - 1.0) * 0.5, -1.0, 1.0))
+            corr_rot_deg = float(np.degrees(np.arccos(tr_c)))
+            if corr_rot_deg > float(self.cfg.sim3.loop_max_corr_rot_deg):
+                return None
+
         # Path-length plausibility guard: prevent impossible teleports from perceptual aliasing
         if self.cfg.sim3.loop_use_relative_residual and self.cfg.sim3.loop_max_shift_path_ratio > 0.0:
             src_f_mid = fa[len(fa) // 2]
@@ -1742,25 +1782,37 @@ class AsymStreamPi4Pipeline:
                         src_flist = chunk_frames_map.get(src_c, [])
                         dst_flist = chunk_frames_map.get(chunk_idx, [])
                         if (
-                            self.cfg.sim3.loop_spatial_radius_ratio > 0.0
+                            (
+                                self.cfg.sim3.loop_spatial_radius_ratio > 0.0
+                                or self.cfg.sim3.loop_max_odom_heading_deg > 0.0
+                            )
                             and src_flist
                             and dst_flist
                         ):
                             sf_m = src_flist[len(src_flist) // 2]
                             df_m = dst_flist[len(dst_flist) // 2]
-                            lo_f, hi_f = min(sf_m, df_m), max(sf_m, df_m)
-                            c_path = global_poses[lo_f : hi_f + 1, :3, 3].astype(np.float64)
-                            path_l = float(np.linalg.norm(np.diff(c_path, axis=0), axis=1).sum()) if len(c_path) > 1 else 0.0
-                            d_cur = float(
-                                np.linalg.norm(
-                                    global_poses[df_m, :3, 3].astype(np.float64)
-                                    - global_poses[sf_m, :3, 3].astype(np.float64)
+                            if self.cfg.sim3.loop_max_odom_heading_deg > 0.0:
+                                r_src = global_poses[sf_m, :3, :3].astype(np.float64)
+                                r_dst = global_poses[df_m, :3, :3].astype(np.float64)
+                                tr_h = float(np.clip((np.trace(r_src.T @ r_dst) - 1.0) * 0.5, -1.0, 1.0))
+                                head_deg = float(np.degrees(np.arccos(tr_h)))
+                                if head_deg > float(self.cfg.sim3.loop_max_odom_heading_deg):
+                                    loop_skipped_radius += 1
+                                    continue
+                            if self.cfg.sim3.loop_spatial_radius_ratio > 0.0:
+                                lo_f, hi_f = min(sf_m, df_m), max(sf_m, df_m)
+                                c_path = global_poses[lo_f : hi_f + 1, :3, 3].astype(np.float64)
+                                path_l = float(np.linalg.norm(np.diff(c_path, axis=0), axis=1).sum()) if len(c_path) > 1 else 0.0
+                                d_cur = float(
+                                    np.linalg.norm(
+                                        global_poses[df_m, :3, 3].astype(np.float64)
+                                        - global_poses[sf_m, :3, 3].astype(np.float64)
+                                    )
                                 )
-                            )
-                            max_rad = max(float(self.cfg.sim3.loop_spatial_radius_ratio) * path_l, 4.0)
-                            if d_cur > max_rad:
-                                loop_skipped_radius += 1
-                                continue
+                                max_rad = max(float(self.cfg.sim3.loop_spatial_radius_ratio) * path_l, 4.0)
+                                if d_cur > max_rad:
+                                    loop_skipped_radius += 1
+                                    continue
                         loop_candidates_tried += 1
                         loop_edge = self._verify_loop_closure_subwindow(
                             images_cpu=images_cpu,
@@ -2290,15 +2342,25 @@ class AsymStreamPi4Pipeline:
                 pg_kfs: List[int] = []
                 pg_tgts: List[np.ndarray] = []
                 pg_scales: List[float] = []
+                max_pgo_rot_deg = 0.0
+                max_pgo_log_scale = 0.0
                 for k in range(chunk_idx):
                     kf = chunk_keyframes.get(k)
                     if kf is None or not (0 <= kf < t_len):
                         continue
                     delta_k = opt_nodes[k].compose(chunk_sim3_init[k].inverse())
+                    tr_dk = float(np.clip((np.trace(delta_k.rotation) - 1.0) * 0.5, -1.0, 1.0))
+                    max_pgo_rot_deg = max(max_pgo_rot_deg, float(np.degrees(np.arccos(tr_dk))))
+                    max_pgo_log_scale = max(max_pgo_log_scale, abs(float(np.log(max(float(delta_k.scale), 1e-6)))))
                     pg_kfs.append(int(kf))
                     pg_tgts.append(delta_k.apply_camera_poses(global_poses[kf]))
                     pg_scales.append(float(delta_k.scale))
-                if len(pg_kfs) >= 2:
+                pgo_safe = True
+                if self.cfg.sim3.loop_max_corr_rot_deg > 0.0:
+                    rot_cap = max(float(self.cfg.sim3.loop_max_corr_rot_deg) * 1.25, 15.0)
+                    if max_pgo_rot_deg > rot_cap or max_pgo_log_scale > 0.45:
+                        pgo_safe = False
+                if pgo_safe and len(pg_kfs) >= 2:
                     new_poses, scales_pf, deltas_pf = warp_trajectory_to_keyframe_poses(
                         global_poses, pg_kfs, np.stack(pg_tgts, axis=0), pg_scales
                     )
