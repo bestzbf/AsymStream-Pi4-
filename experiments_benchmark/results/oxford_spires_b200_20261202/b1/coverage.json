@@ -16,7 +16,11 @@
   "dense/stable3r-bounded": {
     "cuda_oom": 0,
     "expected": 10,
-    "scored": 9
+    "scored": 10,
+    "sequence_mean": {
+      "cd_m": 3.087183540471445,
+      "f1_pct": 72.72943052980864
+    }
   },
   "pose/lingbot-map-v2-causal": {
     "cuda_oom": 0,
