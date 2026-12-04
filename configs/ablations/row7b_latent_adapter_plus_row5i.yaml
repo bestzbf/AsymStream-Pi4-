@@ -1,6 +1,6 @@
-# Route A + Route B Combined: O(1) Latent Recurrent Adapter + Row 5i Hierarchical Submap GCR & Loop-Subwindow PGO
-# Tests complementarity of feature-space latent cross-chunk state + topological loop-subwindow Sim(3) PGO.
-base: row5i_long_horizon_loop_pgo.yaml
+# Route A + Route B Combined: O(1) Latent Recurrent Adapter + Row 5j Aliasing-Immune 3D-CoVis GCR & PCM PGO
+# Tests complementarity of feature-space latent cross-chunk state + adaptive 3D-covis GCR + PCM Sim(3) PGO.
+base: row5j_3d_covis_pcm_pgo.yaml
 name: row7b_latent_adapter_plus_row5i
 latent_adapter:
   enabled: true

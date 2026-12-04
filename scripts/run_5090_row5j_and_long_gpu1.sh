@@ -106,25 +106,25 @@ while [[ ! -f "${WAIT_ROW5I_PO}" ]] || { [[ ! -f "${WAIT_FULL156_S1}" ]] && [[ !
   sleep 60
 done
 
-# Phase 1: Verify Row 5j preserves full 2x-4x indoor/dynamic gains on TUM Dynamics & Bonn
-run_std_eval "configs/ablations/row5j_3d_covis_pcm_pgo.yaml" "tum_dynamics"
-run_std_eval "configs/ablations/row5j_3d_covis_pcm_pgo.yaml" "bonn"
-
-# Phase 2: Wait for Oxford CC05 NAS download and run matched 5090 Oxford comparison
+# Phase 1: Oxford CC05 FIRST (~17 min total on 5090!) — verify exact B200 5.33m match + test upgraded Row 5j
 while [[ ! -f "${DATA}/oxford_spires/raw_hf/.cc05_ready" ]]; do
   printf "[%s] [row5j-gpu1] Waiting for Oxford CC05 NAS download (.cc05_ready)...\n" "$(date "+%Y-%m-%d %H:%M:%S")"
   sleep 60
 done
 run_oxford_eval "configs/ablations/row5i_long_horizon_loop_pgo.yaml" "row5i_stitch_only" "gcr.enabled=false" "sim3.enable_loop_subwindow_pgo=false"
 run_oxford_eval "configs/ablations/row5j_3d_covis_pcm_pgo.yaml" "row5j_3d_covis_pcm_pgo"
+run_oxford_eval "configs/ablations/row5j_3d_covis_pcm_pgo.yaml" "row5j_clean_stitch_only" "gcr.enabled=false" "sim3.enable_loop_subwindow_pgo=false"
 
-# Phase 3: Wait for TUM Long NAS download and run Clean Sim(3) vs Row 5j
+# Phase 2: Full upgraded Row 5j (no_asym_kv + adaptive full-span 3D-covis GCR + PCM) on TUM Long, TUM Dyn, Bonn, PointOdyssey
 while [[ ! -f "${DATA}/tum_long/.ready" ]]; do
   printf "[%s] [row5j-gpu1] Waiting for TUM Long NAS download (.ready)...\n" "$(date "+%Y-%m-%d %H:%M:%S")"
   sleep 60
 done
 run_std_eval "configs/ablations/row5g_no_gcr.yaml" "tum_long"
 run_std_eval "configs/ablations/row5j_3d_covis_pcm_pgo.yaml" "tum_long"
+run_std_eval "configs/ablations/row5j_3d_covis_pcm_pgo.yaml" "tum_dynamics"
+run_std_eval "configs/ablations/row5j_3d_covis_pcm_pgo.yaml" "bonn"
+run_std_eval "configs/ablations/row5j_3d_covis_pcm_pgo.yaml" "pointodyssey"
 
 # Phase 4: Wait for Route B LatentAdapter checkpoint from GPU 0 and evaluate Row 7a & Row 7b on TUM Long & Oxford CC05!
 while [[ ! -f "${RB_CKPT}" ]]; do

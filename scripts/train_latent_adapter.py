@@ -359,8 +359,8 @@ def main() -> None:
     )
 
     po_root = Path(args.data_root) / "pointodyssey"
-    train_ds = PointOdysseyDataset(po_root, split="train", max_size=args.max_size, max_frames=256)
-    val_ds = PointOdysseyDataset(po_root, split="val", max_size=args.max_size, max_frames=256)
+    train_ds = PointOdysseyDataset(po_root, split="train", max_size=args.max_size, max_frames=256, load_tracks=False)
+    val_ds = PointOdysseyDataset(po_root, split="val", max_size=args.max_size, max_frames=256, load_tracks=False)
     train_indices = list(range(len(train_ds)))
     if args.max_train_seqs > 0:
         train_indices = train_indices[: args.max_train_seqs]

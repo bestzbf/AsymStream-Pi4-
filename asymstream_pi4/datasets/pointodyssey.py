@@ -24,11 +24,13 @@ class PointOdysseyDataset(BaseSequenceDataset):
         max_frames: Optional[int] = None,
         max_tracks: int = 256,
         query_mode: str = "first_frame",
+        load_tracks: bool = True,
     ):
         super().__init__(root=root, max_size=max_size, max_frames=max_frames)
         self.split = split
         self.max_tracks = max_tracks
         self.query_mode = query_mode
+        self.load_tracks = bool(load_tracks)
         self.seq_dirs = self._discover_sequences()
 
     def _discover_sequences(self) -> List[Path]:
@@ -55,41 +57,58 @@ class PointOdysseyDataset(BaseSequenceDataset):
         t_len, _, h, w = rgb_tensor.shape
 
         anno = np.load(seq_dir / "anno.npz", allow_pickle=True)
-        # Standard PointOdyssey anno.npz shapes: trajs_2d [T, N, 2], trajs_3d [T, N, 3], visibs [T, N], valids [T, N]
-        trajs_2d = np.asarray(anno["trajs_2d"][:t_len], dtype=np.float32)  # [T, N, 2]
-        trajs_3d = np.asarray(anno["trajs_3d"][:t_len], dtype=np.float32)  # [T, N, 3]
-        visibs = np.asarray(anno["visibs"][:t_len], dtype=bool)
-        valids = np.asarray(anno["valids"][:t_len], dtype=bool) if "valids" in anno else np.ones_like(visibs)
+        trajs_2d = trajs_3d = visibs = valids = q_frames = q_pts = None
+        if self.load_tracks:
+            raw_t2 = anno["trajs_2d"] if "trajs_2d" in anno else None
+            raw_t3 = anno["trajs_3d"] if "trajs_3d" in anno else None
+            raw_vis = anno["visibs"] if "visibs" in anno else None
+            if (
+                raw_t2 is not None
+                and raw_t3 is not None
+                and raw_vis is not None
+                and getattr(raw_t2, "ndim", 0) >= 2
+                and getattr(raw_t3, "ndim", 0) >= 2
+                and getattr(raw_vis, "ndim", 0) >= 2
+            ):
+                trajs_2d = np.asarray(raw_t2[:t_len], dtype=np.float32)  # [T, N, 2]
+                trajs_3d = np.asarray(raw_t3[:t_len], dtype=np.float32)  # [T, N, 3]
+                visibs = np.asarray(raw_vis[:t_len], dtype=bool)
+                raw_val = anno["valids"] if "valids" in anno else None
+                valids = (
+                    np.asarray(raw_val[:t_len], dtype=bool)
+                    if (raw_val is not None and getattr(raw_val, "ndim", 0) >= 2)
+                    else np.ones_like(visibs)
+                )
 
-        # Transpose to [N, T, ...]
-        trajs_2d = np.transpose(trajs_2d, (1, 0, 2))
-        trajs_3d = np.transpose(trajs_3d, (1, 0, 2))
-        visibs = np.transpose(visibs, (1, 0))
-        valids = np.transpose(valids, (1, 0))
+                # Transpose to [N, T, ...]
+                trajs_2d = np.transpose(trajs_2d, (1, 0, 2))
+                trajs_3d = np.transpose(trajs_3d, (1, 0, 2))
+                visibs = np.transpose(visibs, (1, 0))
+                valids = np.transpose(valids, (1, 0))
 
-        # Keep tracks valid & visible at frame 0 (first_frame) or earliest visible frame (query_first)
-        if self.query_mode == "first_frame" and (visibs[:, 0] & valids[:, 0]).any():
-            valid_any = visibs[:, 0] & valids[:, 0]
-        else:
-            valid_any = (visibs & valids).any(axis=1)
-        keep_ids = np.where(valid_any)[0]
-        if len(keep_ids) > self.max_tracks:
-            step = np.linspace(0, len(keep_ids) - 1, self.max_tracks, dtype=np.int64)
-            keep_ids = keep_ids[step]
+                # Keep tracks valid & visible at frame 0 (first_frame) or earliest visible frame (query_first)
+                if self.query_mode == "first_frame" and (visibs[:, 0] & valids[:, 0]).any():
+                    valid_any = visibs[:, 0] & valids[:, 0]
+                else:
+                    valid_any = (visibs & valids).any(axis=1)
+                keep_ids = np.where(valid_any)[0]
+                if len(keep_ids) > self.max_tracks:
+                    step = np.linspace(0, len(keep_ids) - 1, self.max_tracks, dtype=np.int64)
+                    keep_ids = keep_ids[step]
 
-        trajs_2d = trajs_2d[keep_ids].copy()
-        trajs_2d[..., 0] *= sx
-        trajs_2d[..., 1] *= sy
-        trajs_3d = trajs_3d[keep_ids].copy()
-        visibs = visibs[keep_ids]
-        valids = valids[keep_ids]
+                trajs_2d = trajs_2d[keep_ids].copy()
+                trajs_2d[..., 0] *= sx
+                trajs_2d[..., 1] *= sy
+                trajs_3d = trajs_3d[keep_ids].copy()
+                visibs = visibs[keep_ids]
+                valids = valids[keep_ids]
 
-        q_frames = (
-            np.zeros(len(keep_ids), dtype=np.int64)
-            if (self.query_mode == "first_frame" and (visibs[:, 0] & valids[:, 0]).all())
-            else np.argmax(visibs & valids, axis=1).astype(np.int64)
-        )
-        q_pts = trajs_2d[np.arange(len(keep_ids)), q_frames].astype(np.float32)
+                q_frames = (
+                    np.zeros(len(keep_ids), dtype=np.int64)
+                    if (self.query_mode == "first_frame" and (visibs[:, 0] & valids[:, 0]).all())
+                    else np.argmax(visibs & valids, axis=1).astype(np.int64)
+                )
+                q_pts = trajs_2d[np.arange(len(keep_ids)), q_frames].astype(np.float32)
 
         extrinsics = None
         if "extrinsics" in anno:
@@ -102,12 +121,13 @@ class PointOdysseyDataset(BaseSequenceDataset):
             w2c0 = ext[0].astype(np.float64)
             c2w_raw = np.linalg.inv(ext.astype(np.float64))
             extrinsics = (w2c0[None] @ c2w_raw).astype(np.float32)
-            fin3d = np.isfinite(trajs_3d).all(axis=-1)
-            trajs_3d_canon = np.full_like(trajs_3d, np.nan, dtype=np.float32)
-            if np.any(fin3d):
-                pts_w = trajs_3d[fin3d].astype(np.float64)
-                trajs_3d_canon[fin3d] = ((pts_w @ w2c0[:3, :3].T) + w2c0[:3, 3]).astype(np.float32)
-            trajs_3d = trajs_3d_canon
+            if trajs_3d is not None:
+                fin3d = np.isfinite(trajs_3d).all(axis=-1)
+                trajs_3d_canon = np.full_like(trajs_3d, np.nan, dtype=np.float32)
+                if np.any(fin3d):
+                    pts_w = trajs_3d[fin3d].astype(np.float64)
+                    trajs_3d_canon[fin3d] = ((pts_w @ w2c0[:3, :3].T) + w2c0[:3, 3]).astype(np.float32)
+                trajs_3d = trajs_3d_canon
 
         intrinsics = None
         if "intrinsics" in anno:

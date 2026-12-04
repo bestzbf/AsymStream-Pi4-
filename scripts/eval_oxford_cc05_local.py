@@ -34,16 +34,38 @@ from scripts.run_eval import build_pipeline, compute_run_provenance
 
 def _parse_cam0_yaml(cam0_path: Path) -> Tuple[np.ndarray, np.ndarray, str]:
     raw = yaml.safe_load(cam0_path.read_text(encoding="utf-8"))
-    # Support standard kalibr / Oxford Spires cam0.yaml schema
     node = raw.get("cam0", raw) if isinstance(raw, dict) else {}
-    intr = node.get("intrinsics", [1.0, 1.0, 0.0, 0.0])
-    dist = node.get("distortion_coeffs", [0.0, 0.0, 0.0, 0.0])
+    if isinstance(node.get("camera_matrix"), dict) and "data" in node["camera_matrix"]:
+        k_mat = np.asarray(node["camera_matrix"]["data"], dtype=np.float64).reshape(3, 3)
+    else:
+        intr = node.get("intrinsics", [1.0, 1.0, 0.0, 0.0])
+        k_mat = np.array(
+            [[float(intr[0]), 0.0, float(intr[2])], [0.0, float(intr[1]), float(intr[3])], [0.0, 0.0, 1.0]],
+            dtype=np.float64,
+        )
+    if isinstance(node.get("distortion_coefficients"), dict) and "data" in node["distortion_coefficients"]:
+        dist = np.asarray(node["distortion_coefficients"]["data"], dtype=np.float64).reshape(-1)
+    else:
+        dist = np.asarray(node.get("distortion_coeffs", [0.0, 0.0, 0.0, 0.0]), dtype=np.float64).reshape(-1)
     dmodel = str(node.get("distortion_model", "radtan")).lower()
-    k_mat = np.array(
-        [[float(intr[0]), 0.0, float(intr[2])], [0.0, float(intr[1]), float(intr[3])], [0.0, 0.0, 1.0]],
-        dtype=np.float64,
-    )
-    return k_mat, np.asarray(dist, dtype=np.float64), dmodel
+    return k_mat, dist, dmodel
+
+
+def _parse_t_base_cam0(extr_path: Path) -> np.ndarray:
+    """Exact LingBot v1 Oxford chain: T_base_cam0 = inv(T_cam0_lidar @ inv(T_base_lidar))."""
+    if not extr_path.is_file():
+        return np.eye(4, dtype=np.float64)
+    raw = yaml.safe_load(extr_path.read_text(encoding="utf-8")) or {}
+    cam0 = raw.get("cam0", {})
+    if "T_cam_lidar" not in cam0:
+        return np.eye(4, dtype=np.float64)
+    t_cam0_lidar = np.asarray(cam0["T_cam_lidar"], dtype=np.float64).reshape(4, 4)
+    t_base_lidar = np.eye(4, dtype=np.float64)
+    t_base_lidar[0, 0] = -1.0
+    t_base_lidar[1, 1] = -1.0
+    t_base_lidar[2, 3] = 0.124
+    t_cam0_base = t_cam0_lidar @ np.linalg.inv(t_base_lidar)
+    return np.linalg.inv(t_cam0_base)
 
 
 def _parse_tum_poses(gt_path: Path) -> Tuple[np.ndarray, np.ndarray]:
@@ -98,17 +120,21 @@ def prepare_cc05_on_nas(raw_root: Path, prep_dir: Path, out_wh: Tuple[int, int] 
     zip_path = seq_dir / "raw" / "images.zip"
     gt_txt = seq_dir / "processed" / "trajectory" / "gt-tum.txt"
     cam0_yaml = raw_root / "calibration" / "cam0.yaml"
+    extr_yaml = raw_root / "calibration" / "cam-lidar-imu.yaml"
 
     k_mat, dist, dmodel = _parse_cam0_yaml(cam0_yaml)
-    gt_ts, gt_poses_raw = _parse_tum_poses(gt_txt)
+    t_base_cam0 = _parse_t_base_cam0(extr_yaml)
+    gt_ts, gt_poses_wb = _parse_tum_poses(gt_txt)
+    gt_poses_raw = gt_poses_wb @ t_base_cam0[None, :, :]
 
     with zipfile.ZipFile(zip_path, "r") as zf:
-        all_names = sorted(
+        all_names = [
             n for n in zf.namelist()
             if ("cam0" in n.lower()) and n.lower().endswith((".png", ".jpg", ".jpeg"))
-        )
+        ]
         if not all_names:
-            all_names = sorted(n for n in zf.namelist() if n.lower().endswith((".png", ".jpg", ".jpeg")))
+            all_names = [n for n in zf.namelist() if n.lower().endswith((".png", ".jpg", ".jpeg"))]
+        all_names.sort(key=lambda n: (_extract_ts_from_name(n), n))
         n_frames = len(all_names)
         w_out, h_out = int(out_wh[0]), int(out_wh[1])
         rgb_mm = np.lib.format.open_memmap(
@@ -124,21 +150,25 @@ def prepare_cc05_on_nas(raw_root: Path, prep_dir: Path, out_wh: Tuple[int, int] 
             if bgr is None:
                 continue
             h_in, w_in = bgr.shape[:2]
-            if map1 is None and np.any(np.abs(dist) > 1e-8):
+            if map1 is None and (
+                np.any(np.abs(dist) > 1e-8) or ("equidistant" in dmodel) or ("fisheye" in dmodel)
+            ):
                 if "equidistant" in dmodel or "fisheye" in dmodel:
-                    new_k = cv2.fisheye.estimateNewCameraMatrixForUndistortRectify(
-                        k_mat, dist[:4], (w_in, h_in), np.eye(3), balance=0.0
-                    )
+                    new_k = k_mat.copy()
+                    new_k[0, 2] = w_in / 2.0
+                    new_k[1, 2] = h_in / 2.0
                     map1, map2 = cv2.fisheye.initUndistortRectifyMap(
-                        k_mat, dist[:4], np.eye(3), new_k, (w_in, h_in), cv2.CV_16SC2
+                        k_mat, dist[:4], np.eye(3), new_k, (w_in, h_in), cv2.CV_32FC1
                     )
                 else:
                     new_k, _ = cv2.getOptimalNewCameraMatrix(k_mat, dist, (w_in, h_in), 0.0)
                     map1, map2 = cv2.initUndistortRectifyMap(
-                        k_mat, dist, None, new_k, (w_in, h_in), cv2.CV_16SC2
+                        k_mat, dist, None, new_k, (w_in, h_in), cv2.CV_32FC1
                     )
             if map1 is not None and map2 is not None:
-                bgr = cv2.remap(bgr, map1, map2, interpolation=cv2.INTER_LINEAR)
+                bgr = cv2.remap(
+                    bgr, map1, map2, interpolation=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0
+                )
             rgb = cv2.cvtColor(cv2.resize(bgr, (w_out, h_out), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2RGB)
             rgb_mm[i] = np.transpose(rgb, (2, 0, 1))
 
@@ -147,7 +177,7 @@ def prepare_cc05_on_nas(raw_root: Path, prep_dir: Path, out_wh: Tuple[int, int] 
                 idx = int(np.searchsorted(gt_ts, ts))
                 cands = [c for c in (idx - 1, idx) if 0 <= c < len(gt_ts)]
                 best = min(cands, key=lambda c: abs(gt_ts[c] - ts))
-                if abs(gt_ts[best] - ts) <= 0.05:
+                if abs(gt_ts[best] - ts) <= 0.10:
                     gt_assoc[i] = gt_poses_raw[best]
                     valid_mask[i] = True
             if (i + 1) % 500 == 0 or (i + 1) == n_frames:

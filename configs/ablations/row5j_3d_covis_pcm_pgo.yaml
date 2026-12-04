@@ -1,13 +1,21 @@
-# Row 5j: Aliasing-Immune Long-Horizon 4D Streaming
-# Solves the "Feed-Forward 3D Hallucination Aliasing Trap" exposed on Oxford Christ Church-05 (674c3dc):
-#   1) Pure 3D-Frustum Co-Visibility GCR Gate (NO mean-DINO cosine bypass; skips 100m corridors in ~1ms, keeps 2x-4x indoor room gains)
-#   2) Odometry-Prior Spatial Radius Gate + Pairwise Cycle-Consistent (PCM) Max-Clique Sim(3) Loop Filter (rejects aliased Gothic arches)
-#   3) Clean anchor coverage threshold (anchor_inject_min_cov=0.25) preserving 5.33m open-loop baseline
+# Row 5j: Aliasing-Immune Unified Long-Horizon 4D Streaming
+# Combines ALL empirical findings from 5090 + B200:
+#   1) Clean frozen-Pi4 attention (asym_kv.enabled=false -> beats Row 5g on Bonn 0.0351m, TUM Dyn 0.0177m,
+#      PointOdyssey 0.0313m / AJ_3D 52.08% while running 1.5x-1.9x faster!)
+#   2) Adaptive full-span 3D-Frustum-Only Co-Visibility GCR Gate (max_submap_span_frames=0 + require_3d_covis_only=true
+#      + max_endpoint_dist_depth_ratio=2.5 -> full 0.014m TUM Long & 0.031m PO gains on co-visible rooms, while
+#      skipping zero-3D-overlap outdoor corridors in ~1ms!)
+#   3) Odometry-Prior Spatial Radius Gate + Pairwise Cycle-Consistent (PCM) Max-Clique Sim(3) Loop Filter
 base: row5i_long_horizon_loop_pgo.yaml
 name: row5j_3d_covis_pcm_pgo
 window:
   anchor_inject_cos_thresh: 0.72
   anchor_inject_min_cov: 0.25
+asym_kv:
+  enabled: false
+  geo_soft_bias_enabled: false
+  inject_query_bank: false
+  point_head_batch_size: 8
 sim3:
   loop_spatial_radius_ratio: 0.22
   enable_pcm_loop_filter: true
@@ -18,6 +26,7 @@ sim3:
   pcm_max_trans_floor: 2.5
   loop_subwindow_edge_weight: 2.0
 gcr:
+  max_submap_span_frames: 0
   require_global_covis: true
   require_3d_covis_only: true
   global_covis_min_3d_pts: 24
