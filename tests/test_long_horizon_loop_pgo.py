@@ -582,30 +582,27 @@ def test_row5l_arc_scaled_pcm_unites_distant_true_loop_clusters_and_rejects_outl
     assert cfg.sim3.loop_use_max_proto_sim is True
     assert cfg.gcr.max_submap_diag_depth_ratio > 0.0
 
-    # Realistic 80-node double-loop trajectory (~10m/chunk, ~800m total) with smooth 0.20 deg/chunk yaw drift:
-    #   Loop 1 (small 130m loop): chunks 38..40 revisit chunks 51..53
-    #   Loop 2 (big 640m loop):   chunks 10..12 revisit chunks 74..76
+    # Realistic 2-lap 80-node trajectory (40 chunks/lap, 10m/chunk, 800m total) with smooth 0.25 deg/chunk yaw drift:
+    #   Cluster A: chunks 5..7 revisit chunks 45..47
+    #   Cluster B: chunks 35..37 revisit chunks 75..77 (separated by 600m arc from Cluster A!)
     n_nodes = 80
     gt_nodes = []
     init_nodes = []
     cur_gt = np.zeros(3, dtype=np.float64)
     cur_est = np.zeros(3, dtype=np.float64)
-    # Build smooth heading profile that closes both inner loop and outer loop
-    headings = np.zeros(n_nodes, dtype=np.float64)
-    for k in range(1, n_nodes):
-        headings[k] = headings[k - 1] + (2.0 * np.pi / 13.0 if 39 <= k <= 51 else 2.0 * np.pi / 51.0)
     for k in range(n_nodes):
-        r_gt = Rotation.from_euler("y", headings[k]).as_matrix()
+        th = 2.0 * np.pi * (k / 40.0)
+        r_gt = Rotation.from_euler("y", th).as_matrix()
         gt_nodes.append(Sim3Transform(1.0, r_gt, cur_gt.copy()))
         cur_gt = cur_gt + r_gt @ np.array([0.0, 0.0, 10.0])
 
-        drift_deg = 0.20 * k
-        r_est = Rotation.from_euler("y", headings[k] + np.deg2rad(drift_deg)).as_matrix()
+        drift_deg = 0.25 * k
+        r_est = Rotation.from_euler("y", th + np.deg2rad(drift_deg)).as_matrix()
         init_nodes.append(Sim3Transform(1.0, r_est, cur_est.copy()))
         cur_est = cur_est + r_est @ np.array([0.0, 0.0, 10.0])
 
-    # Cluster A (inner revisit) & Cluster B (600m outer revisit) separated by ~400m arc (~10-15 deg real drift)
-    true_pairs = [(38, 51), (39, 52), (40, 53), (10, 74), (11, 75), (12, 76)]
+    # Cluster A & Cluster B separated by 600m arc with 0.25 deg/chunk drift
+    true_pairs = [(5, 45), (6, 46), (7, 47), (35, 75), (36, 76), (37, 77)]
     edges = [
         Sim3Edge(src=s, dst=d, rel_sim3=gt_nodes[s].inverse().compose(gt_nodes[d]), weight=2.0)
         for s, d in true_pairs
