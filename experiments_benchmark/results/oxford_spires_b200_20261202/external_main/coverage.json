@@ -1,0 +1,11 @@
+{
+  "pi4-joint/dense": {
+    "cc05_development": {
+      "cd_m": 3.760488453512745,
+      "f1_pct": 69.47631015080893
+    },
+    "cuda_oom": 0,
+    "expected": 10,
+    "scored": 1
+  }
+}

@@ -1,0 +1,121 @@
+{
+  "adapter_sha256": "a6b78109ca63a9f7dfed78646cd0fef10bf1577b734a93519feae0e8467c3c7e",
+  "device_vram_peak_gib_sampled": 24.884765625,
+  "device_vram_sample_interval_ms": 200,
+  "device_vram_samples": 348,
+  "final_inference_seconds": 43.39145706500858,
+  "first_prediction_scope": "full sequence batch returned",
+  "first_prediction_seconds": 43.391444391105324,
+  "frame_count": 384,
+  "geometry_output": "pose_and_dense",
+  "gpu": "NVIDIA B200",
+  "gpu_memory_before_mib": 4,
+  "gpu_total_mib": 183359,
+  "inference_wall_elapsed_seconds": 67.18244688725099,
+  "input_scope": "selected_views",
+  "input_sha256": "ae0187d56b0c95f2d905faa87cfea4c6a3d650c49e3dd18df5ca225b66de5260",
+  "input_wh": [
+    512,
+    384
+  ],
+  "method": "pi4-joint",
+  "metrics": {
+    "accuracy_m": 4.576212698911489,
+    "cd_m": 3.760488453512745,
+    "completeness_m": 2.9447642081140017,
+    "f1_pct": 69.47631015080893,
+    "f1_threshold_m": 4.0,
+    "icp": [
+      [
+        0.9999516301542545,
+        0.0013972814792842642,
+        -0.009735756586950015,
+        0.03544291548872251
+      ],
+      [
+        -0.0013951289836701822,
+        0.9999990008424713,
+        0.00022787974023193305,
+        -0.04986288723806396
+      ],
+      [
+        0.009736065271535956,
+        -0.0002142860815314385,
+        0.9999525804329475,
+        0.5127619241682428
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "icp_fitness": 0.13442694288299886,
+    "points_gt": 4110265,
+    "points_pred": 8226885,
+    "precision_pct": 62.978393401633795,
+    "recall_pct": 77.46936024806188,
+    "reference_source_id": "2b344a68f262889911370bd17329f306374ca6cce0a0474e39b3223e94658673",
+    "shared_roi_pixels": 10348333,
+    "sim3": {
+      "rotation": [
+        [
+          0.49685423430026,
+          0.8139388641930723,
+          0.30106377266950335
+        ],
+        [
+          -0.6267536400554745,
+          0.09659257428577235,
+          0.7732074425857915
+        ],
+        [
+          0.600263062777575,
+          -0.572864207250671,
+          0.5581315754514748
+        ]
+      ],
+      "scale": 15.192977760330216,
+      "translation": [
+        -57.61602898463909,
+        25.473933112055196,
+        1.4329845856234962
+      ]
+    }
+  },
+  "model": {
+    "full_rgb_frames": 384,
+    "revision": "ee0d1f041b3b7cf5a7164d23722ec03673eb2e67",
+    "weights_sha256": "fefacac1fb3d23d33c628c41f40d3ce3be98ca064c271948371805db7b5a0e69"
+  },
+  "official_scorer_revision": "6d38be3d17a5ed926d6e1f9edc2eb23e9e7d94cf",
+  "peak_rss_gib": 3.975597381591797,
+  "pinhole_fit_px_scene_medians": [
+    0.5591588684983517,
+    2.0062746643934397
+  ],
+  "plan_id": "50b74f6b1b9a466842e2f6155903aa08a6e7013aad1890756b00b7652d348d92",
+  "prediction_receipts": {
+    "depth.npy": "83e3a25d6789cf7f8d21c0ea1b62630950275f163b733a9b8a58aee3aa8e6911",
+    "intrinsics.npy": "955f9cc57f5c9eac4753ed75fb481703c06fe88070d3e6a7e4773161a6fa022c",
+    "poses_c2w.npy": "c22844a95ee29d071cf5f2d38c0bd7160730ccd17ccf1f32f8e623d6604d24ed"
+  },
+  "protocol": "oxford_dense",
+  "raw_ids_sha256": "36daed2b3a3f1c1905ddcc91199a32472ac3c95e68036d9086e28f16404e049f",
+  "receipt_sha256": "e1bb4442f2d0508e890391b56548cb30ece6c2cdfc02d0f1fe2f4e0decca0ded",
+  "scene": "christ-church-05",
+  "scorer_versions": {
+    "numpy": "1.26.4",
+    "open3d": "0.19.0",
+    "scipy": "1.13.1"
+  },
+  "scoring_device": "cpu",
+  "scoring_seconds": 2573.3906731223688,
+  "seconds_through_prediction_save": 67.17863675998524,
+  "status": "scored",
+  "timing_scope": "cold scene; model load and staging included in through-prediction-save, excluded from first/final inference; H2D transfers and streamed prediction copies are timed; final output conversion, hashing and official scoring are measured separately",
+  "torch": "2.11.0+cu128",
+  "vram_peak_allocated_gib": 19.115703105926514,
+  "vram_peak_reserved_gib": 23.796875
+}

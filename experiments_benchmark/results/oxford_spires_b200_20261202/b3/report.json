@@ -1,0 +1,87 @@
+{
+  "adapter_sha256": "914e47bf7bdc118f138d714e25f9a87aaf605a8e7c124c8a265176bbe6ef9c4b",
+  "expected": 20,
+  "method": "asymstream-row5l",
+  "model": {
+    "config_sha256": "830f2add8ae3d336101a990e4e6b254d19f23c1934f75915f33beed242aec050",
+    "pi4_revision": "ee0d1f041b3b7cf5a7164d23722ec03673eb2e67",
+    "revision": "4058e8cf2535d3c77177cb22c44298d24de72f51",
+    "weights_sha256": "fefacac1fb3d23d33c628c41f40d3ce3be98ca064c271948371805db7b5a0e69"
+  },
+  "official_scorer_revision": "6d38be3d17a5ed926d6e1f9edc2eb23e9e7d94cf",
+  "protocols": {
+    "dense": [
+      "9403fc5707fbc7b25f143d8d992ec97a3cec21d0bbcdfef7abeddafd3f45affb",
+      3839
+    ],
+    "pose": [
+      "93f9332d99295ef55898798076585de078d30f64b2baed12eb6cb510bdd4447b",
+      74834
+    ]
+  },
+  "receipt_sha256": "d7e10fccd683aace00e91803b6ce1c2d998adc21bba9abe032c8874b15284fdf",
+  "routes": {
+    "dense/christ-church-02": {
+      "frames": 383,
+      "gpu": "NVIDIA B200",
+      "metrics": {
+        "cd_m": 0.42119813211611457,
+        "f1_pct": 99.32519231755998
+      },
+      "pipeline_diag": {
+        "gcr_rejected_rpe_guard": 0,
+        "gcr_skipped_global_covis": 7,
+        "gcr_triggers": 0,
+        "loop_candidates_tried": 0,
+        "loop_edges_pcm_kept": 0,
+        "loop_skipped_radius": 0,
+        "num_loop_edges": 0,
+        "pg_final_cost": 0.0,
+        "pg_init_cost": 0.0
+      },
+      "receipt_sha256": "88b2e4d202dae13f0f5dfaf694ab3eac607c496042e5b4e98b9033ca71d2df7e",
+      "resources": {
+        "final_inference_seconds": 81.20646741101518,
+        "first_prediction_seconds": 28.413225395139307,
+        "inference_wall_elapsed_seconds": 480.9035324351862,
+        "peak_rss_gib": 8.443920135498047,
+        "scoring_seconds": 377.66182927787304,
+        "seconds_through_prediction_save": 103.24120100680739,
+        "vram_peak_allocated_gib": 5.542142868041992,
+        "vram_peak_reserved_gib": 10.599609375
+      }
+    }
+  },
+  "runner_method_token": "row5i",
+  "scored": 1,
+  "summaries": {
+    "dense": {
+      "all_ten": {
+        "expected": 10,
+        "scored": 1
+      },
+      "cc05_development": {
+        "expected": 1,
+        "scored": 0
+      },
+      "held_out_nine": {
+        "expected": 9,
+        "scored": 1
+      }
+    },
+    "pose": {
+      "all_ten": {
+        "expected": 10,
+        "scored": 0
+      },
+      "cc05_development": {
+        "expected": 1,
+        "scored": 0
+      },
+      "held_out_nine": {
+        "expected": 9,
+        "scored": 0
+      }
+    }
+  }
+}
