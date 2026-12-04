@@ -1,0 +1,16 @@
+{
+  "schema": "pstudio_paper_reported_reference_v1",
+  "dataset": "TAPVid-3D PStudio",
+  "scope": "Official minival, 50 full-length clips",
+  "source": "https://arxiv.org/html/2609.30222v1#A1.SS7",
+  "table": 6,
+  "setting": "Full-length, VGGT-Omega predicted pointmaps",
+  "origin": "Author-reported, TrackEverything paper",
+  "metrics_unit": "percent, except EPE in meters",
+  "methods": {
+    "CoTracker3": {"apd_p": 27.1, "apd_m": 87.9, "aj": 16.5, "oa": 81.7, "epe_m": 0.13},
+    "SpatialTrackerV2": {"apd_p": 23.7, "apd_m": 84.6, "aj": 15.0, "oa": 80.9, "epe_m": 0.17},
+    "TAPIP3D": {"apd_p": 27.6, "apd_m": 88.2, "aj": 17.2, "oa": 83.1, "epe_m": 0.12},
+    "TrackEverything": {"apd_p": 27.2, "apd_m": 88.5, "aj": 17.7, "oa": 87.1, "epe_m": 0.12}
+  }
+}

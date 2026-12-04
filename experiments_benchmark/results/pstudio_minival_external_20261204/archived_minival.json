@@ -1,0 +1,2248 @@
+{
+  "dataset": "tapvid3d_pstudio",
+  "ids": [
+    "pstudio/basketball_5.npz",
+    "pstudio/softball_25.npz",
+    "pstudio/boxes_22.npz",
+    "pstudio/boxes_19.npz",
+    "pstudio/juggle_8.npz",
+    "pstudio/boxes_12.npz",
+    "pstudio/boxes_6.npz",
+    "pstudio/basketball_29.npz",
+    "pstudio/tennis_28.npz",
+    "pstudio/tennis_22.npz",
+    "pstudio/basketball_9.npz",
+    "pstudio/basketball_24.npz",
+    "pstudio/football_3.npz",
+    "pstudio/tennis_17.npz",
+    "pstudio/softball_21.npz",
+    "pstudio/tennis_23.npz",
+    "pstudio/juggle_5.npz",
+    "pstudio/football_1.npz",
+    "pstudio/tennis_5.npz",
+    "pstudio/basketball_6.npz",
+    "pstudio/basketball_14.npz",
+    "pstudio/football_21.npz",
+    "pstudio/football_19.npz",
+    "pstudio/basketball_4.npz",
+    "pstudio/basketball_3.npz",
+    "pstudio/softball_2.npz",
+    "pstudio/boxes_11.npz",
+    "pstudio/juggle_4.npz",
+    "pstudio/softball_23.npz",
+    "pstudio/juggle_7.npz",
+    "pstudio/football_16.npz",
+    "pstudio/boxes_29.npz",
+    "pstudio/boxes_7.npz",
+    "pstudio/juggle_9.npz",
+    "pstudio/boxes_17.npz",
+    "pstudio/juggle_22.npz",
+    "pstudio/football_29.npz",
+    "pstudio/football_22.npz",
+    "pstudio/boxes_28.npz",
+    "pstudio/tennis_2.npz",
+    "pstudio/softball_9.npz",
+    "pstudio/basketball_13.npz",
+    "pstudio/tennis_4.npz",
+    "pstudio/football_7.npz",
+    "pstudio/softball_19.npz",
+    "pstudio/basketball_20.npz",
+    "pstudio/tennis_26.npz",
+    "pstudio/softball_14.npz",
+    "pstudio/boxes_5.npz",
+    "pstudio/boxes_27.npz"
+  ],
+  "matched_input_gt_and_shapes": true,
+  "methods": {
+    "omega-cotracker3": {
+      "archive_source_revision": "9eaf86e117e7e13bcf324382b7856ad3fba911ab",
+      "config_sha256": "652d31c81245e2fd455099364d5ac958182d94cadff3e34b484319b0c3089a14",
+      "manifest_sha256": "e06752d0e3fe70b5a5d0421708c320e00f70a59826287c8cbea1a4b2c403f946",
+      "means": {
+        "aj_3d": 0.6805059682652818,
+        "apd_3d": 0.845904272182603,
+        "inference_seconds_mean": 9.409163722191005,
+        "inference_seconds_median": 9.373537749517709,
+        "oa": 0.8398832401081421
+      },
+      "num_scored": 50,
+      "per_scene": [
+        {
+          "T": 150,
+          "aj_3d": 0.6939881273610362,
+          "apd_3d": 0.9098039215686274,
+          "gt_sha256": "d6f7f37c27109a2385801618c67a0d5ac78bcb139d4ed8ceb91da24a51c7b2ab",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "37c3a63458c006d0b2ae91ad9c11389f171f0a38d04b0e1f692b4caf3496b5a9",
+          "oa": 0.7952006619776583,
+          "seconds": 9.37761333398521,
+          "seq": "pstudio/basketball_5.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6660692554486116,
+          "apd_3d": 0.9312211914347396,
+          "gt_sha256": "5dad6768c4862598daba592673042b43bbccbadb9801fadfdf7763be87722159",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "14111e91219edffcd386037a3c09b54c2e1dbe23da512640c0dad844932c343b",
+          "oa": 0.7539928812631195,
+          "seconds": 9.369462165050209,
+          "seq": "pstudio/softball_25.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.7072493929934096,
+          "apd_3d": 0.7865299249961732,
+          "gt_sha256": "7599ab7559b4f391605f306a57bb363b3d7d8c07ec09e69f86fb39fdfd6562cb",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "7b613a432e76ef70793285abdc5571beeb2a3a3c0912b163da060a89f31f3535",
+          "oa": 0.9067145963697688,
+          "seconds": 9.508300303015858,
+          "seq": "pstudio/boxes_22.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.8075867929109007,
+          "apd_3d": 0.9863845208050218,
+          "gt_sha256": "5f056393fa11da2662632bb9fb0fc9806cbe77d261a5a7dc0206d3d483ba36be",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "c9ea68bb9cdb4feadbe2b163a3ab7910a359a59d8fc77581dc8b585217894126",
+          "oa": 0.8454084221207508,
+          "seconds": 9.316443960182369,
+          "seq": "pstudio/boxes_19.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.8512685714285715,
+          "apd_3d": 0.9195026642984014,
+          "gt_sha256": "7eed56d9e4090b9856d714b266c6a5eccac362832b1cac7fe345e7519b48ccd6",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "412f931295bb3dbcec2da7a5637eb32d9dbb7f6688c49f9506ed459be8aca2a0",
+          "oa": 0.9299350121852152,
+          "seconds": 9.397425076924264,
+          "seq": "pstudio/juggle_8.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.532953847413899,
+          "apd_3d": 0.6205383674182835,
+          "gt_sha256": "a81f17112d6fa098f41d3ac13f050ae57208f4035c271365e248f1883b01e059",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "200743b7d4ac35917fe68fc9fa377606a24c7772958ad352c8d424ae262bdf4f",
+          "oa": 0.8752614698089527,
+          "seconds": 9.647440892644227,
+          "seq": "pstudio/boxes_12.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.9036022836356287,
+          "apd_3d": 0.9869997370496977,
+          "gt_sha256": "a87bcf79fd8ef26d575b1627b6c8f2c769858cd61276842fa70756cffbb84b14",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "43f7af37e24b6e560ff7d2326cbee5fb6f6f3f9d886a66ac8262b6a453868770",
+          "oa": 0.919547134935305,
+          "seconds": 9.25340626295656,
+          "seq": "pstudio/boxes_6.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6007276714513556,
+          "apd_3d": 0.6962109072111657,
+          "gt_sha256": "71a1f912d9a3712378b0ede242f5b82bf025d7e4263979c6eda162211d448f1a",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "90db4c2667690238cb6d9c936122f3ae158c243f65af0b13637c0a4ec265c527",
+          "oa": 0.8789488398098966,
+          "seconds": 9.95077668596059,
+          "seq": "pstudio/basketball_29.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6390196936542669,
+          "apd_3d": 0.8239543154836447,
+          "gt_sha256": "aade1f105febb7ae86b514d39b043e4a0b36b2fad184472940b4ef6e653d0e47",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "fd766de0e751093655af422931edf8d816c87707e2e1b6db9eaffed6249cb979",
+          "oa": 0.80083857442348,
+          "seconds": 9.571272055152804,
+          "seq": "pstudio/tennis_28.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.5804418321848399,
+          "apd_3d": 0.809170881900154,
+          "gt_sha256": "23fee876b811fd97739bb193fe5f86706009689fe49a086aaf736e017796a785",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "d11755255872206ee1f57df809787d64a94c940f27ba8a679d5723e5e03037c0",
+          "oa": 0.7952483801295896,
+          "seconds": 9.633499705698341,
+          "seq": "pstudio/tennis_22.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.7184395588126435,
+          "apd_3d": 0.8589686614052564,
+          "gt_sha256": "5dc8c1c9270db7397cdb05f12f725f857f13b03e8b2fe4790d65afc7149cab7e",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "67b5d769b8d6b1285416543282e49298d0fa68df849812837d2be44261d7f560",
+          "oa": 0.8591096012873234,
+          "seconds": 9.501500888261944,
+          "seq": "pstudio/basketball_9.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.8213646869661341,
+          "apd_3d": 0.9447202264315262,
+          "gt_sha256": "d78863f13a25d0f6f543ca42f97776b06f0e8959b9b93e7d960dfb5ce2a7ac84",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "76b8f023540765bc5928fa217ad5b22e4ac9db68d8a1e507bed1b9a008d61ca3",
+          "oa": 0.8710961691586304,
+          "seconds": 9.08743674075231,
+          "seq": "pstudio/basketball_24.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6705810272643726,
+          "apd_3d": 0.9113846801346801,
+          "gt_sha256": "5edf2c6503a19f28c8ccba79f70fc1c3aa7357560c71c6bdf346987c39fdfa29",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "e3bfe95d36490f2ed4bce42af3022f68db55816fe0b4da57d95231be09cb3ce7",
+          "oa": 0.7908987114663187,
+          "seconds": 9.060687380842865,
+          "seq": "pstudio/football_3.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6162630136986301,
+          "apd_3d": 0.8545650352997487,
+          "gt_sha256": "68e09204a422bf16c72699b743a86070c56c7da2dc0659af05818a06dcb7b9cd",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "8b5c70f0dd0b9aa072bc7ebabf1f3ff46197d839370d0460578b928166fcf4d8",
+          "oa": 0.8251409618573797,
+          "seconds": 9.332003272138536,
+          "seq": "pstudio/tennis_17.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.411219454887218,
+          "apd_3d": 0.648427096695376,
+          "gt_sha256": "2a9979e5a05ff926bee3b283cbe571c76fc268eed6472560fa1276efdcf6fd05",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "1894fb4bd4359740f41b43da3b5649ff4a417c6e57e991a07700e2f81515e1c6",
+          "oa": 0.7189928646093714,
+          "seconds": 9.352777128107846,
+          "seq": "pstudio/softball_21.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.7124986566362171,
+          "apd_3d": 0.9574858757062147,
+          "gt_sha256": "5028876d5e5bff0e6af6459bbe84c808eada0a9493b76c12c560bdc4cd1fdc27",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "17bde61a2c3a0713ecbcd3511cc480e4015a7d23a556208fb5999a9aeaaa9e08",
+          "oa": 0.8199478535492637,
+          "seconds": 9.496607879176736,
+          "seq": "pstudio/tennis_23.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.7758166223364513,
+          "apd_3d": 0.8259446303620323,
+          "gt_sha256": "eae61e9ef43b0f8f7d1f1b25738e8e4a64d8830adb6d6863517783d8a3056e82",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "218913e7e7c8b8378988660581bde288d15a574386752cc8364e026ba74471d0",
+          "oa": 0.9336435661060878,
+          "seconds": 9.86347470479086,
+          "seq": "pstudio/juggle_5.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.5937608954949996,
+          "apd_3d": 0.8560753049659015,
+          "gt_sha256": "8b76b6b2fa02353de2b80a3f9f982297f11d9fc9d0cc6dd5fd72b7b959ba20fb",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "70367678bb8e8245736e83365c07ab1c970e94e2a3cc92a20d10bc3bd5811764",
+          "oa": 0.7778250303766707,
+          "seconds": 9.255582172889262,
+          "seq": "pstudio/football_1.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6182180151754189,
+          "apd_3d": 0.7830873386316808,
+          "gt_sha256": "ee55228fad2925abfc449f9961f6b157204ece4e8c297084c3802baa4cdc2483",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "eda7e8e48e6485fc5a393abc618659afa49b38e9d2de6f3fe211c7f6a0feda2a",
+          "oa": 0.8224170282631641,
+          "seconds": 9.666099315043539,
+          "seq": "pstudio/tennis_5.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6805851063829789,
+          "apd_3d": 0.8553350589588726,
+          "gt_sha256": "664d62139d336a1f305bfbb81784f52b58d4a5ab0a22e899e82b67cf8c068b1a",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "545f7f8e520b8f7abc17338943a7cb7aaca54f709ebda14c077f7ecb216624ef",
+          "oa": 0.8061178587494376,
+          "seconds": 9.160409493837506,
+          "seq": "pstudio/basketball_6.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.5030086261308646,
+          "apd_3d": 0.7701278313523211,
+          "gt_sha256": "d9d8f598b64931fbb78c9c005861c5259200e6585dbce63b5c169c6487a2d49d",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "42f1c3d75746f8e795f0d0070d15262dedc951b044020aee83ae74ee9459ff09",
+          "oa": 0.7354489616847031,
+          "seconds": 8.944636482279748,
+          "seq": "pstudio/basketball_14.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.538623636899499,
+          "apd_3d": 0.6553902168750989,
+          "gt_sha256": "d887b4f4d343e4b85ec83d60f0e7532f4189e0bcbccdb0a3429ab620e22477db",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "9cb8f58ba8bd2c8c07eac3b532396ae090ae34cf6081569cb2a1fcb32868ebed",
+          "oa": 0.839626122248186,
+          "seconds": 9.182560985442251,
+          "seq": "pstudio/football_21.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.8344536366770079,
+          "apd_3d": 0.9607016892519027,
+          "gt_sha256": "cc968e254d48d80df6d6c418b9a250fdce230b850e74070c088eaadb94bcab19",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "4fc745ea3656ff193dd41795ed05c0a64305a1499b27e65c364d6388f27eff8d",
+          "oa": 0.8635189669087974,
+          "seconds": 9.189546953886747,
+          "seq": "pstudio/football_19.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.7930154639175258,
+          "apd_3d": 0.9609819796291461,
+          "gt_sha256": "f327b009ddc18ca16b12baf4da5fcdcee679daaac67b5ef5bec4cf0e355c428b",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "9e459aa76381df863a44dfa8f5e143a803ab64c12916e73935c46f4686ef03a2",
+          "oa": 0.8499433165000515,
+          "seconds": 9.206342932768166,
+          "seq": "pstudio/basketball_4.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.7230762933857238,
+          "apd_3d": 0.7925975887361941,
+          "gt_sha256": "a3232c2421414da271f88cb0c08508ce66f2dd55dda2684bbadb797b5bdab0be",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "671dc966f7e006f766e3a1bba2c239b7d880cf6cb441edf7a9059791f834fcd5",
+          "oa": 0.9098280283602354,
+          "seconds": 9.725513265933841,
+          "seq": "pstudio/basketball_3.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.7167458641323479,
+          "apd_3d": 0.9350203261316402,
+          "gt_sha256": "c0a809857754e47afd3828fd971fb9bcf3ac4825497270a07a9102ddfefaf6d0",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "2379ce3d1f902e8c5e0699037f92f7ede0804ad6f0d4c267377eb094f153bc76",
+          "oa": 0.792807357907595,
+          "seconds": 9.544188565108925,
+          "seq": "pstudio/softball_2.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6913461054960527,
+          "apd_3d": 0.7986981730664041,
+          "gt_sha256": "409bd99eb23bfbe6927b9eb1d810a32e068659c74f96a29bbccbe893f8705b1e",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "71f1028b18052b3c30bf2bd81bb0e0151ad0e21c6272625e496caecfd827e1f7",
+          "oa": 0.8772327500226675,
+          "seconds": 9.352675772737712,
+          "seq": "pstudio/boxes_11.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.8532071070865062,
+          "apd_3d": 0.9785788458685657,
+          "gt_sha256": "14a2208ff3fd8e53389bfab8ccd38b5229fc102db6d65aea0d9c4ef62aff4d11",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "f6652fa8039050110a0177238c8c22a8b005103632ef07ef50abb383329a9b25",
+          "oa": 0.8934069611780455,
+          "seconds": 9.460593454074115,
+          "seq": "pstudio/juggle_4.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6232742259096578,
+          "apd_3d": 0.962212187099292,
+          "gt_sha256": "0a3508f6d7d20d826460ea6f57c03665311fbf031a3232702b16097c94126541",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "1bfad0f7452f89d388cf0fefa90f2c361d6f2188ff58abf4404e67bb2d69e893",
+          "oa": 0.7071520761938671,
+          "seconds": 9.367896850220859,
+          "seq": "pstudio/softball_23.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.8046585885049943,
+          "apd_3d": 0.9403817155658954,
+          "gt_sha256": "54013a5c3f6fe152ce994bb6e44f4d7d53e9e76b09a1291b9be958112524b5ab",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "03058796944b01e2a94af13ee65c2c1aa0f7461a2687a3037e0cd0c3bff5a791",
+          "oa": 0.8657097632923232,
+          "seconds": 9.568502652924508,
+          "seq": "pstudio/juggle_7.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.8996295944534143,
+          "apd_3d": 0.9630317848410759,
+          "gt_sha256": "fe8d88375e3ec5c060fb280639bbf1f1f11ea8eafcc7ea70b4cc2cd59ce3acf7",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "c934abb0774d2ee0dd6568aa6bbc11515e07c8b7f32acb1a397aac90ed51bad6",
+          "oa": 0.9408910103420843,
+          "seconds": 9.087598622776568,
+          "seq": "pstudio/football_16.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.5594311377245509,
+          "apd_3d": 0.6013107416879796,
+          "gt_sha256": "b692119892b6850054f03d59e99a778f2d03ae0bc6f8884f6b9b3589e687e0e1",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "20c775f72d3a1766ea54ae8ae1d790440e202042ddf141b04d35b645d691c3e2",
+          "oa": 0.9324811437918396,
+          "seconds": 9.814524122979492,
+          "seq": "pstudio/boxes_29.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.7924579599234719,
+          "apd_3d": 0.9670408381441093,
+          "gt_sha256": "ca6cc1742719703dad176c20aa5f046e6fd5d1b83ed6ba4cc8330f0b3a0667a7",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "ad6eec36cc0c07e09392b5ed5dd65811c1baf7da17e5da110cdb5b53d8e8e1cc",
+          "oa": 0.8731763982370426,
+          "seconds": 9.52082465076819,
+          "seq": "pstudio/boxes_7.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.8164483435484516,
+          "apd_3d": 0.9786267677802828,
+          "gt_sha256": "63946d9403dc3804a029773ca165486b2bb99ec95b192dd58d0aa0f090ee088e",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "b8654f415b3452966e7e015a22a9a7065111b592b5bec639f2c7a5eb3d223166",
+          "oa": 0.855307504922081,
+          "seconds": 9.617743070237339,
+          "seq": "pstudio/juggle_9.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6569691038725012,
+          "apd_3d": 0.7307555555555555,
+          "gt_sha256": "68b5d8ea94ca5e2c4b83983326b2e5e6e0b9e989ea79a8d6743bab7b70932bd5",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "71facf930dcd0623cafbaae3ed288d35557d633d12c8c704e29e843377db09e8",
+          "oa": 0.9034406933126374,
+          "seconds": 9.223193751182407,
+          "seq": "pstudio/boxes_17.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.781831164709616,
+          "apd_3d": 0.8662233283015789,
+          "gt_sha256": "44147c6912939bf95d96f6359fd453d0a597f9ffeaa4f193bea0bf77da4dab3d",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "608787395da52e75e1960590fd7101975083140f2b4d1dd5df13c7446803518e",
+          "oa": 0.9112395321475535,
+          "seconds": 9.600366153288633,
+          "seq": "pstudio/juggle_22.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.5501494321578004,
+          "apd_3d": 0.7134165613147914,
+          "gt_sha256": "2ac52c43cbd719136b18ec0c4843b5b09f4b9713a161fd13cf889b4914ee2d74",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "c7cc421a8eff27ba2eb1eb1d6c8cf24f5f487a6ede4e7e5c4481414c87c49489",
+          "oa": 0.8154501625742796,
+          "seconds": 9.18026961106807,
+          "seq": "pstudio/football_29.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6002557340366019,
+          "apd_3d": 0.7264361972547027,
+          "gt_sha256": "721c8401780e134ce4a66a3a86e1cfe5dde48e1e3fc54fe5476b6e33c032f17e",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "235ab0b6ee071df46bc9b27305baaa52e7f7c83739ee90e89f960d7682aeb16c",
+          "oa": 0.8457197819814043,
+          "seconds": 9.151101951021701,
+          "seq": "pstudio/football_22.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6388012272627657,
+          "apd_3d": 0.7532490873350183,
+          "gt_sha256": "4bc1e9287cb7830587333544c77dc9cf568079e826afef9a1bee3e08bb078751",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "45d4bb774c589e248c9fbab8b37d550e399994d864068bf74e5bb6c4398a8e9b",
+          "oa": 0.9035605033271311,
+          "seconds": 9.62412693304941,
+          "seq": "pstudio/boxes_28.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.7383671811535336,
+          "apd_3d": 0.9108039974790673,
+          "gt_sha256": "b86fb2cdbf7dfe96235673736420469f3a0f8981fdeb81c8011e08c8fe9c639e",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "40fb51063411e743c99d8a9c798c0a8df279fe450300102c2bd175b33080f411",
+          "oa": 0.8255575318100972,
+          "seconds": 9.560472450219095,
+          "seq": "pstudio/tennis_2.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.5992463850030616,
+          "apd_3d": 0.8302715928553951,
+          "gt_sha256": "bd72b1b8236de26f50c63e3b567d28e8585ab817bf191f9b69c4570026e27c54",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "aaab076c2cd112e4923d18b8598b490786a3e32a4e0ddef0623beee30efd2562",
+          "oa": 0.7764036418816388,
+          "seconds": 9.505306413862854,
+          "seq": "pstudio/softball_9.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.5127089846404784,
+          "apd_3d": 0.6618417092988264,
+          "gt_sha256": "b6e8c20899cefe8bbf924d530d0a1834f3901ccd220573f6281737ce797b8277",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "659d7f44a7f73de3587886bf497298b2516fd15f816601b422b595eac1b317b7",
+          "oa": 0.8163530175210902,
+          "seconds": 9.221702723763883,
+          "seq": "pstudio/basketball_13.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.5507874989692423,
+          "apd_3d": 0.9263077945504603,
+          "gt_sha256": "82bb8be9840d9bcb5262d531ffc583cc0033f8dcce3c233347f15f97c13b2fa2",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "a3a0d2e93b7612a327c5f38900036a5d021901922002195568e75d2bc6ee3fd5",
+          "oa": 0.7340216830149716,
+          "seconds": 9.212515064049512,
+          "seq": "pstudio/tennis_4.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6252767729913407,
+          "apd_3d": 0.7722711058263971,
+          "gt_sha256": "9269a2edd9d472998cd868cac18a1fc0c8aba6e5b6810a4e6613df67ccea5cd3",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "9221c81e64b41184bef0690e12592bda4bce076495f213b62e39e7aa887f570b",
+          "oa": 0.8564930991217063,
+          "seconds": 9.12485037278384,
+          "seq": "pstudio/football_7.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.5407615894039736,
+          "apd_3d": 0.9388696039163328,
+          "gt_sha256": "66b7950f86a97c1574fe03cd86e4e0d40be9a521aee09f562c8cfa0046035d29",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "c48a4ecefcddedec4291fac90d2df3583a542e4bc16394da1f6034f35ef5fc49",
+          "oa": 0.7034850395506134,
+          "seconds": 9.211891538929194,
+          "seq": "pstudio/softball_19.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6482986038027082,
+          "apd_3d": 0.8254957921697768,
+          "gt_sha256": "7749fad112947812f3fd7974b919d2cce8a7ed57fbf4f95a2cc21a558b5da41e",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "7a5e9d3050766392df07fa1b2830ba0deac25dbd9624f86d5e028f8d28fb5a43",
+          "oa": 0.7947234148466181,
+          "seconds": 9.691358791664243,
+          "seq": "pstudio/basketball_20.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6678112044222387,
+          "apd_3d": 0.8255701606561061,
+          "gt_sha256": "50a88ad57cc1cb7c392015f926caaa0a2354a051c5a0bafa08ec262daa70361e",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "82561d8468a632ce069d3580a7b89dc8c6bfad4220cac8929c6bc09aa79531ed",
+          "oa": 0.8601396059041664,
+          "seconds": 9.540295592974871,
+          "seq": "pstudio/tennis_26.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6513359893758299,
+          "apd_3d": 0.9215943215943216,
+          "gt_sha256": "77c436ade1ef2e8e4e50bf24c6a5302e5767fe9267f9ba0dd80b6fb4ec5f2b7d",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "bf27ceaaa7b477873acf73f3264f6f7f5775ec5ac10964248f55b918f72d09ea",
+          "oa": 0.7664155448520028,
+          "seconds": 9.345468989107758,
+          "seq": "pstudio/softball_14.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.7494348602022607,
+          "apd_3d": 0.8446232953275207,
+          "gt_sha256": "1a4856e0a7ee20f999324299d4fb5c4971982c38c03a103578598a14f046576d",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "8e84914f591cbe47d7b419d52b8c76a789253a398a04c556dd325b617a95ce28",
+          "oa": 0.8879593498217344,
+          "seconds": 9.855877581983805,
+          "seq": "pstudio/boxes_5.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.7622315913324836,
+          "apd_3d": 0.8164724789071917,
+          "gt_sha256": "befce12c1245be40ad01e569753cf364a3eca4cb525850b701cf39dabf6df74f",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "d02e082a3f33ea85c8595e968ea2ba418f0f33468925773c4300cdfca6980eaf",
+          "oa": 0.9303834237025561,
+          "seconds": 9.024020391050726,
+          "seq": "pstudio/boxes_27.npz"
+        }
+      ],
+      "protocol": {
+        "all_frames": true,
+        "depth_alignment": "scale_only_seq",
+        "pose_alignment": "sim3_full_seq",
+        "rgb_long_edge": 512,
+        "tapvid_alignment": "median",
+        "tapvid_coordinate_frame": "camera",
+        "tapvid_query_mode": "query_first"
+      },
+      "source_receipt_name": "runai_b200_full_20261201/runs/omega-cotracker3/tapvid3d_pstudio/results.json",
+      "source_receipt_sha256": "5bff64c3aa298feeda928a9655c2bab131140285378cf38f34e03b25c3e0e747",
+      "source_scene_count": 156
+    },
+    "omega-spatialtrackerv2": {
+      "archive_source_revision": "9eaf86e117e7e13bcf324382b7856ad3fba911ab",
+      "config_sha256": "652d31c81245e2fd455099364d5ac958182d94cadff3e34b484319b0c3089a14",
+      "manifest_sha256": "e06752d0e3fe70b5a5d0421708c320e00f70a59826287c8cbea1a4b2c403f946",
+      "means": {
+        "aj_3d": 0.6361371499723729,
+        "apd_3d": 0.8252973277924214,
+        "inference_seconds_mean": 13.51422097097151,
+        "inference_seconds_median": 13.516760383965448,
+        "oa": 0.7995144385673802
+      },
+      "num_scored": 50,
+      "per_scene": [
+        {
+          "T": 150,
+          "aj_3d": 0.6555636212796847,
+          "apd_3d": 0.9117080358154821,
+          "gt_sha256": "d6f7f37c27109a2385801618c67a0d5ac78bcb139d4ed8ceb91da24a51c7b2ab",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "37c3a63458c006d0b2ae91ad9c11389f171f0a38d04b0e1f692b4caf3496b5a9",
+          "oa": 0.7589573851882498,
+          "seconds": 13.058662960771471,
+          "seq": "pstudio/basketball_5.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6129228276281142,
+          "apd_3d": 0.9156776941478499,
+          "gt_sha256": "5dad6768c4862598daba592673042b43bbccbadb9801fadfdf7763be87722159",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "14111e91219edffcd386037a3c09b54c2e1dbe23da512640c0dad844932c343b",
+          "oa": 0.7009217851601716,
+          "seconds": 13.620561443734914,
+          "seq": "pstudio/softball_25.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6364592627377318,
+          "apd_3d": 0.7985305372723098,
+          "gt_sha256": "7599ab7559b4f391605f306a57bb363b3d7d8c07ec09e69f86fb39fdfd6562cb",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "7b613a432e76ef70793285abdc5571beeb2a3a3c0912b163da060a89f31f3535",
+          "oa": 0.8104557759730173,
+          "seconds": 13.534348161891103,
+          "seq": "pstudio/boxes_22.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.8407766990291261,
+          "apd_3d": 0.9898272180159193,
+          "gt_sha256": "5f056393fa11da2662632bb9fb0fc9806cbe77d261a5a7dc0206d3d483ba36be",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "c9ea68bb9cdb4feadbe2b163a3ab7910a359a59d8fc77581dc8b585217894126",
+          "oa": 0.8690512430238457,
+          "seconds": 13.509530575945973,
+          "seq": "pstudio/boxes_19.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.8137622778942722,
+          "apd_3d": 0.908679692125518,
+          "gt_sha256": "7eed56d9e4090b9856d714b266c6a5eccac362832b1cac7fe345e7519b48ccd6",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "412f931295bb3dbcec2da7a5637eb32d9dbb7f6688c49f9506ed459be8aca2a0",
+          "oa": 0.9020613322502031,
+          "seconds": 13.463426895905286,
+          "seq": "pstudio/juggle_8.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.5086793037950149,
+          "apd_3d": 0.6359552525782206,
+          "gt_sha256": "a81f17112d6fa098f41d3ac13f050ae57208f4035c271365e248f1883b01e059",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "200743b7d4ac35917fe68fc9fa377606a24c7772958ad352c8d424ae262bdf4f",
+          "oa": 0.8191326174871009,
+          "seconds": 13.890161809977144,
+          "seq": "pstudio/boxes_12.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.9014581886717588,
+          "apd_3d": 0.9885879568761504,
+          "gt_sha256": "a87bcf79fd8ef26d575b1627b6c8f2c769858cd61276842fa70756cffbb84b14",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "43f7af37e24b6e560ff7d2326cbee5fb6f6f3f9d886a66ac8262b6a453868770",
+          "oa": 0.9162661737523106,
+          "seconds": 13.41272741695866,
+          "seq": "pstudio/boxes_6.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.5165435540069686,
+          "apd_3d": 0.6403308348410441,
+          "gt_sha256": "71a1f912d9a3712378b0ede242f5b82bf025d7e4263979c6eda162211d448f1a",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "90db4c2667690238cb6d9c936122f3ae158c243f65af0b13637c0a4ec265c527",
+          "oa": 0.8128918886537002,
+          "seconds": 13.828502944204956,
+          "seq": "pstudio/basketball_29.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.5668203544689311,
+          "apd_3d": 0.8216600711315933,
+          "gt_sha256": "aade1f105febb7ae86b514d39b043e4a0b36b2fad184472940b4ef6e653d0e47",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "fd766de0e751093655af422931edf8d816c87707e2e1b6db9eaffed6249cb979",
+          "oa": 0.7322851153039832,
+          "seconds": 13.796035171020776,
+          "seq": "pstudio/tennis_28.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.5323682054083584,
+          "apd_3d": 0.7806465801627447,
+          "gt_sha256": "23fee876b811fd97739bb193fe5f86706009689fe49a086aaf736e017796a785",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "d11755255872206ee1f57df809787d64a94c940f27ba8a679d5723e5e03037c0",
+          "oa": 0.740748740100792,
+          "seconds": 13.69077262794599,
+          "seq": "pstudio/tennis_22.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.5716250350827954,
+          "apd_3d": 0.6965596506014865,
+          "gt_sha256": "5dc8c1c9270db7397cdb05f12f725f857f13b03e8b2fe4790d65afc7149cab7e",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "67b5d769b8d6b1285416543282e49298d0fa68df849812837d2be44261d7f560",
+          "oa": 0.8220394540795042,
+          "seconds": 13.449143237899989,
+          "seq": "pstudio/basketball_9.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6514730189596499,
+          "apd_3d": 0.9010668408447637,
+          "gt_sha256": "d78863f13a25d0f6f543ca42f97776b06f0e8959b9b93e7d960dfb5ce2a7ac84",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "76b8f023540765bc5928fa217ad5b22e4ac9db68d8a1e507bed1b9a008d61ca3",
+          "oa": 0.7352915155268512,
+          "seconds": 13.080648527015,
+          "seq": "pstudio/basketball_24.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6467720434203009,
+          "apd_3d": 0.9039351851851853,
+          "gt_sha256": "5edf2c6503a19f28c8ccba79f70fc1c3aa7357560c71c6bdf346987c39fdfa29",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "e3bfe95d36490f2ed4bce42af3022f68db55816fe0b4da57d95231be09cb3ce7",
+          "oa": 0.7549339422606426,
+          "seconds": 13.188482145778835,
+          "seq": "pstudio/football_3.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.5767539058612796,
+          "apd_3d": 0.8684695464879741,
+          "gt_sha256": "68e09204a422bf16c72699b743a86070c56c7da2dc0659af05818a06dcb7b9cd",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "8b5c70f0dd0b9aa072bc7ebabf1f3ff46197d839370d0460578b928166fcf4d8",
+          "oa": 0.7708126036484245,
+          "seconds": 13.525044903159142,
+          "seq": "pstudio/tennis_17.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.40152786744136,
+          "apd_3d": 0.6436870075132857,
+          "gt_sha256": "2a9979e5a05ff926bee3b283cbe571c76fc268eed6472560fa1276efdcf6fd05",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "1894fb4bd4359740f41b43da3b5649ff4a417c6e57e991a07700e2f81515e1c6",
+          "oa": 0.6864063991273918,
+          "seconds": 13.512169654015452,
+          "seq": "pstudio/softball_21.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.5799078004473047,
+          "apd_3d": 0.8847222222222222,
+          "gt_sha256": "5028876d5e5bff0e6af6459bbe84c808eada0a9493b76c12c560bdc4cd1fdc27",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "17bde61a2c3a0713ecbcd3511cc480e4015a7d23a556208fb5999a9aeaaa9e08",
+          "oa": 0.7193272373397965,
+          "seconds": 13.612182497046888,
+          "seq": "pstudio/tennis_23.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.7857908527870414,
+          "apd_3d": 0.8307331913599028,
+          "gt_sha256": "eae61e9ef43b0f8f7d1f1b25738e8e4a64d8830adb6d6863517783d8a3056e82",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "218913e7e7c8b8378988660581bde288d15a574386752cc8364e026ba74471d0",
+          "oa": 0.9433923364651136,
+          "seconds": 14.098315092269331,
+          "seq": "pstudio/juggle_5.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.5150124914830798,
+          "apd_3d": 0.8268369993276343,
+          "gt_sha256": "8b76b6b2fa02353de2b80a3f9f982297f11d9fc9d0cc6dd5fd72b7b959ba20fb",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "70367678bb8e8245736e83365c07ab1c970e94e2a3cc92a20d10bc3bd5811764",
+          "oa": 0.6853584447144593,
+          "seconds": 13.138862732797861,
+          "seq": "pstudio/football_1.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.5159033613445378,
+          "apd_3d": 0.7620621504562466,
+          "gt_sha256": "ee55228fad2925abfc449f9961f6b157204ece4e8c297084c3802baa4cdc2483",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "eda7e8e48e6485fc5a393abc618659afa49b38e9d2de6f3fe211c7f6a0feda2a",
+          "oa": 0.7161369766623666,
+          "seconds": 14.013010783586651,
+          "seq": "pstudio/tennis_5.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.5898069498069498,
+          "apd_3d": 0.8310612597066436,
+          "gt_sha256": "664d62139d336a1f305bfbb81784f52b58d4a5ab0a22e899e82b67cf8c068b1a",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "545f7f8e520b8f7abc17338943a7cb7aaca54f709ebda14c077f7ecb216624ef",
+          "oa": 0.7291947818263608,
+          "seconds": 12.77491171238944,
+          "seq": "pstudio/basketball_6.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.49038576853887667,
+          "apd_3d": 0.7417806683112806,
+          "gt_sha256": "d9d8f598b64931fbb78c9c005861c5259200e6585dbce63b5c169c6487a2d49d",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "42f1c3d75746f8e795f0d0070d15262dedc951b044020aee83ae74ee9459ff09",
+          "oa": 0.7263819830359755,
+          "seconds": 12.946165746077895,
+          "seq": "pstudio/basketball_14.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.49431863861717806,
+          "apd_3d": 0.6331644768086118,
+          "gt_sha256": "d887b4f4d343e4b85ec83d60f0e7532f4189e0bcbccdb0a3429ab620e22477db",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "9cb8f58ba8bd2c8c07eac3b532396ae090ae34cf6081569cb2a1fcb32868ebed",
+          "oa": 0.7872340425531915,
+          "seconds": 13.305451472755522,
+          "seq": "pstudio/football_21.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.7952508418962092,
+          "apd_3d": 0.9648412845739743,
+          "gt_sha256": "cc968e254d48d80df6d6c418b9a250fdce230b850e74070c088eaadb94bcab19",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "4fc745ea3656ff193dd41795ed05c0a64305a1499b27e65c364d6388f27eff8d",
+          "oa": 0.827683615819209,
+          "seconds": 13.273115023970604,
+          "seq": "pstudio/football_19.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.7344698855151817,
+          "apd_3d": 0.9180987202925046,
+          "gt_sha256": "f327b009ddc18ca16b12baf4da5fcdcee679daaac67b5ef5bec4cf0e355c428b",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "9e459aa76381df863a44dfa8f5e143a803ab64c12916e73935c46f4686ef03a2",
+          "oa": 0.8201587137998557,
+          "seconds": 13.144150346051902,
+          "seq": "pstudio/basketball_4.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6580374435119432,
+          "apd_3d": 0.7441193828513616,
+          "gt_sha256": "a3232c2421414da271f88cb0c08508ce66f2dd55dda2684bbadb797b5bdab0be",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "671dc966f7e006f766e3a1bba2c239b7d880cf6cb441edf7a9059791f834fcd5",
+          "oa": 0.8510333383617439,
+          "seconds": 13.860427573788911,
+          "seq": "pstudio/basketball_3.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6397539122176803,
+          "apd_3d": 0.890147535742018,
+          "gt_sha256": "c0a809857754e47afd3828fd971fb9bcf3ac4825497270a07a9102ddfefaf6d0",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "2379ce3d1f902e8c5e0699037f92f7ede0804ad6f0d4c267377eb094f153bc76",
+          "oa": 0.7562693109147086,
+          "seconds": 13.834940829779953,
+          "seq": "pstudio/softball_2.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.657181826733139,
+          "apd_3d": 0.8017831747073624,
+          "gt_sha256": "409bd99eb23bfbe6927b9eb1d810a32e068659c74f96a29bbccbe893f8705b1e",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "71f1028b18052b3c30bf2bd81bb0e0151ad0e21c6272625e496caecfd827e1f7",
+          "oa": 0.8260948408740593,
+          "seconds": 13.521351113915443,
+          "seq": "pstudio/boxes_11.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.8237459978655283,
+          "apd_3d": 0.9741136329921376,
+          "gt_sha256": "14a2208ff3fd8e53389bfab8ccd38b5229fc102db6d65aea0d9c4ef62aff4d11",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "f6652fa8039050110a0177238c8c22a8b005103632ef07ef50abb383329a9b25",
+          "oa": 0.8709281570727354,
+          "seconds": 13.450285442639142,
+          "seq": "pstudio/juggle_4.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6382130188860129,
+          "apd_3d": 0.8967831855940236,
+          "gt_sha256": "0a3508f6d7d20d826460ea6f57c03665311fbf031a3232702b16097c94126541",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "1bfad0f7452f89d388cf0fefa90f2c361d6f2188ff58abf4404e67bb2d69e893",
+          "oa": 0.7387511682762917,
+          "seconds": 13.570180213078856,
+          "seq": "pstudio/softball_23.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.8482147254370845,
+          "apd_3d": 0.9305846365947181,
+          "gt_sha256": "54013a5c3f6fe152ce994bb6e44f4d7d53e9e76b09a1291b9be958112524b5ab",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "03058796944b01e2a94af13ee65c2c1aa0f7461a2687a3037e0cd0c3bff5a791",
+          "oa": 0.9194546370242463,
+          "seconds": 13.800254014320672,
+          "seq": "pstudio/juggle_7.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.8282596530498042,
+          "apd_3d": 0.9521955990220048,
+          "gt_sha256": "fe8d88375e3ec5c060fb280639bbf1f1f11ea8eafcc7ea70b4cc2cd59ce3acf7",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "c934abb0774d2ee0dd6568aa6bbc11515e07c8b7f32acb1a397aac90ed51bad6",
+          "oa": 0.886793953858393,
+          "seconds": 13.086872150190175,
+          "seq": "pstudio/football_16.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.5607301676151382,
+          "apd_3d": 0.6052749360613812,
+          "gt_sha256": "b692119892b6850054f03d59e99a778f2d03ae0bc6f8884f6b9b3589e687e0e1",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "20c775f72d3a1766ea54ae8ae1d790440e202042ddf141b04d35b645d691c3e2",
+          "oa": 0.928300972344228,
+          "seconds": 14.012960729189217,
+          "seq": "pstudio/boxes_29.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.7464972461107353,
+          "apd_3d": 0.9614496472097498,
+          "gt_sha256": "ca6cc1742719703dad176c20aa5f046e6fd5d1b83ed6ba4cc8330f0b3a0667a7",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "ad6eec36cc0c07e09392b5ed5dd65811c1baf7da17e5da110cdb5b53d8e8e1cc",
+          "oa": 0.8388738938808978,
+          "seconds": 13.808831129223108,
+          "seq": "pstudio/boxes_7.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.7751704897706138,
+          "apd_3d": 0.9673949579831934,
+          "gt_sha256": "63946d9403dc3804a029773ca165486b2bb99ec95b192dd58d0aa0f090ee088e",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "b8654f415b3452966e7e015a22a9a7065111b592b5bec639f2c7a5eb3d223166",
+          "oa": 0.8146627957419829,
+          "seconds": 13.95569774787873,
+          "seq": "pstudio/juggle_9.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6585474709223695,
+          "apd_3d": 0.7441037037037037,
+          "gt_sha256": "68b5d8ea94ca5e2c4b83983326b2e5e6e0b9e989ea79a8d6743bab7b70932bd5",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "71facf930dcd0623cafbaae3ed288d35557d633d12c8c704e29e843377db09e8",
+          "oa": 0.8846850342775837,
+          "seconds": 13.316704936791211,
+          "seq": "pstudio/boxes_17.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6968707797970444,
+          "apd_3d": 0.820227652890539,
+          "gt_sha256": "44147c6912939bf95d96f6359fd453d0a597f9ffeaa4f193bea0bf77da4dab3d",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "608787395da52e75e1960590fd7101975083140f2b4d1dd5df13c7446803518e",
+          "oa": 0.8649041456156136,
+          "seconds": 13.84015306411311,
+          "seq": "pstudio/juggle_22.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.49663705166173083,
+          "apd_3d": 0.6871681415929203,
+          "gt_sha256": "2ac52c43cbd719136b18ec0c4843b5b09f4b9713a161fd13cf889b4914ee2d74",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "c7cc421a8eff27ba2eb1eb1d6c8cf24f5f487a6ede4e7e5c4481414c87c49489",
+          "oa": 0.7514855925552192,
+          "seconds": 13.400592850055546,
+          "seq": "pstudio/football_29.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.4938037222512893,
+          "apd_3d": 0.6883748517200475,
+          "gt_sha256": "721c8401780e134ce4a66a3a86e1cfe5dde48e1e3fc54fe5476b6e33c032f17e",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "235ab0b6ee071df46bc9b27305baaa52e7f7c83739ee90e89f960d7682aeb16c",
+          "oa": 0.7434434113497916,
+          "seconds": 13.318441870156676,
+          "seq": "pstudio/football_22.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6551902475064647,
+          "apd_3d": 0.7492502106149959,
+          "gt_sha256": "4bc1e9287cb7830587333544c77dc9cf568079e826afef9a1bee3e08bb078751",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "45d4bb774c589e248c9fbab8b37d550e399994d864068bf74e5bb6c4398a8e9b",
+          "oa": 0.9153867987006844,
+          "seconds": 13.918585705105215,
+          "seq": "pstudio/boxes_28.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6527886160201974,
+          "apd_3d": 0.8705951201944719,
+          "gt_sha256": "b86fb2cdbf7dfe96235673736420469f3a0f8981fdeb81c8011e08c8fe9c639e",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "40fb51063411e743c99d8a9c798c0a8df279fe450300102c2bd175b33080f411",
+          "oa": 0.7621083595567109,
+          "seconds": 13.610412802081555,
+          "seq": "pstudio/tennis_2.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.5437524687294272,
+          "apd_3d": 0.7666552483484218,
+          "gt_sha256": "bd72b1b8236de26f50c63e3b567d28e8585ab817bf191f9b69c4570026e27c54",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "aaab076c2cd112e4923d18b8598b490786a3e32a4e0ddef0623beee30efd2562",
+          "oa": 0.7582321699544765,
+          "seconds": 13.78871126100421,
+          "seq": "pstudio/softball_9.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.4086753246753247,
+          "apd_3d": 0.6516400842612098,
+          "gt_sha256": "b6e8c20899cefe8bbf924d530d0a1834f3901ccd220573f6281737ce797b8277",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "659d7f44a7f73de3587886bf497298b2516fd15f816601b422b595eac1b317b7",
+          "oa": 0.6879731775903093,
+          "seconds": 13.014325829222798,
+          "seq": "pstudio/basketball_13.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.5781254770264082,
+          "apd_3d": 0.9104148865470426,
+          "gt_sha256": "82bb8be9840d9bcb5262d531ffc583cc0033f8dcce3c233347f15f97c13b2fa2",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "a3a0d2e93b7612a327c5f38900036a5d021901922002195568e75d2bc6ee3fd5",
+          "oa": 0.7397005678884874,
+          "seconds": 13.211180362850428,
+          "seq": "pstudio/tennis_4.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.5453233021553477,
+          "apd_3d": 0.754268727705113,
+          "gt_sha256": "9269a2edd9d472998cd868cac18a1fc0c8aba6e5b6810a4e6613df67ccea5cd3",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "9221c81e64b41184bef0690e12592bda4bce076495f213b62e39e7aa887f570b",
+          "oa": 0.7851317440401505,
+          "seconds": 13.241513818968087,
+          "seq": "pstudio/football_7.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6001444982298967,
+          "apd_3d": 0.9188785046728972,
+          "gt_sha256": "66b7950f86a97c1574fe03cd86e4e0d40be9a521aee09f562c8cfa0046035d29",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "c48a4ecefcddedec4291fac90d2df3583a542e4bc16394da1f6034f35ef5fc49",
+          "oa": 0.7277312851083343,
+          "seconds": 13.31744977273047,
+          "seq": "pstudio/softball_19.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.5973593337395896,
+          "apd_3d": 0.8073911452616173,
+          "gt_sha256": "7749fad112947812f3fd7974b919d2cce8a7ed57fbf4f95a2cc21a558b5da41e",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "7a5e9d3050766392df07fa1b2830ba0deac25dbd9624f86d5e028f8d28fb5a43",
+          "oa": 0.7558334888930371,
+          "seconds": 13.380202745087445,
+          "seq": "pstudio/basketball_20.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6385907046476762,
+          "apd_3d": 0.8081676216155488,
+          "gt_sha256": "50a88ad57cc1cb7c392015f926caaa0a2354a051c5a0bafa08ec262daa70361e",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "82561d8468a632ce069d3580a7b89dc8c6bfad4220cac8929c6bc09aa79531ed",
+          "oa": 0.8431978477423108,
+          "seconds": 13.721117357723415,
+          "seq": "pstudio/tennis_26.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6261498949334579,
+          "apd_3d": 0.8937701337701338,
+          "gt_sha256": "77c436ade1ef2e8e4e50bf24c6a5302e5767fe9267f9ba0dd80b6fb4ec5f2b7d",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "bf27ceaaa7b477873acf73f3264f6f7f5775ec5ac10964248f55b918f72d09ea",
+          "oa": 0.7379276275163641,
+          "seconds": 13.663401670753956,
+          "seq": "pstudio/softball_14.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.7552586440371943,
+          "apd_3d": 0.8584331385136214,
+          "gt_sha256": "1a4856e0a7ee20f999324299d4fb5c4971982c38c03a103578598a14f046576d",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "8e84914f591cbe47d7b419d52b8c76a789253a398a04c556dd325b617a95ce28",
+          "oa": 0.8782179051682996,
+          "seconds": 14.068473002873361,
+          "seq": "pstudio/boxes_5.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.7494827249658405,
+          "apd_3d": 0.813057452792286,
+          "gt_sha256": "befce12c1245be40ad01e569753cf364a3eca4cb525850b701cf39dabf6df74f",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "d02e082a3f33ea85c8595e968ea2ba418f0f33468925773c4300cdfca6980eaf",
+          "oa": 0.9214756003098373,
+          "seconds": 13.131596671883017,
+          "seq": "pstudio/boxes_27.npz"
+        }
+      ],
+      "protocol": {
+        "all_frames": true,
+        "depth_alignment": "scale_only_seq",
+        "pose_alignment": "sim3_full_seq",
+        "rgb_long_edge": 512,
+        "tapvid_alignment": "median",
+        "tapvid_coordinate_frame": "camera",
+        "tapvid_query_mode": "query_first"
+      },
+      "source_receipt_name": "runai_b200_full_20261201/runs/omega-spatialtrackerv2/tapvid3d_pstudio/results.json",
+      "source_receipt_sha256": "a89c2127a1078a4a951335c0599cad9db7f1e06853bf916853ba4da97adcc212",
+      "source_scene_count": 156
+    },
+    "omega-tapip3d": {
+      "archive_source_revision": null,
+      "config_sha256": "652d31c81245e2fd455099364d5ac958182d94cadff3e34b484319b0c3089a14",
+      "manifest_sha256": "e06752d0e3fe70b5a5d0421708c320e00f70a59826287c8cbea1a4b2c403f946",
+      "means": {
+        "aj_3d": 0.7131408035737444,
+        "apd_3d": 0.8525745316897779,
+        "inference_seconds_mean": 16.40292930214666,
+        "inference_seconds_median": 16.084725540596992,
+        "oa": 0.8556126150030949
+      },
+      "num_scored": 50,
+      "per_scene": [
+        {
+          "T": 150,
+          "aj_3d": 0.7297323600973236,
+          "apd_3d": 0.919369828856398,
+          "gt_sha256": "d6f7f37c27109a2385801618c67a0d5ac78bcb139d4ed8ceb91da24a51c7b2ab",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "37c3a63458c006d0b2ae91ad9c11389f171f0a38d04b0e1f692b4caf3496b5a9",
+          "oa": 0.8137360364087712,
+          "seconds": 15.06808637874201,
+          "seq": "pstudio/basketball_5.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.754140732144741,
+          "apd_3d": 0.9328082151817492,
+          "gt_sha256": "5dad6768c4862598daba592673042b43bbccbadb9801fadfdf7763be87722159",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "14111e91219edffcd386037a3c09b54c2e1dbe23da512640c0dad844932c343b",
+          "oa": 0.8264123391439263,
+          "seconds": 16.019103365018964,
+          "seq": "pstudio/softball_25.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.7003052473472552,
+          "apd_3d": 0.786509515791622,
+          "gt_sha256": "7599ab7559b4f391605f306a57bb363b3d7d8c07ec09e69f86fb39fdfd6562cb",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "7b613a432e76ef70793285abdc5571beeb2a3a3c0912b163da060a89f31f3535",
+          "oa": 0.894820929303688,
+          "seconds": 16.151552042923868,
+          "seq": "pstudio/boxes_22.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.8406445735109896,
+          "apd_3d": 0.9882223516469295,
+          "gt_sha256": "5f056393fa11da2662632bb9fb0fc9806cbe77d261a5a7dc0206d3d483ba36be",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "c9ea68bb9cdb4feadbe2b163a3ab7910a359a59d8fc77581dc8b585217894126",
+          "oa": 0.8662100456621005,
+          "seconds": 15.683754743076861,
+          "seq": "pstudio/boxes_19.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.8466203914428767,
+          "apd_3d": 0.9217998815867376,
+          "gt_sha256": "7eed56d9e4090b9856d714b266c6a5eccac362832b1cac7fe345e7519b48ccd6",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "412f931295bb3dbcec2da7a5637eb32d9dbb7f6688c49f9506ed459be8aca2a0",
+          "oa": 0.9219130787977254,
+          "seconds": 15.668122655246407,
+          "seq": "pstudio/juggle_8.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.5269220299436126,
+          "apd_3d": 0.6162122006642196,
+          "gt_sha256": "a81f17112d6fa098f41d3ac13f050ae57208f4035c271365e248f1883b01e059",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "200743b7d4ac35917fe68fc9fa377606a24c7772958ad352c8d424ae262bdf4f",
+          "oa": 0.8672779249755962,
+          "seconds": 17.298016475047916,
+          "seq": "pstudio/boxes_12.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.8806155638623234,
+          "apd_3d": 0.9928898238232975,
+          "gt_sha256": "a87bcf79fd8ef26d575b1627b6c8f2c769858cd61276842fa70756cffbb84b14",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "43f7af37e24b6e560ff7d2326cbee5fb6f6f3f9d886a66ac8262b6a453868770",
+          "oa": 0.8901571164510166,
+          "seconds": 16.17573321564123,
+          "seq": "pstudio/boxes_6.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6071490593342981,
+          "apd_3d": 0.6928198500904627,
+          "gt_sha256": "71a1f912d9a3712378b0ede242f5b82bf025d7e4263979c6eda162211d448f1a",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "90db4c2667690238cb6d9c936122f3ae158c243f65af0b13637c0a4ec265c527",
+          "oa": 0.8825432325572108,
+          "seconds": 16.907746244221926,
+          "seq": "pstudio/basketball_29.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6550738835823332,
+          "apd_3d": 0.8430796974402645,
+          "gt_sha256": "aade1f105febb7ae86b514d39b043e4a0b36b2fad184472940b4ef6e653d0e47",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "fd766de0e751093655af422931edf8d816c87707e2e1b6db9eaffed6249cb979",
+          "oa": 0.80041928721174,
+          "seconds": 17.31035654526204,
+          "seq": "pstudio/tennis_28.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.623911960509035,
+          "apd_3d": 0.8130195733450627,
+          "gt_sha256": "23fee876b811fd97739bb193fe5f86706009689fe49a086aaf736e017796a785",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "d11755255872206ee1f57df809787d64a94c940f27ba8a679d5723e5e03037c0",
+          "oa": 0.8053995680345573,
+          "seconds": 17.38937134295702,
+          "seq": "pstudio/tennis_22.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.7548336539146542,
+          "apd_3d": 0.8534671672668761,
+          "gt_sha256": "5dc8c1c9270db7397cdb05f12f725f857f13b03e8b2fe4790d65afc7149cab7e",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "67b5d769b8d6b1285416543282e49298d0fa68df849812837d2be44261d7f560",
+          "oa": 0.8867036176172597,
+          "seconds": 15.368494529277086,
+          "seq": "pstudio/basketball_9.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.8124952015355087,
+          "apd_3d": 0.9413455258001306,
+          "gt_sha256": "d78863f13a25d0f6f543ca42f97776b06f0e8959b9b93e7d960dfb5ce2a7ac84",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "76b8f023540765bc5928fa217ad5b22e4ac9db68d8a1e507bed1b9a008d61ca3",
+          "oa": 0.862072016278864,
+          "seconds": 16.80545795802027,
+          "seq": "pstudio/basketball_24.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.7756205503174909,
+          "apd_3d": 0.905702861952862,
+          "gt_sha256": "5edf2c6503a19f28c8ccba79f70fc1c3aa7357560c71c6bdf346987c39fdfa29",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "e3bfe95d36490f2ed4bce42af3022f68db55816fe0b4da57d95231be09cb3ce7",
+          "oa": 0.8706573152829881,
+          "seconds": 15.05993926199153,
+          "seq": "pstudio/football_3.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.5756367292225201,
+          "apd_3d": 0.8555462486538232,
+          "gt_sha256": "68e09204a422bf16c72699b743a86070c56c7da2dc0659af05818a06dcb7b9cd",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "8b5c70f0dd0b9aa072bc7ebabf1f3ff46197d839370d0460578b928166fcf4d8",
+          "oa": 0.7381757877280265,
+          "seconds": 15.975237707141787,
+          "seq": "pstudio/tennis_17.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.5159538207806487,
+          "apd_3d": 0.6577973245372915,
+          "gt_sha256": "2a9979e5a05ff926bee3b283cbe571c76fc268eed6472560fa1276efdcf6fd05",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "1894fb4bd4359740f41b43da3b5649ff4a417c6e57e991a07700e2f81515e1c6",
+          "oa": 0.8237058582920511,
+          "seconds": 15.91307992581278,
+          "seq": "pstudio/softball_21.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.7096482646168181,
+          "apd_3d": 0.9509887005649716,
+          "gt_sha256": "5028876d5e5bff0e6af6459bbe84c808eada0a9493b76c12c560bdc4cd1fdc27",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "17bde61a2c3a0713ecbcd3511cc480e4015a7d23a556208fb5999a9aeaaa9e08",
+          "oa": 0.7935808453600676,
+          "seconds": 17.055434579961002,
+          "seq": "pstudio/tennis_23.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.822039894170457,
+          "apd_3d": 0.8554548220261637,
+          "gt_sha256": "eae61e9ef43b0f8f7d1f1b25738e8e4a64d8830adb6d6863517783d8a3056e82",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "218913e7e7c8b8378988660581bde288d15a574386752cc8364e026ba74471d0",
+          "oa": 0.9538185138279386,
+          "seconds": 17.83781479811296,
+          "seq": "pstudio/juggle_5.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6522015205948701,
+          "apd_3d": 0.8519834790125828,
+          "gt_sha256": "8b76b6b2fa02353de2b80a3f9f982297f11d9fc9d0cc6dd5fd72b7b959ba20fb",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "70367678bb8e8245736e83365c07ab1c970e94e2a3cc92a20d10bc3bd5811764",
+          "oa": 0.8066221142162819,
+          "seconds": 15.716811994090676,
+          "seq": "pstudio/football_1.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6124355516099292,
+          "apd_3d": 0.7956772213111307,
+          "gt_sha256": "ee55228fad2925abfc449f9961f6b157204ece4e8c297084c3802baa4cdc2483",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "eda7e8e48e6485fc5a393abc618659afa49b38e9d2de6f3fe211c7f6a0feda2a",
+          "oa": 0.7887885540049255,
+          "seconds": 18.911470743827522,
+          "seq": "pstudio/tennis_5.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.7232891533675954,
+          "apd_3d": 0.8769628990509059,
+          "gt_sha256": "664d62139d336a1f305bfbb81784f52b58d4a5ab0a22e899e82b67cf8c068b1a",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "545f7f8e520b8f7abc17338943a7cb7aaca54f709ebda14c077f7ecb216624ef",
+          "oa": 0.8324336482231219,
+          "seconds": 14.467098159249872,
+          "seq": "pstudio/basketball_6.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.5863913470993116,
+          "apd_3d": 0.7956941018165506,
+          "gt_sha256": "d9d8f598b64931fbb78c9c005861c5259200e6585dbce63b5c169c6487a2d49d",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "42f1c3d75746f8e795f0d0070d15262dedc951b044020aee83ae74ee9459ff09",
+          "oa": 0.7828312372038608,
+          "seconds": 14.619904556311667,
+          "seq": "pstudio/basketball_14.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.5640982218458934,
+          "apd_3d": 0.6620072819376286,
+          "gt_sha256": "d887b4f4d343e4b85ec83d60f0e7532f4189e0bcbccdb0a3429ab620e22477db",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "9cb8f58ba8bd2c8c07eac3b532396ae090ae34cf6081569cb2a1fcb32868ebed",
+          "oa": 0.8668060509162465,
+          "seconds": 15.398191788233817,
+          "seq": "pstudio/football_21.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.8661655419834287,
+          "apd_3d": 0.9736588082420642,
+          "gt_sha256": "cc968e254d48d80df6d6c418b9a250fdce230b850e74070c088eaadb94bcab19",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "4fc745ea3656ff193dd41795ed05c0a64305a1499b27e65c364d6388f27eff8d",
+          "oa": 0.8828894269572236,
+          "seconds": 15.537964010145515,
+          "seq": "pstudio/football_19.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.8379353545477324,
+          "apd_3d": 0.9542961608775137,
+          "gt_sha256": "f327b009ddc18ca16b12baf4da5fcdcee679daaac67b5ef5bec4cf0e355c428b",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "9e459aa76381df863a44dfa8f5e143a803ab64c12916e73935c46f4686ef03a2",
+          "oa": 0.8867360610120582,
+          "seconds": 14.871125200763345,
+          "seq": "pstudio/basketball_4.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.7404352714423386,
+          "apd_3d": 0.7994098305370543,
+          "gt_sha256": "a3232c2421414da271f88cb0c08508ce66f2dd55dda2684bbadb797b5bdab0be",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "671dc966f7e006f766e3a1bba2c239b7d880cf6cb441edf7a9059791f834fcd5",
+          "oa": 0.9218962136068789,
+          "seconds": 17.0018687909469,
+          "seq": "pstudio/basketball_3.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.7771285475792988,
+          "apd_3d": 0.9501210432558352,
+          "gt_sha256": "c0a809857754e47afd3828fd971fb9bcf3ac4825497270a07a9102ddfefaf6d0",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "2379ce3d1f902e8c5e0699037f92f7ede0804ad6f0d4c267377eb094f153bc76",
+          "oa": 0.8368182798016814,
+          "seconds": 17.246412297710776,
+          "seq": "pstudio/softball_2.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.670204736295877,
+          "apd_3d": 0.7965211683623236,
+          "gt_sha256": "409bd99eb23bfbe6927b9eb1d810a32e068659c74f96a29bbccbe893f8705b1e",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "71f1028b18052b3c30bf2bd81bb0e0151ad0e21c6272625e496caecfd827e1f7",
+          "oa": 0.8463142623991295,
+          "seconds": 15.8741401177831,
+          "seq": "pstudio/boxes_11.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.8302027200410572,
+          "apd_3d": 0.981338080403501,
+          "gt_sha256": "14a2208ff3fd8e53389bfab8ccd38b5229fc102db6d65aea0d9c4ef62aff4d11",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "f6652fa8039050110a0177238c8c22a8b005103632ef07ef50abb383329a9b25",
+          "oa": 0.8654618473895582,
+          "seconds": 15.781844317913055,
+          "seq": "pstudio/juggle_4.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.831791221826809,
+          "apd_3d": 0.9675865529352734,
+          "gt_sha256": "0a3508f6d7d20d826460ea6f57c03665311fbf031a3232702b16097c94126541",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "1bfad0f7452f89d388cf0fefa90f2c361d6f2188ff58abf4404e67bb2d69e893",
+          "oa": 0.8758734256086164,
+          "seconds": 16.15034771617502,
+          "seq": "pstudio/softball_23.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.8409947190037045,
+          "apd_3d": 0.9494033001594072,
+          "gt_sha256": "54013a5c3f6fe152ce994bb6e44f4d7d53e9e76b09a1291b9be958112524b5ab",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "03058796944b01e2a94af13ee65c2c1aa0f7461a2687a3037e0cd0c3bff5a791",
+          "oa": 0.8925102525361537,
+          "seconds": 17.36726367007941,
+          "seq": "pstudio/juggle_7.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.8289254766031195,
+          "apd_3d": 0.9653398533007336,
+          "gt_sha256": "fe8d88375e3ec5c060fb280639bbf1f1f11ea8eafcc7ea70b4cc2cd59ce3acf7",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "c934abb0774d2ee0dd6568aa6bbc11515e07c8b7f32acb1a397aac90ed51bad6",
+          "oa": 0.8674622116149563,
+          "seconds": 15.523356936872005,
+          "seq": "pstudio/football_16.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.566862842274811,
+          "apd_3d": 0.6032928388746803,
+          "gt_sha256": "b692119892b6850054f03d59e99a778f2d03ae0bc6f8884f6b9b3589e687e0e1",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "20c775f72d3a1766ea54ae8ae1d790440e202042ddf141b04d35b645d691c3e2",
+          "oa": 0.940205373640687,
+          "seconds": 17.97164695011452,
+          "seq": "pstudio/boxes_29.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.7912124738189434,
+          "apd_3d": 0.9638871071199485,
+          "gt_sha256": "ca6cc1742719703dad176c20aa5f046e6fd5d1b83ed6ba4cc8330f0b3a0667a7",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "ad6eec36cc0c07e09392b5ed5dd65811c1baf7da17e5da110cdb5b53d8e8e1cc",
+          "oa": 0.8623458266425228,
+          "seconds": 17.298514089081436,
+          "seq": "pstudio/boxes_7.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.8537525590018926,
+          "apd_3d": 0.9814388194302112,
+          "gt_sha256": "63946d9403dc3804a029773ca165486b2bb99ec95b192dd58d0aa0f090ee088e",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "b8654f415b3452966e7e015a22a9a7065111b592b5bec639f2c7a5eb3d223166",
+          "oa": 0.8795341542363266,
+          "seconds": 17.59190251911059,
+          "seq": "pstudio/juggle_9.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.645422677632466,
+          "apd_3d": 0.7275111111111111,
+          "gt_sha256": "68b5d8ea94ca5e2c4b83983326b2e5e6e0b9e989ea79a8d6743bab7b70932bd5",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "71facf930dcd0623cafbaae3ed288d35557d633d12c8c704e29e843377db09e8",
+          "oa": 0.8876600698486612,
+          "seconds": 15.265263780020177,
+          "seq": "pstudio/boxes_17.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.7977179546685232,
+          "apd_3d": 0.867757333442128,
+          "gt_sha256": "44147c6912939bf95d96f6359fd453d0a597f9ffeaa4f193bea0bf77da4dab3d",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "608787395da52e75e1960590fd7101975083140f2b4d1dd5df13c7446803518e",
+          "oa": 0.9232472835490345,
+          "seconds": 18.95602342300117,
+          "seq": "pstudio/juggle_22.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.5715591397849462,
+          "apd_3d": 0.734197218710493,
+          "gt_sha256": "2ac52c43cbd719136b18ec0c4843b5b09f4b9713a161fd13cf889b4914ee2d74",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "c7cc421a8eff27ba2eb1eb1d6c8cf24f5f487a6ede4e7e5c4481414c87c49489",
+          "oa": 0.8102365736069066,
+          "seconds": 15.867505680769682,
+          "seq": "pstudio/football_29.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6148718343468556,
+          "apd_3d": 0.7269276393831554,
+          "gt_sha256": "721c8401780e134ce4a66a3a86e1cfe5dde48e1e3fc54fe5476b6e33c032f17e",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "235ab0b6ee071df46bc9b27305baaa52e7f7c83739ee90e89f960d7682aeb16c",
+          "oa": 0.8569413273485091,
+          "seconds": 15.501988323871046,
+          "seq": "pstudio/football_22.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6031210744999516,
+          "apd_3d": 0.7509575961808481,
+          "gt_sha256": "4bc1e9287cb7830587333544c77dc9cf568079e826afef9a1bee3e08bb078751",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "45d4bb774c589e248c9fbab8b37d550e399994d864068bf74e5bb6c4398a8e9b",
+          "oa": 0.8617427228862468,
+          "seconds": 17.113835226744413,
+          "seq": "pstudio/boxes_28.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.7415583434099153,
+          "apd_3d": 0.9304942828846674,
+          "gt_sha256": "b86fb2cdbf7dfe96235673736420469f3a0f8981fdeb81c8011e08c8fe9c639e",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "40fb51063411e743c99d8a9c798c0a8df279fe450300102c2bd175b33080f411",
+          "oa": 0.8079764673689971,
+          "seconds": 17.382767886854708,
+          "seq": "pstudio/tennis_2.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.7490934632775803,
+          "apd_3d": 0.8763200391485195,
+          "gt_sha256": "bd72b1b8236de26f50c63e3b567d28e8585ab817bf191f9b69c4570026e27c54",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "aaab076c2cd112e4923d18b8598b490786a3e32a4e0ddef0623beee30efd2562",
+          "oa": 0.8655538694992413,
+          "seconds": 17.36130572995171,
+          "seq": "pstudio/softball_9.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.5377233282286882,
+          "apd_3d": 0.6852241950045139,
+          "gt_sha256": "b6e8c20899cefe8bbf924d530d0a1834f3901ccd220573f6281737ce797b8277",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "659d7f44a7f73de3587886bf497298b2516fd15f816601b422b595eac1b317b7",
+          "oa": 0.8133246809431105,
+          "seconds": 14.326966837979853,
+          "seq": "pstudio/basketball_13.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6151883907073599,
+          "apd_3d": 0.9426374252349758,
+          "gt_sha256": "82bb8be9840d9bcb5262d531ffc583cc0033f8dcce3c233347f15f97c13b2fa2",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "a3a0d2e93b7612a327c5f38900036a5d021901922002195568e75d2bc6ee3fd5",
+          "oa": 0.7162622612287042,
+          "seconds": 17.23935930430889,
+          "seq": "pstudio/tennis_4.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6455339295107837,
+          "apd_3d": 0.7852794292508918,
+          "gt_sha256": "9269a2edd9d472998cd868cac18a1fc0c8aba6e5b6810a4e6613df67ccea5cd3",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "9221c81e64b41184bef0690e12592bda4bce076495f213b62e39e7aa887f570b",
+          "oa": 0.8619824341279799,
+          "seconds": 15.406845207791775,
+          "seq": "pstudio/football_7.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.7086103382632889,
+          "apd_3d": 0.9488918558077437,
+          "gt_sha256": "66b7950f86a97c1574fe03cd86e4e0d40be9a521aee09f562c8cfa0046035d29",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "c48a4ecefcddedec4291fac90d2df3583a542e4bc16394da1f6034f35ef5fc49",
+          "oa": 0.7980625931445604,
+          "seconds": 15.60763278696686,
+          "seq": "pstudio/softball_19.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.7359031281533804,
+          "apd_3d": 0.8343358946212953,
+          "gt_sha256": "7749fad112947812f3fd7974b919d2cce8a7ed57fbf4f95a2cc21a558b5da41e",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "7a5e9d3050766392df07fa1b2830ba0deac25dbd9624f86d5e028f8d28fb5a43",
+          "oa": 0.883330222139257,
+          "seconds": 15.571128980256617,
+          "seq": "pstudio/basketball_20.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.6479541886025677,
+          "apd_3d": 0.8233344568026064,
+          "gt_sha256": "50a88ad57cc1cb7c392015f926caaa0a2354a051c5a0bafa08ec262daa70361e",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "82561d8468a632ce069d3580a7b89dc8c6bfad4220cac8929c6bc09aa79531ed",
+          "oa": 0.8284737875372646,
+          "seconds": 17.003894228953868,
+          "seq": "pstudio/tennis_26.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.7827437185929649,
+          "apd_3d": 0.9406060606060607,
+          "gt_sha256": "77c436ade1ef2e8e4e50bf24c6a5302e5767fe9267f9ba0dd80b6fb4ec5f2b7d",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "bf27ceaaa7b477873acf73f3264f6f7f5775ec5ac10964248f55b918f72d09ea",
+          "oa": 0.8595776213412375,
+          "seconds": 16.584433579817414,
+          "seq": "pstudio/softball_14.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.7692806181263047,
+          "apd_3d": 0.8437545910382932,
+          "gt_sha256": "1a4856e0a7ee20f999324299d4fb5c4971982c38c03a103578598a14f046576d",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "8e84914f591cbe47d7b419d52b8c76a789253a398a04c556dd325b617a95ce28",
+          "oa": 0.9094354453833413,
+          "seconds": 21.32170887105167,
+          "seq": "pstudio/boxes_5.npz"
+        },
+        {
+          "T": 150,
+          "aj_3d": 0.7853868756121449,
+          "apd_3d": 0.8148453194053836,
+          "gt_sha256": "befce12c1245be40ad01e569753cf364a3eca4cb525850b701cf39dabf6df74f",
+          "input_hw": [
+            288,
+            512
+          ],
+          "input_sha256": "d02e082a3f33ea85c8595e968ea2ba418f0f33468925773c4300cdfca6980eaf",
+          "oa": 0.9636909372579395,
+          "seconds": 14.618639632128179,
+          "seq": "pstudio/boxes_27.npz"
+        }
+      ],
+      "protocol": {
+        "all_frames": true,
+        "depth_alignment": "scale_only_seq",
+        "pose_alignment": "sim3_full_seq",
+        "rgb_long_edge": 512,
+        "tapvid_alignment": "median",
+        "tapvid_coordinate_frame": "camera",
+        "tapvid_query_mode": "query_first"
+      },
+      "source_receipt_name": "runai_b200_full_20261201/runs/omega-tapip3d/tapvid3d_pstudio/results.json",
+      "source_receipt_sha256": "a1d0466775892210026c12cd36e3567a02dd27067dd107dbad8a1bcc7f59ae8b",
+      "source_scene_count": 156
+    }
+  },
+  "metric_scope": "Archived project legacy metrics. Equal-video reduction on the official minival membership; no official focal-adaptive rescoring was performed.",
+  "schema": "asymstream_pstudio_archived_minival_reduction_v1",
+  "split_membership": "official_minival_50",
+  "split_source": {
+    "commit": "ceedd60bb9f6c9f7c74796e4445aff6c6ddf7c9b",
+    "path": "tapnet/tapvid3d/splits/tapvid3d_splits.py",
+    "repository": "google-deepmind/tapnet",
+    "source_sha256": "d2b9e5b9fd8a8442038cd8c56938d20b9264dca6cbbc33ff4c4e1f4f02ff94df"
+  }
+}

@@ -1,0 +1,311 @@
+{
+  "clips": {
+    "basketball_13.npz": {
+      "bytes": 4810254,
+      "sha256": "b4d524e92734de67dcd0e1a9ae26f37330deb87f5c45164690a033b0e367de0d",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/basketball_13.npz"
+    },
+    "basketball_14.npz": {
+      "bytes": 5790528,
+      "sha256": "4ed7a31c5d34757076e6cf2d3909d44a5811b53335f79f5b6457296b59eac86f",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/basketball_14.npz"
+    },
+    "basketball_20.npz": {
+      "bytes": 6802266,
+      "sha256": "356e7a2e36464de694b9740284981174da5df9a433c860c24467693d8963e022",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/basketball_20.npz"
+    },
+    "basketball_24.npz": {
+      "bytes": 6815844,
+      "sha256": "14525cea8acbaafe779770cfd4975d6728803d5bb2304cdb1c84f3c7aa6fac53",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/basketball_24.npz"
+    },
+    "basketball_29.npz": {
+      "bytes": 6570420,
+      "sha256": "8bacbf61a4f54e3cc156bb7d517a4503c0f85f77d1880b8cb96e019327a56353",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/basketball_29.npz"
+    },
+    "basketball_3.npz": {
+      "bytes": 6833964,
+      "sha256": "ae888ce47fc8f73145b69c8ba2cbc3232d6d84cb80d432c5325ae6563fbbd124",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/basketball_3.npz"
+    },
+    "basketball_4.npz": {
+      "bytes": 4834860,
+      "sha256": "a21bb90ae8b0bb0837cd5dfbf9b8d793e50538c9b5dcf5e10504c3f6fec322a0",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/basketball_4.npz"
+    },
+    "basketball_5.npz": {
+      "bytes": 6772422,
+      "sha256": "67c5e9b90a7a3902c9224c8198a98e6c1e6dc68b118d20db99ea3a9724aff2f2",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/basketball_5.npz"
+    },
+    "basketball_6.npz": {
+      "bytes": 5626026,
+      "sha256": "ec6e8d5e3539f6d5ce8009068587856062b73fe399be33890cf6136170a7901d",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/basketball_6.npz"
+    },
+    "basketball_9.npz": {
+      "bytes": 6785232,
+      "sha256": "173fb64fccf222215a4a36d10697fe79db54e11998de89c09c12acbb40430041",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/basketball_9.npz"
+    },
+    "boxes_11.npz": {
+      "bytes": 5475114,
+      "sha256": "3660b0a983fe6e4510a6e32cdfc9682e96d6c44ac558bff557d7667e9235b27d",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/boxes_11.npz"
+    },
+    "boxes_12.npz": {
+      "bytes": 6254994,
+      "sha256": "9f256269ed3c14ca7ffde53d3d4ef231baa902a45b133ae0cbc542e92f66b88a",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/boxes_12.npz"
+    },
+    "boxes_17.npz": {
+      "bytes": 5519190,
+      "sha256": "95b789d8df4142398941e9ac09d9205004807115cd998f6084dab0923a491480",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/boxes_17.npz"
+    },
+    "boxes_19.npz": {
+      "bytes": 5658432,
+      "sha256": "35c7ff983bb963d45aa310a1597d41b6e839c3ef2c6b502cabf37ad50995e35c",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/boxes_19.npz"
+    },
+    "boxes_22.npz": {
+      "bytes": 6804828,
+      "sha256": "a3f64ed2016726fb9a6d39bd32d284f8c42318cbd13f195178f796916e913ab0",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/boxes_22.npz"
+    },
+    "boxes_27.npz": {
+      "bytes": 6071736,
+      "sha256": "82803809911af6ae7449f616b4ddce88d2de6abc61fa7f6a5356920b54f5316d",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/boxes_27.npz"
+    },
+    "boxes_28.npz": {
+      "bytes": 6578874,
+      "sha256": "16680325fc1c683103ac53e943d613a1394de0144795325025b9e44b31870757",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/boxes_28.npz"
+    },
+    "boxes_29.npz": {
+      "bytes": 6337542,
+      "sha256": "e8e3d92e2e68e241620a3bcaab1d760333a2279c6358e3cdc0a03f30c974e429",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/boxes_29.npz"
+    },
+    "boxes_5.npz": {
+      "bytes": 7145820,
+      "sha256": "d720fed2467454d0b2261756165efaae066c4ed5440f3e70157e0efee3aea31c",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/boxes_5.npz"
+    },
+    "boxes_6.npz": {
+      "bytes": 5804292,
+      "sha256": "8d5e83ab51a091802ec26858380fcd4701a2a0c09d90fb23084ca3f93d67df13",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/boxes_6.npz"
+    },
+    "boxes_7.npz": {
+      "bytes": 6578346,
+      "sha256": "1de524bc2d45212b30e4086fe1d468fc76b17d7fbd62005cec3f8ed5d47fdf1f",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/boxes_7.npz"
+    },
+    "football_1.npz": {
+      "bytes": 5779110,
+      "sha256": "58c9f020518c3d6296e0f4aec82cf7a1856a60887c63ea1ec49add7ebb44524f",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/football_1.npz"
+    },
+    "football_16.npz": {
+      "bytes": 5483226,
+      "sha256": "48d0bccb20567e24258d5b844496674fa602d521605364a4f4c6c280d8f88ac8",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/football_16.npz"
+    },
+    "football_19.npz": {
+      "bytes": 5099730,
+      "sha256": "9e6c525481b1a9ce6fb985bfc7bff98aa04857ef1ef1d4352a90f8c823e91357",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/football_19.npz"
+    },
+    "football_21.npz": {
+      "bytes": 5813112,
+      "sha256": "bae0c267cfa6c7e5514d23fd228137caf6c7266e4c7c2e0012f8f8464b5350a8",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/football_21.npz"
+    },
+    "football_22.npz": {
+      "bytes": 6285012,
+      "sha256": "2fd1699ec17076e2625505bab48b5959f1ac8f9f142e5864b2cde082ff24ace8",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/football_22.npz"
+    },
+    "football_29.npz": {
+      "bytes": 6323532,
+      "sha256": "0f0879513314578713661a5e3072ba7531a318d69a84d1c659139c4b7bfeeeda",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/football_29.npz"
+    },
+    "football_3.npz": {
+      "bytes": 6277260,
+      "sha256": "01f9e525e54d27c445eea0bb75b470c6924fc026fcb35e213ee8c399e0987f35",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/football_3.npz"
+    },
+    "football_7.npz": {
+      "bytes": 6036558,
+      "sha256": "270fb145cdaea14cd3ab2ee75205c112697de33ea0b713eaddcf6432d3cb3a70",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/football_7.npz"
+    },
+    "juggle_22.npz": {
+      "bytes": 6480840,
+      "sha256": "9c53f54bcf0dd24eca0167749dc4dd849f0429f02205ada236a6b6d616144a51",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/juggle_22.npz"
+    },
+    "juggle_4.npz": {
+      "bytes": 4711650,
+      "sha256": "e036d7cc4ffc1c4a963079545e19eecc50622e3eac6b141454da58b873698d22",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/juggle_4.npz"
+    },
+    "juggle_5.npz": {
+      "bytes": 6816984,
+      "sha256": "1307b9a35e7a9a0842a16ae6234346cd4ef120be7353713a9bfa8b6991db390b",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/juggle_5.npz"
+    },
+    "juggle_7.npz": {
+      "bytes": 6382884,
+      "sha256": "86267d0a78af4fbc49f58dbe44e25256ff28deea0b81492bb2a93b0f2cb56384",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/juggle_7.npz"
+    },
+    "juggle_8.npz": {
+      "bytes": 6055170,
+      "sha256": "4e6982a0a135315637542d94db291121effbd34489b5bf46c1e9052e3cb7e08d",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/juggle_8.npz"
+    },
+    "juggle_9.npz": {
+      "bytes": 6602460,
+      "sha256": "77381504fd74970fbf540498e56afbd31768e5161c2d08a6f863b0e794cc3dc9",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/juggle_9.npz"
+    },
+    "softball_14.npz": {
+      "bytes": 5760624,
+      "sha256": "6505f217c44f7cf1325c1ea40ee102b4a720f8ed08aa54d931937eb45b376e68",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/softball_14.npz"
+    },
+    "softball_19.npz": {
+      "bytes": 5348016,
+      "sha256": "ba03943b6f04cb943a4325626dbd4b577c88fe8d966652efca3c3d3b90ffe6da",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/softball_19.npz"
+    },
+    "softball_2.npz": {
+      "bytes": 4910316,
+      "sha256": "85f4e9d1d8c3acabc51726aff7ebb305cf1dcc4d8d04985e5fb74d0d70ec3160",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/softball_2.npz"
+    },
+    "softball_21.npz": {
+      "bytes": 5765970,
+      "sha256": "2ce115fe007306f91c6c4af86821e8659f6190451702f0ec7d249facaa252613",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/softball_21.npz"
+    },
+    "softball_23.npz": {
+      "bytes": 6064140,
+      "sha256": "e332633eb49411ef0915a19efd277b714ba524dee24b6e9282a71d5089f73ff6",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/softball_23.npz"
+    },
+    "softball_25.npz": {
+      "bytes": 6056616,
+      "sha256": "2c79332dd2cba8629bc36f514da87e5333610b9f9c930f26b1de039774ba000c",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/softball_25.npz"
+    },
+    "softball_9.npz": {
+      "bytes": 6536058,
+      "sha256": "b63f4ea45f6a8cd0e6e8fe8e2a5c09393decde8d837a819347a50b737f20a45d",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/softball_9.npz"
+    },
+    "tennis_17.npz": {
+      "bytes": 5424708,
+      "sha256": "a6330843263dd7ae44a8367be7f69a2129892e5668bbc63b1275a8650eade2e8",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/tennis_17.npz"
+    },
+    "tennis_2.npz": {
+      "bytes": 4987314,
+      "sha256": "3293a1730d4cbd9201538f8259c48ffd979d097a30035d985ddd0831a367b106",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/tennis_2.npz"
+    },
+    "tennis_22.npz": {
+      "bytes": 6752886,
+      "sha256": "a7ab06f78d6f55c78fff3dcc6f4c721b34b308e5b82f6e45e7d70c730f9928fe",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/tennis_22.npz"
+    },
+    "tennis_23.npz": {
+      "bytes": 6384648,
+      "sha256": "05f68fc6da10925c31e34ecee40e5cce4a3ea2ae33fadfc0dc6008c5bb71d510",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/tennis_23.npz"
+    },
+    "tennis_26.npz": {
+      "bytes": 6267240,
+      "sha256": "b20abfcd3f5f5f9767836ccacb8cb244687f16885070e149ee756646b6e4b4c6",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/tennis_26.npz"
+    },
+    "tennis_28.npz": {
+      "bytes": 6703956,
+      "sha256": "a8eacc12548499e954be8214c2c81df027c28efa7505cc86ae538970c5c3f7da",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/tennis_28.npz"
+    },
+    "tennis_4.npz": {
+      "bytes": 4894140,
+      "sha256": "9cfe187c6027a82ddfdbd581516a49bd441581332a3a94f476f8d5214cc7b4ec",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/tennis_4.npz"
+    },
+    "tennis_5.npz": {
+      "bytes": 7241448,
+      "sha256": "09b6785c201860ef8ad2f7d6a9a50cb79f521226a26309a46d07460e0519da17",
+      "url": "https://storage.googleapis.com/dm-tapnet/tapvid3d/release_files/v1.0/pstudio/tennis_5.npz"
+    }
+  },
+  "dataset": "tapvid3d_pstudio_minival",
+  "num_sequences": 50,
+  "official_asset_format": "v1.0",
+  "sequences": [
+    "pstudio/basketball_5.npz",
+    "pstudio/softball_25.npz",
+    "pstudio/boxes_22.npz",
+    "pstudio/boxes_19.npz",
+    "pstudio/juggle_8.npz",
+    "pstudio/boxes_12.npz",
+    "pstudio/boxes_6.npz",
+    "pstudio/basketball_29.npz",
+    "pstudio/tennis_28.npz",
+    "pstudio/tennis_22.npz",
+    "pstudio/basketball_9.npz",
+    "pstudio/basketball_24.npz",
+    "pstudio/football_3.npz",
+    "pstudio/tennis_17.npz",
+    "pstudio/softball_21.npz",
+    "pstudio/tennis_23.npz",
+    "pstudio/juggle_5.npz",
+    "pstudio/football_1.npz",
+    "pstudio/tennis_5.npz",
+    "pstudio/basketball_6.npz",
+    "pstudio/basketball_14.npz",
+    "pstudio/football_21.npz",
+    "pstudio/football_19.npz",
+    "pstudio/basketball_4.npz",
+    "pstudio/basketball_3.npz",
+    "pstudio/softball_2.npz",
+    "pstudio/boxes_11.npz",
+    "pstudio/juggle_4.npz",
+    "pstudio/softball_23.npz",
+    "pstudio/juggle_7.npz",
+    "pstudio/football_16.npz",
+    "pstudio/boxes_29.npz",
+    "pstudio/boxes_7.npz",
+    "pstudio/juggle_9.npz",
+    "pstudio/boxes_17.npz",
+    "pstudio/juggle_22.npz",
+    "pstudio/football_29.npz",
+    "pstudio/football_22.npz",
+    "pstudio/boxes_28.npz",
+    "pstudio/tennis_2.npz",
+    "pstudio/softball_9.npz",
+    "pstudio/basketball_13.npz",
+    "pstudio/tennis_4.npz",
+    "pstudio/football_7.npz",
+    "pstudio/softball_19.npz",
+    "pstudio/basketball_20.npz",
+    "pstudio/tennis_26.npz",
+    "pstudio/softball_14.npz",
+    "pstudio/boxes_5.npz",
+    "pstudio/boxes_27.npz"
+  ],
+  "split": "test",
+  "split_revision": "ceedd60bb9f6c9f7c74796e4445aff6c6ddf7c9b"
+}

@@ -1,0 +1,1632 @@
+{
+  "dataset": "TAPVid-3D PStudio",
+  "methods": {
+    "omega-cotracker3": {
+      "checkpoint_components": {
+        "geometry": {
+          "bytes": 4576706117,
+          "sha256": "c02da418b18bb01d0392598d3f6147366bcde1bb70fd08a5e3bf7925b0667934",
+          "source_commit": "48b23c8ce72c9a8fcf987f0d7f43d8e4870759f6"
+        },
+        "tracker": {
+          "bytes": 101890938,
+          "sha256": "2670d4562ed69326dda775a26e54883925cd11b6fc9b24cb7aa9f8078bce7834",
+          "source_commit": "82e02e8029753ad4ef13cf06be7f4fc5facdda4d"
+        }
+      },
+      "coordinates": "per_frame_camera",
+      "input_condition": "rgb_only",
+      "method": "VGGT-Omega-1B-512+CoTracker3-Offline",
+      "official_scorer": {
+        "commit": "730cda1c730877cfedbe01bf87fb1cadb78a565d",
+        "repository": "https://github.com/google-deepmind/tapnet",
+        "sha256": {
+          "tapnet/tapvid3d/evaluation/evaluate_model.py": "13763ad46d4ffb2bb014c61c6ec7f908a2e6e278cfaa91d9c6849f5c176eaa38",
+          "tapnet/tapvid3d/evaluation/metrics.py": "f83836ce6e6abc91c1902d9069eb63f9059d7f1e9dc220278bec386a319fbd30",
+          "tapnet/tapvid3d/splits/tapvid3d_splits.py": "d2b9e5b9fd8a8442038cd8c56938d20b9264dca6cbbc33ff4c4e1f4f02ff94df"
+        }
+      },
+      "per_video": [
+        {
+          "average_jaccard": 0.04738952687301452,
+          "average_pts_within_thresh": 0.08632138114209828,
+          "historical_prepared_input_sha256": "618cd35757272d8373fb768bb7dbe5940f583d8a46eabbe93175a05e2543aaa1",
+          "historical_source_npz_sha256": "67c5e9b90a7a3902c9224c8198a98e6c1e6dc68b118d20db99ea3a9724aff2f2",
+          "id": "pstudio/basketball_5.npz",
+          "occlusion_accuracy": 0.7919166666666667,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "5e6045cbecdef919f58449b65c356a8a6853a1113476d9e3e547b2cd8b4bfbab",
+            "images_jpeg_bytes": "5f4a6f4f2dc340bdaa55564757250e9b0ecd471297bc705ff63b73fda0cfc48b",
+            "queries_xyt": "d7346267cbcd6a23ee040d4d4a89067081ddd0c1e7b3a9e9d172a226746c3f6c",
+            "tracks_XYZ": "6c4d13759a478169117df21eacc9a12926ed69350092cd86aaccda150162c92c",
+            "visibility": "a23e12c2e9c435e8b1988a5c01cd58d66b91c0b4adc3a45065e4bb8cd26535c8"
+          }
+        },
+        {
+          "average_jaccard": 0.08594439064107522,
+          "average_pts_within_thresh": 0.1381408293904815,
+          "historical_prepared_input_sha256": "bc8f4457b50877b152ed0c3b07d33825679490fd7461c3ffa6fcd91cbc70d76d",
+          "historical_source_npz_sha256": "2c79332dd2cba8629bc36f514da87e5333610b9f9c930f26b1de039774ba000c",
+          "id": "pstudio/softball_25.npz",
+          "occlusion_accuracy": 0.7901907968574635,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "ae0f0e8b15ea4727793f84fa01777595e30a18d7c7b6cccb84babaec36b4730b",
+            "images_jpeg_bytes": "717674bcd6283f8b0a1502c7141f2e8d9a4dd3bee3d31e8063f9f6b52ef1d060",
+            "queries_xyt": "75b3ea1584ed78f32a6cf933a06bbb7c97981cf0d923daa0d2b67fae4a1c889e",
+            "tracks_XYZ": "fcd718489f36b5d5b085e205bee4e9968fddfcede83d1b04efdfa49571b466fa",
+            "visibility": "8338e9f7b231d3bb81d6563985792d3fa12856253953923f00480d55ee21f005"
+          }
+        },
+        {
+          "average_jaccard": 2.8129790855004993e-06,
+          "average_pts_within_thresh": 5.456579270455352e-06,
+          "historical_prepared_input_sha256": "ec999c4123b57af7c55e7c26d7f78e5a69b007a41393e3032b85bdd733120420",
+          "historical_source_npz_sha256": "a3f64ed2016726fb9a6d39bd32d284f8c42318cbd13f195178f796916e913ab0",
+          "id": "pstudio/boxes_22.npz",
+          "occlusion_accuracy": 0.8973154362416107,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "8235907237666062fe813b01eda525d1896c21c7b4c5b2488bd16ccd3855f0bb",
+            "images_jpeg_bytes": "113c4d0c65045a9447cad0d066aa62ba2c17fd903c61c928d2f97671c8387f4f",
+            "queries_xyt": "16bc8e89dfd84159db7e4a981b817482df243c4370ebd47d81dbf982f0795090",
+            "tracks_XYZ": "ae6ab9bcf227d033b7bb2e724d55c952ee5b6791345f60a3382106a0fac170ac",
+            "visibility": "47dd43854387f7cf1880e68301ab5212165e844d9befef33aebcca14b5b03a62"
+          }
+        },
+        {
+          "average_jaccard": 0.27853395723129504,
+          "average_pts_within_thresh": 0.372293688169664,
+          "historical_prepared_input_sha256": "022148b7d8d97ca3bab8c2302c24a0e11a89f297404513081043fa8a41890ef8",
+          "historical_source_npz_sha256": "35c7ff983bb963d45aa310a1597d41b6e839c3ef2c6b502cabf37ad50995e35c",
+          "id": "pstudio/boxes_19.npz",
+          "occlusion_accuracy": 0.8488805031446541,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "d1b8c726612a903d386ffac3a71547856c13e792daffbacc59e1f323f51d964d",
+            "images_jpeg_bytes": "9a46f530826cf7ce58e45d4858cf779701ff3ae873c177c29d3bf68cc136d068",
+            "queries_xyt": "9308ae1b5d1429fac4d75367df8cb33a14a6be2ae2d69d6d524411bf5b1bde27",
+            "tracks_XYZ": "53c2676636f99660693ec0ae777ad7bfc68b2fb10510b8fce943f8fce200e037",
+            "visibility": "25797f7626789f3c641b23ac099cb675381381838bfc1cb1eb56d409065740e7"
+          }
+        },
+        {
+          "average_jaccard": 0.007441801000218161,
+          "average_pts_within_thresh": 0.014396138042010287,
+          "historical_prepared_input_sha256": "24a2f7ff929331dfa3a19342dfeaaad83e694c303b88ff7036f03046523dd5e9",
+          "historical_source_npz_sha256": "4e6982a0a135315637542d94db291121effbd34489b5bf46c1e9052e3cb7e08d",
+          "id": "pstudio/juggle_8.npz",
+          "occlusion_accuracy": 0.9248737373737373,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "54676d9ae718c412e30ac9293b223d97014c05f7e6b947b1f44003d5aede5f6f",
+            "images_jpeg_bytes": "0ee6481a69783ebccb2f3e5af4b9bbd6414bd83220a72d91b2386e3184c8c176",
+            "queries_xyt": "5b4c6c3826ea22ff8fd7876aaa5954e9176a4c2a75797efd557cd54813b04eb4",
+            "tracks_XYZ": "0a1cad1f4e06f37bd041577037d0d6fd272201c138ac45d2bf98128f901a42d1",
+            "visibility": "c72ecaa1be54760c2909cefb87ad65fb898e121a5818543b23054c3eb79e8cb9"
+          }
+        },
+        {
+          "average_jaccard": 0.0,
+          "average_pts_within_thresh": 0.0,
+          "historical_prepared_input_sha256": "b0a630d674f5b77c16fbb1aaa1f9fbdb9e437d53ae9ba2658609c3472cd3e1c1",
+          "historical_source_npz_sha256": "9f256269ed3c14ca7ffde53d3d4ef231baa902a45b133ae0cbc542e92f66b88a",
+          "id": "pstudio/boxes_12.npz",
+          "occlusion_accuracy": 0.8938789428815004,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "7b7afc6faa7e330895e07488d5fa17d59932b6855120afa812ceb82867614f55",
+            "images_jpeg_bytes": "411f24c0dbfd6438f48df9a14835f67d0e972b44880c1dc70f364e5527fbe09b",
+            "queries_xyt": "a1f2bc056a202394b410c8fb217d785b473f25ca9dfc404246e112673d7b329f",
+            "tracks_XYZ": "b8c0b529819ad880a42d3790df0740121684e16e73f25407fb9290d63e2ee29e",
+            "visibility": "01c48bc606d2ebad70c73a56efe56d6b3bd68f8a4e1c69fdcedb4e7b83f906fb"
+          }
+        },
+        {
+          "average_jaccard": 0.23480830863431876,
+          "average_pts_within_thresh": 0.30214806731376714,
+          "historical_prepared_input_sha256": "7dfc98e31c983f64337fa1bf1b232be7927c422912fd40e62afd802673325e39",
+          "historical_source_npz_sha256": "8d5e83ab51a091802ec26858380fcd4701a2a0c09d90fb23084ca3f93d67df13",
+          "id": "pstudio/boxes_6.npz",
+          "occlusion_accuracy": 0.9069382716049382,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "010c7e9d5203214a89a14a9c34f2a81abd067d008ed877ccd8215ed889658706",
+            "images_jpeg_bytes": "fbd58acbbd8d8d43c2c33905ae4d487065e0e021d081dd5119fd34ba05b1d895",
+            "queries_xyt": "e8c840e7617e1a48c0265278c13bf2d11e7c4bcd0c4a37130bd77071d468ebcd",
+            "tracks_XYZ": "fd19835dfcdd81d7dec08d67b35dd947079582e1177e3dfd91aec465939a300a",
+            "visibility": "ca4d8003ff4a412a677ba7c767301d9440d41b87dd2a833b6d08cf222f04f6dd"
+          }
+        },
+        {
+          "average_jaccard": 0.00023944751865208566,
+          "average_pts_within_thresh": 0.0006152493957372006,
+          "historical_prepared_input_sha256": "af1755a56ddefdfb8ca662ef2ab21bd5d6c2fe19909fc396c22b63694ef5b463",
+          "historical_source_npz_sha256": "8bacbf61a4f54e3cc156bb7d517a4503c0f85f77d1880b8cb96e019327a56353",
+          "id": "pstudio/basketball_29.npz",
+          "occlusion_accuracy": 0.8747099311701082,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "20e693a0dae1b508ffd7907ce63a329f8f0c6f2d8446d7b3d6ad6225dce04d96",
+            "images_jpeg_bytes": "4569f3a2a3281dd8d35924c01751b05f60af84b327c151cc02c6ecfd1a662e36",
+            "queries_xyt": "cc596534e2afce660bbd6766c3c193d8b8e6d9c5daafda425adba25ff6466397",
+            "tracks_XYZ": "c44dc09ea6ce50b16c52832807277c1f716b99eb27812ad47bce22e2358d2ad4",
+            "visibility": "80436841a0d4fe4c3131dc9cc34d8e699a54dc3ad2bb67f15632d7e07b347cf8"
+          }
+        },
+        {
+          "average_jaccard": 0.0292212733203172,
+          "average_pts_within_thresh": 0.05309557624533164,
+          "historical_prepared_input_sha256": "ca5cf7e2f44f8d5051d8052f50a57cf9d06d8dc3868e5bb3bdba1c208611c337",
+          "historical_source_npz_sha256": "a8eacc12548499e954be8214c2c81df027c28efa7505cc86ae538970c5c3f7da",
+          "id": "pstudio/tennis_28.npz",
+          "occlusion_accuracy": 0.8193877551020409,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "845177ad184b3f28f3c5149c2482aeb52d69d8237bfb53ae9698f61cd97f1c1c",
+            "images_jpeg_bytes": "6d33e741ce26cf28ba3055bbd7409e6a880de54eceada1a46c601a39259c77ed",
+            "queries_xyt": "c859681f92b8fe6325730237c3a744365940a7b2e6bc6d773280d69addf4218d",
+            "tracks_XYZ": "7fc5752b577bd54b7197f14cd349f7a4e080fd52d8a5cb9cfc8c33fba3b93633",
+            "visibility": "da9bb6f42d99fa2b0cb13106284f1d5255eeb13527a22095d517c826320ce3ce"
+          }
+        },
+        {
+          "average_jaccard": 0.02892835974707811,
+          "average_pts_within_thresh": 0.054172411891236005,
+          "historical_prepared_input_sha256": "bb695d30bb303f0a8a32b1b79bf271e644ceecab6c451a38e34f7eb609e053d3",
+          "historical_source_npz_sha256": "a7ab06f78d6f55c78fff3dcc6f4c721b34b308e5b82f6e45e7d70c730f9928fe",
+          "id": "pstudio/tennis_22.npz",
+          "occlusion_accuracy": 0.7861605584642234,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "8235907237666062fe813b01eda525d1896c21c7b4c5b2488bd16ccd3855f0bb",
+            "images_jpeg_bytes": "f7aabdf733f4d9cbabed0b6bead1b2cef05cb5ba7d9268482e0df9aa04be4b43",
+            "queries_xyt": "2eed09d1245484df7368e69e32e0f67d2f33b9fad62b9eb3ea7fe1308bf95513",
+            "tracks_XYZ": "6d9caa92ebc9787d84eeaeb4c7b2bec07e553e5e5516394b5e791207ebfb8db7",
+            "visibility": "5d01d049fae150632d7c3678b033f2cf82194598898b4a4c7f50e73c536ce041"
+          }
+        },
+        {
+          "average_jaccard": 0.032246928584027404,
+          "average_pts_within_thresh": 0.060152910226899045,
+          "historical_prepared_input_sha256": "0cc9e02596ffbb05c9e77e4d2c78c6f4250873965c260e2b9cde9ec508541f3f",
+          "historical_source_npz_sha256": "173fb64fccf222215a4a36d10697fe79db54e11998de89c09c12acbb40430041",
+          "id": "pstudio/basketball_9.npz",
+          "occlusion_accuracy": 0.8494842767295597,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "2ce219682a559daff1e827f7d16061f122c11acb0a659505fc01a08067519132",
+            "images_jpeg_bytes": "38b6c2e9fd6425e85ce8671238e89b1c566e4d16852bdd22fc1bc49f23829ee6",
+            "queries_xyt": "df39a9f55ed5097f96c8d996ad782bb2c094660e77437cf3d932e0e7be3d8415",
+            "tracks_XYZ": "10ebcafe78fa4fdf0ea93e2eab5c663b1359ceec03e045587fb6c3a3587b002d",
+            "visibility": "e0b03016343b4be94e6aca2b3ed4ce6c534edfc05999bb13cc6f5f9057f223e1"
+          }
+        },
+        {
+          "average_jaccard": 0.1373236208279295,
+          "average_pts_within_thresh": 0.20578279962500617,
+          "historical_prepared_input_sha256": "94b64e060e366ab7a828cd8c6b1efacebebdd88a26840b6e180c500df1efce20",
+          "historical_source_npz_sha256": "14525cea8acbaafe779770cfd4975d6728803d5bb2304cdb1c84f3c7aa6fac53",
+          "id": "pstudio/basketball_24.npz",
+          "occlusion_accuracy": 0.8354618473895582,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "3ffba9118f2697b140dd60c8c35ae4cfdaebd19450316e1c736d52358b1647a8",
+            "images_jpeg_bytes": "a9cd776f3aa01e2f66803355343b334eeacb0b48758922cb02c02dcc773f9fd3",
+            "queries_xyt": "dff911da4867ce523ec0acba868b35836d7656300b7cb7b703a3549dd9f96082",
+            "tracks_XYZ": "b20d0534bc33e8507bbe618b3db4d053cd75bfc085871411189be6e521be086c",
+            "visibility": "d2d00e1a91ac61c5ac06ff16653f66aa94677b8b19e4737d218098b4a5dc45b9"
+          }
+        },
+        {
+          "average_jaccard": 0.04302068870723934,
+          "average_pts_within_thresh": 0.07778195286918246,
+          "historical_prepared_input_sha256": "7e7b3eb21e09c6168ec5af2c480dd80201ab2c720f9bf5c5f649c7efb4d96cd9",
+          "historical_source_npz_sha256": "01f9e525e54d27c445eea0bb75b470c6924fc026fcb35e213ee8c399e0987f35",
+          "id": "pstudio/football_3.npz",
+          "occlusion_accuracy": 0.8023480083857443,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "ce8665e8ae841f38e3db45145c9e90f7093272547dd897d6a0d12e5252f66b46",
+            "images_jpeg_bytes": "730bbd59f81e81e890dc6f1d09a8222479dcd78cc531e65bb4d6c753ff84d6cb",
+            "queries_xyt": "d073fa0ed7b2ae4e7e770339a868c85f687dde4f5b9f0141663be957fcb3fee2",
+            "tracks_XYZ": "ee6a2a504e10fbdd71833cb1919a97a005b4402239b0d1bab3d6f2554709daa4",
+            "visibility": "c425fbb4cd07813563405c12bd5b9dac8b89c71c5dc58ed7bd0c39795a2b6cde"
+          }
+        },
+        {
+          "average_jaccard": 0.040442011817668946,
+          "average_pts_within_thresh": 0.08329757199322417,
+          "historical_prepared_input_sha256": "b8b451d38dc32518392e92bcf6d9f5143cb234e6f206cd986d03ab62cb335288",
+          "historical_source_npz_sha256": "a6330843263dd7ae44a8367be7f69a2129892e5668bbc63b1275a8650eade2e8",
+          "id": "pstudio/tennis_17.npz",
+          "occlusion_accuracy": 0.772018779342723,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "7cd539f9a329abc20723a9eded772391aaac757c6c48e724b6a6846a5c0b90ac",
+            "images_jpeg_bytes": "b6f4d751133ad4753cd846e1b66c290887dbe03965dc543110dd2aa74fe7a570",
+            "queries_xyt": "38c0e0fb03ad96627dce46e634f1ea63ca1749b31192e31c9880fe4153e6788c",
+            "tracks_XYZ": "3f2e17ee3ae9533ef1fe4ba5af5758f7dcc37a9d0504186533eb54f16b4600ae",
+            "visibility": "30f234c9ae998893e023fa88f0d23640e1afb0f09cfeb4ed586ac5b2b10e1c14"
+          }
+        },
+        {
+          "average_jaccard": 7.301535147764818e-06,
+          "average_pts_within_thresh": 0.00013326141447472792,
+          "historical_prepared_input_sha256": "b288f0bc88ac76f00634dbfbbf5bf0bde67d0851ff61e9111c514dc1eacff682",
+          "historical_source_npz_sha256": "2ce115fe007306f91c6c4af86821e8659f6190451702f0ec7d249facaa252613",
+          "id": "pstudio/softball_21.npz",
+          "occlusion_accuracy": 0.7318800461361015,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "1dc6f732dfcf21bfec489f1be784cce5da275d7e74a0557bccc4e51f77078f99",
+            "images_jpeg_bytes": "4a871f96d3f74726b05e78a1c2fd9e795234ed03f4d5bdf7c58f42e3e2b9189f",
+            "queries_xyt": "fedc32410a12d927f6a5d5e8e243ce36525933d850eed47bf18fa70d184ccad5",
+            "tracks_XYZ": "ec13eaeb39b01c4e960364e5c808b73971d87ae8ff150042c79a9f5dd9b760b4",
+            "visibility": "9de7b62a44cf211cc9447a628901f6646f71717cbc86c8bfe13030873738eb7d"
+          }
+        },
+        {
+          "average_jaccard": 0.09262085177903913,
+          "average_pts_within_thresh": 0.158962335046743,
+          "historical_prepared_input_sha256": "3bd36c663636247e6bdfebef7c95cc616d9c0a196c5f6721b55fba00ba29979d",
+          "historical_source_npz_sha256": "05f68fc6da10925c31e34ecee40e5cce4a3ea2ae33fadfc0dc6008c5bb71d510",
+          "id": "pstudio/tennis_23.npz",
+          "occlusion_accuracy": 0.8035940409683426,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "9bb4e612889cf92a81f8492e3772adf27f31a7c52016cb6b0015f64ca9bb8eb5",
+            "images_jpeg_bytes": "1b2ba73236394ef31e64663636fd9ba5e4830563d1f01e9d07a7dea5501e4768",
+            "queries_xyt": "d49eebfa399e792437ca094f523dda30b38fe58de8f5f244ace5e74aef9c286a",
+            "tracks_XYZ": "453a1f1aeb3971e81421c8f325474a37398f0b52afbfdd5b490d95078708be37",
+            "visibility": "8741e9efaa64a79fe3b3bd87df6cf0e2196b98d2eada9b9f577ff73079618fa3"
+          }
+        },
+        {
+          "average_jaccard": 0.03720126233206948,
+          "average_pts_within_thresh": 0.0638357325630681,
+          "historical_prepared_input_sha256": "2f235686d9fff4c97e59630a41d3bfb1619f49650fc365dc92b02e39e1c8dd2b",
+          "historical_source_npz_sha256": "1307b9a35e7a9a0842a16ae6234346cd4ef120be7353713a9bfa8b6991db390b",
+          "id": "pstudio/juggle_5.npz",
+          "occlusion_accuracy": 0.9255531453362256,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "5e6045cbecdef919f58449b65c356a8a6853a1113476d9e3e547b2cd8b4bfbab",
+            "images_jpeg_bytes": "5c9fe98654fa981a5942b1c6a5c5add8c9ec605195f2720f155a7fb6c1d7bd17",
+            "queries_xyt": "0d89b4e2bf2c7bf7248bc3ccdcd82ce6c46d5cbf30c368860bab737bf854a42a",
+            "tracks_XYZ": "f5a43c7590896695bd681791ea83e6d3e7b23dc417c16fc7ccaa0fb5653a612b",
+            "visibility": "0a60fe65a834603d0f9c80002d24353a22465c46e5524635fe1280a75b90cdcd"
+          }
+        },
+        {
+          "average_jaccard": 0.0001091661808591902,
+          "average_pts_within_thresh": 0.0003733602421796166,
+          "historical_prepared_input_sha256": "4d71d3e043fa90cab5cba37e70055bea128476770f7838193cc65cc83ee35875",
+          "historical_source_npz_sha256": "58c9f020518c3d6296e0f4aec82cf7a1856a60887c63ea1ec49add7ebb44524f",
+          "id": "pstudio/football_1.npz",
+          "occlusion_accuracy": 0.7858373205741627,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "4851e3b442891bdcaf2f092ffeb7dcf6c433e726684e621afd3781750433dfc7",
+            "images_jpeg_bytes": "9204e27dd62eb4119a8a89012b52e87b1787febf33e42e8af6aefc107afd7cf1",
+            "queries_xyt": "08859497d1af90129fd8ed1c223c3a4d5e52ca6f2e7c4cee9fc3bb206b0dc509",
+            "tracks_XYZ": "8f0a0d0bfada60e2053de61d8e7ecdc96fd479610967d64b6ca069dfd586f1b4",
+            "visibility": "9cf6691718cef9851785ffffdaa470e155a184a5508f34de1e469d9d8a040708"
+          }
+        },
+        {
+          "average_jaccard": 0.01426796673830592,
+          "average_pts_within_thresh": 0.027158383732141293,
+          "historical_prepared_input_sha256": "82a0e20594d3329e640a031a737360a5086f925b94e2544e60a2434fb8174eb6",
+          "historical_source_npz_sha256": "09b6785c201860ef8ad2f7d6a9a50cb79f521226a26309a46d07460e0519da17",
+          "id": "pstudio/tennis_5.npz",
+          "occlusion_accuracy": 0.8084133915574964,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "5e6045cbecdef919f58449b65c356a8a6853a1113476d9e3e547b2cd8b4bfbab",
+            "images_jpeg_bytes": "81216b06eeb293378d9c43220e6ef8154b60ddcd61b983b1830939bed1a7e28b",
+            "queries_xyt": "669da4c0ea2d828edc6fad706c26c515696dc6b14b44eaf678514db373240dc3",
+            "tracks_XYZ": "af4b688ef4849c6276fa57648b2e6e581a7764053f4ae1e5fead023b42141a37",
+            "visibility": "f385faf9c947275b179b8f2e3d11f484ce9b263a7186633605d05ca762328883"
+          }
+        },
+        {
+          "average_jaccard": 0.011090103437312255,
+          "average_pts_within_thresh": 0.025955495158824525,
+          "historical_prepared_input_sha256": "74cd563647cf042a3e511a2ae6cb3183e3fb1c9ad6f538f42b7d76025d9f26b0",
+          "historical_source_npz_sha256": "ec6e8d5e3539f6d5ce8009068587856062b73fe399be33890cf6136170a7901d",
+          "id": "pstudio/basketball_6.npz",
+          "occlusion_accuracy": 0.861038961038961,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "010c7e9d5203214a89a14a9c34f2a81abd067d008ed877ccd8215ed889658706",
+            "images_jpeg_bytes": "752ef861026ea6240c078e5b9d33309dfc871fd4fb94816d3fa24cf03121fb82",
+            "queries_xyt": "6a6af662168f2f60d3efa99c6d36899c2a777dcf9e3d7771cb56f8c05a51a83c",
+            "tracks_XYZ": "51867945363dd769552542b24a4afb197d91aa7727b1cfd25c9e6ed99de66b8e",
+            "visibility": "7f24458130b729b31dba6b6c653b8812ff6c8bbbc53f0dae34ea0d5b4857bae4"
+          }
+        },
+        {
+          "average_jaccard": 0.0,
+          "average_pts_within_thresh": 2.3339946318123467e-05,
+          "historical_prepared_input_sha256": "321766fd44e36cb868ef33d6b9163903f0fd0f012cdbc9ab28238482ad31b449",
+          "historical_source_npz_sha256": "4ed7a31c5d34757076e6cf2d3909d44a5811b53335f79f5b6457296b59eac86f",
+          "id": "pstudio/basketball_14.npz",
+          "occlusion_accuracy": 0.7372789115646259,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "58a4c14b4f33ca8895344e5d90fc6195cf714f10f2a193b63de2a09385d7e019",
+            "images_jpeg_bytes": "0fb79fe68326b373698a8ad3e208623f02fbd82abbc0c34fa8d957b1c5e00faf",
+            "queries_xyt": "694ed110ecfa8f723ba6d8998740a085de656b53d6be9b848934251962300d95",
+            "tracks_XYZ": "8efeaff24db368f61f2694fe67e1bde020cec918cf8f53d53224168cfea51dd3",
+            "visibility": "87ba33049d318590f530cdb62c2355ddfdae56845d6010c8d4aa3050b6f359dd"
+          }
+        },
+        {
+          "average_jaccard": 9.007994595203243e-06,
+          "average_pts_within_thresh": 5.272407732864675e-05,
+          "historical_prepared_input_sha256": "e263ce1db6ac86e4a9d55a8ce8faa27c912246b91689413ca1959a6be12af90e",
+          "historical_source_npz_sha256": "bae0c267cfa6c7e5514d23fd228137caf6c7266e4c7c2e0012f8f8464b5350a8",
+          "id": "pstudio/football_21.npz",
+          "occlusion_accuracy": 0.8691707317073171,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "1dc6f732dfcf21bfec489f1be784cce5da275d7e74a0557bccc4e51f77078f99",
+            "images_jpeg_bytes": "1c4799b17b0ede6e0556cb2303b7556668376d590f311fe9a85b65ff544945c7",
+            "queries_xyt": "942766e65268042b86a9e185e5d55d9f7bbd1b3734e3ab22e40cdd5d1df3bcf4",
+            "tracks_XYZ": "90623e42878961b134448790fe9ae0bab47d13a13c6232daea368f1fc4f3a87a",
+            "visibility": "ee0b982273e52d3f253c0804e8c7dfd920e84bae07c63fda8e49074942fe8807"
+          }
+        },
+        {
+          "average_jaccard": 0.206739215796995,
+          "average_pts_within_thresh": 0.2788189866264833,
+          "historical_prepared_input_sha256": "a49f52203f85c6441ebd57199f9944d6e913f4a0075d1650ff73b69776989c50",
+          "historical_source_npz_sha256": "9e6c525481b1a9ce6fb985bfc7bff98aa04857ef1ef1d4352a90f8c823e91357",
+          "id": "pstudio/football_19.npz",
+          "occlusion_accuracy": 0.851715976331361,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "d1b8c726612a903d386ffac3a71547856c13e792daffbacc59e1f323f51d964d",
+            "images_jpeg_bytes": "b2259d9b77d7d9d9189051d5428a882717e7585365321aa01483733aad285547",
+            "queries_xyt": "198b3a2a52d6229dc84b0f75bf5284a08b942464d513aa47ee739989ae1c5fad",
+            "tracks_XYZ": "7fade47d4f78129471840e8396d20174da6718f1163c69b17abe81f5d19b8386",
+            "visibility": "f1d4dca4bbb9d223b036b3a470c0e6b26c3364c368d601fe0d837dd794be3871"
+          }
+        },
+        {
+          "average_jaccard": 0.12972229480443326,
+          "average_pts_within_thresh": 0.18631434625451826,
+          "historical_prepared_input_sha256": "38d617473eb1eda0b6a53a0264bb059cbb2feb01c0db9df71ae4dfd7328f7713",
+          "historical_source_npz_sha256": "a21bb90ae8b0bb0837cd5dfbf9b8d793e50538c9b5dcf5e10504c3f6fec322a0",
+          "id": "pstudio/basketball_4.npz",
+          "occlusion_accuracy": 0.8022885572139303,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "857a425754c4dbf55c1ff83412d260d7486e48094c8ce0c06fc9714c4a3c0697",
+            "images_jpeg_bytes": "71558073f53a6bd4cb3254c989771c022faf97ce6ebea45d92e9916d9ce0c8f1",
+            "queries_xyt": "e3eeee3b201be1daf260a2cdade5dd7d54215e7832b060ad505ba9f617eafa5a",
+            "tracks_XYZ": "2fe811e1a66e50fa9b0c24fb8e60e163d809a4755adf64e8d2b2e3651213bdf1",
+            "visibility": "246a3c2baa580e2663352b981b86d62b2c5a42937bd432808aeffcf5278cf78d"
+          }
+        },
+        {
+          "average_jaccard": 0.0024679350280717694,
+          "average_pts_within_thresh": 0.005042747427908998,
+          "historical_prepared_input_sha256": "d6a875b7459082212405bb27115fbb2e62a5d8fb7aced2d976eb3fabfdce0043",
+          "historical_source_npz_sha256": "ae888ce47fc8f73145b69c8ba2cbc3232d6d84cb80d432c5325ae6563fbbd124",
+          "id": "pstudio/basketball_3.npz",
+          "occlusion_accuracy": 0.8975,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "ce8665e8ae841f38e3db45145c9e90f7093272547dd897d6a0d12e5252f66b46",
+            "images_jpeg_bytes": "19a60e55d9e6e3a9f40d4bd0b20ac262625f50eda52ebec106f6bd32d18d4afb",
+            "queries_xyt": "51f07b47f731ac25ba5542a709d671d3be252cd2f1a899caff29a29730a2106a",
+            "tracks_XYZ": "4c6f6525eb57b511988a3a3cf0d2e1f6ae4e8258b4951e24ea508994cc8540bd",
+            "visibility": "85de14d7392c9bb21981456eb96c04a8015ea5bd8e41d56e96c1018306679433"
+          }
+        },
+        {
+          "average_jaccard": 0.03616910213104702,
+          "average_pts_within_thresh": 0.06605435448165418,
+          "historical_prepared_input_sha256": "4d91a3114f52de6243480e6a2181e661058795db1c7ed49beddc8dce59985e04",
+          "historical_source_npz_sha256": "85f4e9d1d8c3acabc51726aff7ebb305cf1dcc4d8d04985e5fb74d0d70ec3160",
+          "id": "pstudio/softball_2.npz",
+          "occlusion_accuracy": 0.7790681003584229,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "89f45e963298132623aa6a41503c1cfa4910cbd3c2f067bb8ddc356cf0139968",
+            "images_jpeg_bytes": "0f87ba601ab0f37a80687f41889d895b3bb2f5ba393209edccaacbdefabefe04",
+            "queries_xyt": "c8e0c29ed86cb0e68c0e9ca86fabab93af84d93e176e748c04d58058a291c1d7",
+            "tracks_XYZ": "3f982bd5995cd5bf08b4e5099aa7a1f450bea63fea21deb0248c0822ab098eab",
+            "visibility": "9c978a1ee3e357b40825d1826cf82ff32246d31b8d2a41e8009e0906b702fe66"
+          }
+        },
+        {
+          "average_jaccard": 5.300230141571937e-05,
+          "average_pts_within_thresh": 0.00010643959552953698,
+          "historical_prepared_input_sha256": "93717276acf1d1432249e9320643edb9da5c79aa8ebcd842eb9d33b518d6b9cf",
+          "historical_source_npz_sha256": "3660b0a983fe6e4510a6e32cdfc9682e96d6c44ac558bff557d7667e9235b27d",
+          "id": "pstudio/boxes_11.npz",
+          "occlusion_accuracy": 0.8940096618357488,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "de1778df994c9cd1469b7d18c35d5a3a98260ded6580383d1b5bba44174b8f30",
+            "images_jpeg_bytes": "32ff3d9ac7fd5e98106a23133282ed85243a6c662d583ca5406e0356c1b6a372",
+            "queries_xyt": "688ed503bc7fd319b4ff37ec7932cbd669c91c9511b32f3c2f20638210ed1747",
+            "tracks_XYZ": "a9da12023712991c929e92f1e1800c13c9c8591a24a1b95168bea2c98f7fc3d2",
+            "visibility": "8783dde392237c55aa987061cf2a2893b7147cbdbbdf1f6be18e87b76f8a3f42"
+          }
+        },
+        {
+          "average_jaccard": 0.15021383799075178,
+          "average_pts_within_thresh": 0.1991304019055541,
+          "historical_prepared_input_sha256": "4619f54ea5962b436f497e44d778e0013c2ec65961af5e8d1307cd5af5696a8b",
+          "historical_source_npz_sha256": "e036d7cc4ffc1c4a963079545e19eecc50622e3eac6b141454da58b873698d22",
+          "id": "pstudio/juggle_4.npz",
+          "occlusion_accuracy": 0.8803202328966521,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "857a425754c4dbf55c1ff83412d260d7486e48094c8ce0c06fc9714c4a3c0697",
+            "images_jpeg_bytes": "f3db024b7061aa4602350e963216075ef2c9f06b941d842f79b41a68da07a594",
+            "queries_xyt": "34bb2b6f3af313dfb26b33947075a913f6f136c6149286fc9c1f99d8deb24267",
+            "tracks_XYZ": "0c96f4537b3f8513e9543bbf9204cf45c9eac9f7b394942215eb70a4e981d161",
+            "visibility": "9d2760fb40e106096e98394b6e3c1ff4339d38d99b8e7cd5332b86fb71b2c41e"
+          }
+        },
+        {
+          "average_jaccard": 0.06016840422640275,
+          "average_pts_within_thresh": 0.11489325889976716,
+          "historical_prepared_input_sha256": "304d1db6b4a139d58d59d01502e3e45c89df818500d5151487a9d7de0738f8c1",
+          "historical_source_npz_sha256": "e332633eb49411ef0915a19efd277b714ba524dee24b6e9282a71d5089f73ff6",
+          "id": "pstudio/softball_23.npz",
+          "occlusion_accuracy": 0.7276477146042364,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "9bb4e612889cf92a81f8492e3772adf27f31a7c52016cb6b0015f64ca9bb8eb5",
+            "images_jpeg_bytes": "e7ffd86ca817be0661ba1a394f03e3c7c77c1bc76a7c15cf4419937d06c06237",
+            "queries_xyt": "875aa5bd968bf73039b8a4f23e166bed908a3b51b1428d710a51c04f2c388a0e",
+            "tracks_XYZ": "8e7056698c9b4602b2b99dbb704d05dea3fa9ebc297201b4fcfe93dd0304db17",
+            "visibility": "e92a2b696b4f0b02bb945afe3af3e4efe65fe32ee6669cf4d88afeff13419f76"
+          }
+        },
+        {
+          "average_jaccard": 0.13330724319793885,
+          "average_pts_within_thresh": 0.18403148720832163,
+          "historical_prepared_input_sha256": "d0e45275e63ba17dafb25ad65c093f3fe2e02df381869171668a35ce7837f024",
+          "historical_source_npz_sha256": "86267d0a78af4fbc49f58dbe44e25256ff28deea0b81492bb2a93b0f2cb56384",
+          "id": "pstudio/juggle_7.npz",
+          "occlusion_accuracy": 0.8466321243523316,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "0088f577d4caf2eb78b8826bb04c02bccc8ba3228e8a7a77928d11c7bd824771",
+            "images_jpeg_bytes": "beb09343d30b46317ff02aa42cdaae1c8718e9dbddeb982f1478e0a270c4a55a",
+            "queries_xyt": "b6a7fde3f78f347c5becb378ff533193bd6c4f6bc1f6e92d4024967495909d8f",
+            "tracks_XYZ": "a9654ef18ffd0e894572d1eacff0c270c95caed465f2b769c42414a533298fa8",
+            "visibility": "3bd143a80e585f70c8594e57a96568ccc9565589514de7b9f4da464712d0ab32"
+          }
+        },
+        {
+          "average_jaccard": 0.16243435839718678,
+          "average_pts_within_thresh": 0.22293180093245146,
+          "historical_prepared_input_sha256": "db22eb680afacade385856d57fca2f1a2d3c64b9a737917e427232c2e20ca25a",
+          "historical_source_npz_sha256": "48d0bccb20567e24258d5b844496674fa602d521605364a4f4c6c280d8f88ac8",
+          "id": "pstudio/football_16.npz",
+          "occlusion_accuracy": 0.9254824561403509,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "e680463a5bd39cd87045cf8364e1a38edebf77f0f6d01eaab910e7379426aef0",
+            "images_jpeg_bytes": "9840657636c8ae9a2e0f75ef2869ddf891a66d074af5c4d85af958d0356ce30f",
+            "queries_xyt": "f8f54617584a8d5be34e5dcf92dffa20b0c1bc494a910062d7409df89b7c70a0",
+            "tracks_XYZ": "8124467207f32af9776b1cb9ee854cd72d69a863ec617980eae7c3118b7fdd37",
+            "visibility": "2c1e667f3078c243fff5ef154bf916fe6967be27460893beacc4d83e5d1825f2"
+          }
+        },
+        {
+          "average_jaccard": 0.0,
+          "average_pts_within_thresh": 0.0,
+          "historical_prepared_input_sha256": "e9c29df1808ba29cd3f8ec8a90817be2b2cba8fde3214ea22b65c4a875e6a518",
+          "historical_source_npz_sha256": "e8e3d92e2e68e241620a3bcaab1d760333a2279c6358e3cdc0a03f30c974e429",
+          "id": "pstudio/boxes_29.npz",
+          "occlusion_accuracy": 0.9160449438202247,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "20e693a0dae1b508ffd7907ce63a329f8f0c6f2d8446d7b3d6ad6225dce04d96",
+            "images_jpeg_bytes": "c5bec12c80facbc1656fcace3bb72351bfb6d398b35c6215e368dac2602fb3d8",
+            "queries_xyt": "5be74cbfa37c8c1aae0f4054a1eb16320b88054db430f2a93b95e5972aad2517",
+            "tracks_XYZ": "097f37b60f9120e6d9deeff565066c30b8aeb6a6b33424438d5a929406e84395",
+            "visibility": "cb12a3543caf61b1ea0ba3d5681e331c56a40d3aafe68da4996955942f31027f"
+          }
+        },
+        {
+          "average_jaccard": 0.0126233996483421,
+          "average_pts_within_thresh": 0.026431431973157265,
+          "historical_prepared_input_sha256": "b7cf8ba3539069deb639e040ad0edbe60960f8bfcb6a97428c841ec309ad865e",
+          "historical_source_npz_sha256": "1de524bc2d45212b30e4086fe1d468fc76b17d7fbd62005cec3f8ed5d47fdf1f",
+          "id": "pstudio/boxes_7.npz",
+          "occlusion_accuracy": 0.8654696132596685,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "0088f577d4caf2eb78b8826bb04c02bccc8ba3228e8a7a77928d11c7bd824771",
+            "images_jpeg_bytes": "c3c7682385e5ce33002d3c714fafc109c6b4d072df4ee9ce085037304486d7ea",
+            "queries_xyt": "a1c1462a61e38327865905fd65e1092e3d172d86be6b5420e4064770167b2a04",
+            "tracks_XYZ": "1e2ef49a51846ee73dd0ea2280ee6d5d38202de2cbaed8c91cd3cc8c5db8c5ec",
+            "visibility": "ad54623bbef4dbeb36f8643c87a6fd9f2b7a73876481af6104f84e46acef7d1a"
+          }
+        },
+        {
+          "average_jaccard": 0.17576530475760355,
+          "average_pts_within_thresh": 0.24530142695269735,
+          "historical_prepared_input_sha256": "d141bf2eeafe0c57172e30dae3a34d6f4898d36f347bfc8039e1a6ce99a894ac",
+          "historical_source_npz_sha256": "77381504fd74970fbf540498e56afbd31768e5161c2d08a6f863b0e794cc3dc9",
+          "id": "pstudio/juggle_9.npz",
+          "occlusion_accuracy": 0.8659168704156479,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "2ce219682a559daff1e827f7d16061f122c11acb0a659505fc01a08067519132",
+            "images_jpeg_bytes": "d4926e9e0689aa9aae34ed04b532bdbab5f5612d939aed2db932b3a85381fc0b",
+            "queries_xyt": "c5052d634cc27f38876141879e79b9c0e64c6bcefd81a4413fc811cc0ebc7197",
+            "tracks_XYZ": "8a57a10f5a32cc4441d760efac003ba486ebf87f2e95558201fdedf0977082a4",
+            "visibility": "2dc4d077891d0ba3eb758a69d765908181b07657cbb884574f2db317a882efa9"
+          }
+        },
+        {
+          "average_jaccard": 0.0,
+          "average_pts_within_thresh": 7.699118450937368e-06,
+          "historical_prepared_input_sha256": "cfb0c969c1297b27c12beb288609e45295c2181c6e600ee3c8e3b66149567286",
+          "historical_source_npz_sha256": "95b789d8df4142398941e9ac09d9205004807115cd998f6084dab0923a491480",
+          "id": "pstudio/boxes_17.npz",
+          "occlusion_accuracy": 0.8991959798994975,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "7cd539f9a329abc20723a9eded772391aaac757c6c48e724b6a6846a5c0b90ac",
+            "images_jpeg_bytes": "a81b4036839a95df820d88fca1076fb303196af9748de06c2601fed6f18d5864",
+            "queries_xyt": "8c4ecbc9bbccbbbff925c3864145328222301017c3017d05fc54cd9dfd181e1c",
+            "tracks_XYZ": "27af27f717e9c5a6d6ff66e1509b63273326ffcb62b2b85bef747a559e970c9a",
+            "visibility": "bab4f56584310a97ceb3ef581f532249d4a6cb6ba40859a980ababa33044a8a2"
+          }
+        },
+        {
+          "average_jaccard": 0.018233674345636403,
+          "average_pts_within_thresh": 0.03472656893427771,
+          "historical_prepared_input_sha256": "7c17c6bbca4853d11e31c62673480f06466158486deff56061e97df7a1d907a9",
+          "historical_source_npz_sha256": "9c53f54bcf0dd24eca0167749dc4dd849f0429f02205ada236a6b6d616144a51",
+          "id": "pstudio/juggle_22.npz",
+          "occlusion_accuracy": 0.9041771094402673,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "8235907237666062fe813b01eda525d1896c21c7b4c5b2488bd16ccd3855f0bb",
+            "images_jpeg_bytes": "ef92e7518bb2bedffdad30604f905be56947357ec03343302414171335ba6fb8",
+            "queries_xyt": "bec3ee5d014a16d0098203af51cbfc343a3db1c3d5307cbf2e438ad6865eaa7d",
+            "tracks_XYZ": "df017d7782fa48c570e7a28c7da9a8683d6e7f106ccc9affc64a56564654d3ce",
+            "visibility": "77715ea301b54bf8461a46b5eee4e254898cfba1e779e92df596ed7bd2cc9bf7"
+          }
+        },
+        {
+          "average_jaccard": 0.0,
+          "average_pts_within_thresh": 0.0,
+          "historical_prepared_input_sha256": "b1e000f1e2ecdf2a950dc9ceec91f9ba01e4b45a427e55caaa73aaa7b7f59655",
+          "historical_source_npz_sha256": "0f0879513314578713661a5e3072ba7531a318d69a84d1c659139c4b7bfeeeda",
+          "id": "pstudio/football_29.npz",
+          "occlusion_accuracy": 0.8208055555555556,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "20e693a0dae1b508ffd7907ce63a329f8f0c6f2d8446d7b3d6ad6225dce04d96",
+            "images_jpeg_bytes": "e1ec2f05cdcdf6617555d077169a58de5ecc8d169b5ab72490675a41e0ab0f0f",
+            "queries_xyt": "6fff854939353e5657a55438a4ae7e28e2d8f3a86b2c3767355f68b4186fd6ee",
+            "tracks_XYZ": "deda4e01e1e7e5466e8bb2a32d17b25d9a01a01578dd5613abaf868c2e8964d5",
+            "visibility": "e1cfcd2c5dc232635dbfd172b538d10f86704209f869c41157ef10267a936838"
+          }
+        },
+        {
+          "average_jaccard": 4.494786048184106e-06,
+          "average_pts_within_thresh": 4.284306584979221e-05,
+          "historical_prepared_input_sha256": "4beedda1664f52a7d32e99a0aaf8f2ae09f4846dd144121a812341242706d4e1",
+          "historical_source_npz_sha256": "2fd1699ec17076e2625505bab48b5959f1ac8f9f142e5864b2cde082ff24ace8",
+          "id": "pstudio/football_22.npz",
+          "occlusion_accuracy": 0.8457560975609756,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "8235907237666062fe813b01eda525d1896c21c7b4c5b2488bd16ccd3855f0bb",
+            "images_jpeg_bytes": "8e7daa09e55a9707f5bff8f1d79e569985bdd6e7567da37193343ab93d8f5999",
+            "queries_xyt": "995a932a0084c2ffd3d315835b3e4662f13fb9f5c9a7a82e0f08c7af2a650801",
+            "tracks_XYZ": "7791e9753a8f1f26152a7d8aa72db913ab5fef33279b22bd8b5c479d9e0e4897",
+            "visibility": "98d714bf920f97b7a00022970923e736d9ef33f497472cc51122e5063c060107"
+          }
+        },
+        {
+          "average_jaccard": 5.2998383549301745e-05,
+          "average_pts_within_thresh": 0.0001095453866454215,
+          "historical_prepared_input_sha256": "242779ecb59c08a60339022bf3223c2b9b068405c4e12684b0c2b9acc3228a32",
+          "historical_source_npz_sha256": "16680325fc1c683103ac53e943d613a1394de0144795325025b9e44b31870757",
+          "id": "pstudio/boxes_28.npz",
+          "occlusion_accuracy": 0.8834154351395731,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "845177ad184b3f28f3c5149c2482aeb52d69d8237bfb53ae9698f61cd97f1c1c",
+            "images_jpeg_bytes": "e17689d72f4c3e06d6a9cae520915c80f9c081ce2fd8865dc27d52f6ae0e62b8",
+            "queries_xyt": "c798c86e39ce1850fcd4b188b17159372d7a3443c207530ed40ce0c93af03fb3",
+            "tracks_XYZ": "0295fc8eb7928cf91efe765c863012626bf821455d54f725ebbf8971e5602cc5",
+            "visibility": "16fa640a600b804992359c4f278a8af13b7a20b7efd106c25aa7c6e3870873c0"
+          }
+        },
+        {
+          "average_jaccard": 0.1114469110056396,
+          "average_pts_within_thresh": 0.17514807563629153,
+          "historical_prepared_input_sha256": "548210d06e09af7b7d81ecc26a339785cec03de4fce7568b15b64742da37ffba",
+          "historical_source_npz_sha256": "3293a1730d4cbd9201538f8259c48ffd979d097a30035d985ddd0831a367b106",
+          "id": "pstudio/tennis_2.npz",
+          "occlusion_accuracy": 0.8218971631205674,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "89f45e963298132623aa6a41503c1cfa4910cbd3c2f067bb8ddc356cf0139968",
+            "images_jpeg_bytes": "447dd98bccdfb2f96463c66252bbad5c087858aff6019ec17a585899faf01488",
+            "queries_xyt": "fc757c889f8a070c4d03888298d2836097fac6f1d4f9279442c7fa78fb2074aa",
+            "tracks_XYZ": "806979356381123fc265684dcd700eb06611b788a7e75586036f2f1c84a9c5d8",
+            "visibility": "3d89d8f1d4dfa7a93aaff851c3fe9de4fd183feae66c03b6e252f311de6b32e2"
+          }
+        },
+        {
+          "average_jaccard": 0.007248296988706306,
+          "average_pts_within_thresh": 0.019303570987882827,
+          "historical_prepared_input_sha256": "bfb7870ea758b7006c51c3631ced57b6a7038ac710462da77101463dff43cc66",
+          "historical_source_npz_sha256": "b63f4ea45f6a8cd0e6e8fe8e2a5c09393decde8d837a819347a50b737f20a45d",
+          "id": "pstudio/softball_9.npz",
+          "occlusion_accuracy": 0.7795592286501377,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "2ce219682a559daff1e827f7d16061f122c11acb0a659505fc01a08067519132",
+            "images_jpeg_bytes": "f814ab01d8566b7c2a0a80415d695a838eb93396bb10b12aab2803593e0942fc",
+            "queries_xyt": "82bdf0e7d4e462b9a412b655730d611ec086f00674a4b2326c11f2e7954cf092",
+            "tracks_XYZ": "04a46d8df483a799e00fb132cf519232833e2b6b0cb37be57ab293ce4a5fd471",
+            "visibility": "cafc0c22a71b86d40c0c53ffab73c2262bcf19d82855b30d91c0558be4df4f5f"
+          }
+        },
+        {
+          "average_jaccard": 0.0,
+          "average_pts_within_thresh": 0.0,
+          "historical_prepared_input_sha256": "5fc155046e299b72e7010563b95d04f82638077c153929baa2a39165978f717f",
+          "historical_source_npz_sha256": "b4d524e92734de67dcd0e1a9ae26f37330deb87f5c45164690a033b0e367de0d",
+          "id": "pstudio/basketball_13.npz",
+          "occlusion_accuracy": 0.7936088154269972,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "bff8381bc6871555e7057cd37c384db0f5e8f07cc930a8b72147f824f712d175",
+            "images_jpeg_bytes": "4b5668037f31c22828ad10cc4f8e947e70831686b88f4f3a8e90acfd3227f1fb",
+            "queries_xyt": "6536fb8a0c8da62af449654848c13461f70b461edf362b812020fd139c564b28",
+            "tracks_XYZ": "26c2773b483ef4e80273ab416aa0a9ecf98d3eae5bcb4ff7404438a9955ffa7a",
+            "visibility": "c6efafc5e81b686c6fd56faafcf63b5f9ed30d7935d029ac22ff19d668df11c0"
+          }
+        },
+        {
+          "average_jaccard": 0.11227165283417666,
+          "average_pts_within_thresh": 0.1932364253958739,
+          "historical_prepared_input_sha256": "64e41548d682d9d62538d36fe02c1932a86aa48d521e7257896d3e92c1bdee86",
+          "historical_source_npz_sha256": "9cfe187c6027a82ddfdbd581516a49bd441581332a3a94f476f8d5214cc7b4ec",
+          "id": "pstudio/tennis_4.npz",
+          "occlusion_accuracy": 0.7321428571428571,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "857a425754c4dbf55c1ff83412d260d7486e48094c8ce0c06fc9714c4a3c0697",
+            "images_jpeg_bytes": "1b3c189f9e1e8fe3c7fae3745f73c697c253ba31b24f99b58f8bfd72815002e8",
+            "queries_xyt": "ab7b2ddd13a51af92bf56605be2ad95e90d24c9e9f71958752d09f87eac45a69",
+            "tracks_XYZ": "4071194b7c276de9b9e15871f4cdeb3fc49a8a2efcf001df1243583110bc35a2",
+            "visibility": "ffa78d13edace4908abcc4e2727c8005344666b2823c2e469c7a6e87107876fd"
+          }
+        },
+        {
+          "average_jaccard": 1.7497302499198042e-05,
+          "average_pts_within_thresh": 0.00010432363509910744,
+          "historical_prepared_input_sha256": "b922266201192fbec5cb0ec890b739bd67741f316e3bb19dba7b9ed149626f93",
+          "historical_source_npz_sha256": "270fb145cdaea14cd3ab2ee75205c112697de33ea0b713eaddcf6432d3cb3a70",
+          "id": "pstudio/football_7.npz",
+          "occlusion_accuracy": 0.8516155419222904,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "0088f577d4caf2eb78b8826bb04c02bccc8ba3228e8a7a77928d11c7bd824771",
+            "images_jpeg_bytes": "925079f810beb5d00b5183b5d252c1f40f45bb27fc92d52ea4e07ccf1436fa7d",
+            "queries_xyt": "86ea377283107464ca81cc50a29ca83c641e4f37e37a8c6c2e3388d19f215488",
+            "tracks_XYZ": "b7f1c71a1298e907e12414bfd39cf9b0f9656365166123418727680e3cda4933",
+            "visibility": "8b66f58d7670322ed28d604e18e6540a900b2d8b3b79b050ad3bd5b5153d0c4a"
+          }
+        },
+        {
+          "average_jaccard": 0.14738902313964317,
+          "average_pts_within_thresh": 0.2768569674647023,
+          "historical_prepared_input_sha256": "5ee3d0999b2e334bd8773d4018ce688438aa63be7d134dcb9ee0438c36f73cd6",
+          "historical_source_npz_sha256": "ba03943b6f04cb943a4325626dbd4b577c88fe8d966652efca3c3d3b90ffe6da",
+          "id": "pstudio/softball_19.npz",
+          "occlusion_accuracy": 0.7047773279352226,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "d1b8c726612a903d386ffac3a71547856c13e792daffbacc59e1f323f51d964d",
+            "images_jpeg_bytes": "f46cf45d05f6173a6acc030a6f8f4064fcee71e8f81788803bcc42f3086e5c79",
+            "queries_xyt": "39c55ebfe8ed98f272f9806fba80c49c715e1d307fdb180b27ddfd64bd5a671d",
+            "tracks_XYZ": "c792f954bf5b53435a467c7a680ca2221e46a3b1d53fa13ce021f1458f7b7f6d",
+            "visibility": "102282f68d6db2f021c97c273568063471698cf11c4549f31fb259e6378e8b2a"
+          }
+        },
+        {
+          "average_jaccard": 0.0005678657074340528,
+          "average_pts_within_thresh": 0.003072783913905409,
+          "historical_prepared_input_sha256": "9ed6e58b6f52808298445fc6b530f3eb3aade987e48c9349c09c9303e5adcf1c",
+          "historical_source_npz_sha256": "356e7a2e36464de694b9740284981174da5df9a433c860c24467693d8963e022",
+          "id": "pstudio/basketball_20.npz",
+          "occlusion_accuracy": 0.7948048048048048,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "23d59f860e2b8a675be8c11406c78475220aedcc2242e67d531e21eb12c9153a",
+            "images_jpeg_bytes": "bb3914c6b772428ddc84f6117e8f4003c7dafa3e7a4b5a4234f8bd8dc570ecf4",
+            "queries_xyt": "7b4333715669f9796d72d7913a71bf4202610dd0837a1dbcaf17eb9c0ac80e3a",
+            "tracks_XYZ": "54f008322e80e0953d88dee659c47719d89cdb707db9970384ba23cf1a214fff",
+            "visibility": "9362e89c93dca3168349b2f8e31ded116d8c8fea756250c64353f4e9965d7986"
+          }
+        },
+        {
+          "average_jaccard": 0.008598504699511619,
+          "average_pts_within_thresh": 0.01647492754895934,
+          "historical_prepared_input_sha256": "14219553ff40ae29cb22e9a5d8ae1fbf5474f2a2bc30d0f43b5bce087e6de1fb",
+          "historical_source_npz_sha256": "b20abfcd3f5f5f9767836ccacb8cb244687f16885070e149ee756646b6e4b4c6",
+          "id": "pstudio/tennis_26.npz",
+          "occlusion_accuracy": 0.8419866284622731,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "176cbd204e68926e86b87c8ae977ade4fbd44dbc5b844febcda4f293e0b830a8",
+            "images_jpeg_bytes": "28e1ad0e642dc23c8e3f7ec76c443af33ee7b24fe3bf2c42e9c07e476995a850",
+            "queries_xyt": "6f86f714eaa24ad109155e14e9f50e9312d3a1a0a5ffcbd5c84cee5934084b0e",
+            "tracks_XYZ": "792df829c8e5472e0b7bff6b390e69e1501211c1d0e2341ab7dbaf869656d707",
+            "visibility": "e2a86ad12ebbad7b5b6ca51c53f6c59184c9c3259ef05a0687ab44e587cfd5ef"
+          }
+        },
+        {
+          "average_jaccard": 0.03264144731157745,
+          "average_pts_within_thresh": 0.06361315033514203,
+          "historical_prepared_input_sha256": "82ab5dc2c18b69b3613c5b07623873feb1f64a3a4e84c2814c84ed8d022ac43c",
+          "historical_source_npz_sha256": "6505f217c44f7cf1325c1ea40ee102b4a720f8ed08aa54d931937eb45b376e68",
+          "id": "pstudio/softball_14.npz",
+          "occlusion_accuracy": 0.7913289760348584,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "58a4c14b4f33ca8895344e5d90fc6195cf714f10f2a193b63de2a09385d7e019",
+            "images_jpeg_bytes": "d530291383ebc8e704eb182b7068bd918baea17aea0fb13e94461751dfff6419",
+            "queries_xyt": "0fdbb7d78c921560d9411d3cd88b640e860a055f299ec247918924783774a769",
+            "tracks_XYZ": "426cf864faacbb257a27c8b4913d56d0bc87fa9d550e85697768292b3ce7027e",
+            "visibility": "5a66c662c5ff6cd55d4f8d28c79b6d643ff0136820ab5a5c1204bc6309ebb416"
+          }
+        },
+        {
+          "average_jaccard": 0.0278032606750691,
+          "average_pts_within_thresh": 0.050055123108275146,
+          "historical_prepared_input_sha256": "fb6f848eecc877e4dea1a2afb81faa802544b0eff4267099330f9684a7a59e4e",
+          "historical_source_npz_sha256": "d720fed2467454d0b2261756165efaae066c4ed5440f3e70157e0efee3aea31c",
+          "id": "pstudio/boxes_5.npz",
+          "occlusion_accuracy": 0.9076867816091954,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "5e6045cbecdef919f58449b65c356a8a6853a1113476d9e3e547b2cd8b4bfbab",
+            "images_jpeg_bytes": "8c0d7ae9cd214d1945b8315861576c25c53612c6fe5f4a4d36643bef1a69c172",
+            "queries_xyt": "43d81d5069e3eaea6499a289f748d518699bc41593983b3883ff5f61bd9e3350",
+            "tracks_XYZ": "92f3c7f01e69fcc08bed75f77cd5569f12745e448a56161578d4700783961ebf",
+            "visibility": "6012ccf34cde1636474ce568ff6414ba41d85033192953f8066cab8acb56ae40"
+          }
+        },
+        {
+          "average_jaccard": 0.00117676084898898,
+          "average_pts_within_thresh": 0.0023104770017035774,
+          "historical_prepared_input_sha256": "956a29ca8e9f5570f27a1f94649bd1374d169dd6b5601a7c0f92ac12ade54896",
+          "historical_source_npz_sha256": "82803809911af6ae7449f616b4ddce88d2de6abc61fa7f6a5356920b54f5316d",
+          "id": "pstudio/boxes_27.npz",
+          "occlusion_accuracy": 0.9416161616161616,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "e38708e7d6aebc8ab846d42ee9c0b4f8ce9fed1dad8948c2944a8bef0a3f510e",
+            "images_jpeg_bytes": "9911751fd61751822d489b5a15de53edbdf60e1041685c57c1154295eb70ab84",
+            "queries_xyt": "06e7c3616c79ae0847241391fe1c086239a276eb400255ce6cde88747986d34d",
+            "tracks_XYZ": "3baf27bb2aa8c3c7438e8166583a2b84042e8fe4456687bf40c650739213ca0b",
+            "visibility": "826ab76b99b7d2bd3733e80723dc30e639db7a1525ea1fc543dd70f306b7a9c4"
+          }
+        }
+      ],
+      "pixel_query_policy": "preserve_border_extension",
+      "predictions_archive_sha256": "8f2901c8d22f2e98551834133a1952e765ed2be91e577d6f53f0c1ec9ca316cd",
+      "protocol": {
+        "aggregation": "official equal video within source; equal source Overall only with all 3",
+        "metric_resolution_short_side": 256,
+        "queries": "official queries_xyt, unchanged",
+        "scaling": "median",
+        "split": "minival",
+        "subsets": [
+          "pstudio"
+        ]
+      },
+      "source_manifest_sha256": "d70f137314aed2e1d700d797c4dc72c458caa78d045517a3b43cde07586b6bd1",
+      "source_receipt": "tapvid3d_101800_20261028/scores/pstudio_minival_cotracker3.json",
+      "source_receipt_sha256": "448eb07c53d2ad53d42fd82d82cd52d903e2a1113530b21203c72374156fef3e",
+      "summary": {
+        "average_jaccard": 0.05315930548375835,
+        "average_pts_within_thresh": 0.08177635657712176,
+        "occlusion_accuracy": 0.8376560555157514
+      }
+    },
+    "omega-tapip3d": {
+      "checkpoint_components": {
+        "geometry": {
+          "bytes": 4576706117,
+          "sha256": "c02da418b18bb01d0392598d3f6147366bcde1bb70fd08a5e3bf7925b0667934",
+          "source_commit": "48b23c8ce72c9a8fcf987f0d7f43d8e4870759f6"
+        },
+        "tracker": {
+          "bytes": 309417450,
+          "sha256": "3a9514d526559838e6158360af2b857da596d064b06a94fae7fd3b85134b2b1e",
+          "source_commit": "4cb7e69a1687f67d56ec3e506768f51f2c581b46"
+        }
+      },
+      "coordinates": "per_frame_camera",
+      "input_condition": "rgb_only",
+      "method": "VGGT-Omega-1B-512+TAPIP3D",
+      "official_scorer": {
+        "commit": "730cda1c730877cfedbe01bf87fb1cadb78a565d",
+        "repository": "https://github.com/google-deepmind/tapnet",
+        "sha256": {
+          "tapnet/tapvid3d/evaluation/evaluate_model.py": "13763ad46d4ffb2bb014c61c6ec7f908a2e6e278cfaa91d9c6849f5c176eaa38",
+          "tapnet/tapvid3d/evaluation/metrics.py": "f83836ce6e6abc91c1902d9069eb63f9059d7f1e9dc220278bec386a319fbd30",
+          "tapnet/tapvid3d/splits/tapvid3d_splits.py": "d2b9e5b9fd8a8442038cd8c56938d20b9264dca6cbbc33ff4c4e1f4f02ff94df"
+        }
+      },
+      "per_video": [
+        {
+          "average_jaccard": 0.05439235614041003,
+          "average_pts_within_thresh": 0.09374675212194698,
+          "historical_prepared_input_sha256": "618cd35757272d8373fb768bb7dbe5940f583d8a46eabbe93175a05e2543aaa1",
+          "historical_source_npz_sha256": "67c5e9b90a7a3902c9224c8198a98e6c1e6dc68b118d20db99ea3a9724aff2f2",
+          "id": "pstudio/basketball_5.npz",
+          "occlusion_accuracy": 0.8148333333333333,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "5e6045cbecdef919f58449b65c356a8a6853a1113476d9e3e547b2cd8b4bfbab",
+            "images_jpeg_bytes": "5f4a6f4f2dc340bdaa55564757250e9b0ecd471297bc705ff63b73fda0cfc48b",
+            "queries_xyt": "d7346267cbcd6a23ee040d4d4a89067081ddd0c1e7b3a9e9d172a226746c3f6c",
+            "tracks_XYZ": "6c4d13759a478169117df21eacc9a12926ed69350092cd86aaccda150162c92c",
+            "visibility": "a23e12c2e9c435e8b1988a5c01cd58d66b91c0b4adc3a45065e4bb8cd26535c8"
+          }
+        },
+        {
+          "average_jaccard": 0.09033681808976146,
+          "average_pts_within_thresh": 0.14208182577233508,
+          "historical_prepared_input_sha256": "bc8f4457b50877b152ed0c3b07d33825679490fd7461c3ffa6fcd91cbc70d76d",
+          "historical_source_npz_sha256": "2c79332dd2cba8629bc36f514da87e5333610b9f9c930f26b1de039774ba000c",
+          "id": "pstudio/softball_25.npz",
+          "occlusion_accuracy": 0.8340516273849607,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "ae0f0e8b15ea4727793f84fa01777595e30a18d7c7b6cccb84babaec36b4730b",
+            "images_jpeg_bytes": "717674bcd6283f8b0a1502c7141f2e8d9a4dd3bee3d31e8063f9f6b52ef1d060",
+            "queries_xyt": "75b3ea1584ed78f32a6cf933a06bbb7c97981cf0d923daa0d2b67fae4a1c889e",
+            "tracks_XYZ": "fcd718489f36b5d5b085e205bee4e9968fddfcede83d1b04efdfa49571b466fa",
+            "visibility": "8338e9f7b231d3bb81d6563985792d3fa12856253953923f00480d55ee21f005"
+          }
+        },
+        {
+          "average_jaccard": 2.1945766524476387e-05,
+          "average_pts_within_thresh": 4.365263416364282e-05,
+          "historical_prepared_input_sha256": "ec999c4123b57af7c55e7c26d7f78e5a69b007a41393e3032b85bdd733120420",
+          "historical_source_npz_sha256": "a3f64ed2016726fb9a6d39bd32d284f8c42318cbd13f195178f796916e913ab0",
+          "id": "pstudio/boxes_22.npz",
+          "occlusion_accuracy": 0.9012304250559284,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "8235907237666062fe813b01eda525d1896c21c7b4c5b2488bd16ccd3855f0bb",
+            "images_jpeg_bytes": "113c4d0c65045a9447cad0d066aa62ba2c17fd903c61c928d2f97671c8387f4f",
+            "queries_xyt": "16bc8e89dfd84159db7e4a981b817482df243c4370ebd47d81dbf982f0795090",
+            "tracks_XYZ": "ae6ab9bcf227d033b7bb2e724d55c952ee5b6791345f60a3382106a0fac170ac",
+            "visibility": "47dd43854387f7cf1880e68301ab5212165e844d9befef33aebcca14b5b03a62"
+          }
+        },
+        {
+          "average_jaccard": 0.27255517728384493,
+          "average_pts_within_thresh": 0.36425297891842345,
+          "historical_prepared_input_sha256": "022148b7d8d97ca3bab8c2302c24a0e11a89f297404513081043fa8a41890ef8",
+          "historical_source_npz_sha256": "35c7ff983bb963d45aa310a1597d41b6e839c3ef2c6b502cabf37ad50995e35c",
+          "id": "pstudio/boxes_19.npz",
+          "occlusion_accuracy": 0.8651572327044025,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "d1b8c726612a903d386ffac3a71547856c13e792daffbacc59e1f323f51d964d",
+            "images_jpeg_bytes": "9a46f530826cf7ce58e45d4858cf779701ff3ae873c177c29d3bf68cc136d068",
+            "queries_xyt": "9308ae1b5d1429fac4d75367df8cb33a14a6be2ae2d69d6d524411bf5b1bde27",
+            "tracks_XYZ": "53c2676636f99660693ec0ae777ad7bfc68b2fb10510b8fce943f8fce200e037",
+            "visibility": "25797f7626789f3c641b23ac099cb675381381838bfc1cb1eb56d409065740e7"
+          }
+        },
+        {
+          "average_jaccard": 0.007700558615065922,
+          "average_pts_within_thresh": 0.014896123674607053,
+          "historical_prepared_input_sha256": "24a2f7ff929331dfa3a19342dfeaaad83e694c303b88ff7036f03046523dd5e9",
+          "historical_source_npz_sha256": "4e6982a0a135315637542d94db291121effbd34489b5bf46c1e9052e3cb7e08d",
+          "id": "pstudio/juggle_8.npz",
+          "occlusion_accuracy": 0.9288888888888889,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "54676d9ae718c412e30ac9293b223d97014c05f7e6b947b1f44003d5aede5f6f",
+            "images_jpeg_bytes": "0ee6481a69783ebccb2f3e5af4b9bbd6414bd83220a72d91b2386e3184c8c176",
+            "queries_xyt": "5b4c6c3826ea22ff8fd7876aaa5954e9176a4c2a75797efd557cd54813b04eb4",
+            "tracks_XYZ": "0a1cad1f4e06f37bd041577037d0d6fd272201c138ac45d2bf98128f901a42d1",
+            "visibility": "c72ecaa1be54760c2909cefb87ad65fb898e121a5818543b23054c3eb79e8cb9"
+          }
+        },
+        {
+          "average_jaccard": 1.2168040641255741e-05,
+          "average_pts_within_thresh": 3.322121174369835e-05,
+          "historical_prepared_input_sha256": "b0a630d674f5b77c16fbb1aaa1f9fbdb9e437d53ae9ba2658609c3472cd3e1c1",
+          "historical_source_npz_sha256": "9f256269ed3c14ca7ffde53d3d4ef231baa902a45b133ae0cbc542e92f66b88a",
+          "id": "pstudio/boxes_12.npz",
+          "occlusion_accuracy": 0.8878260869565218,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "7b7afc6faa7e330895e07488d5fa17d59932b6855120afa812ceb82867614f55",
+            "images_jpeg_bytes": "411f24c0dbfd6438f48df9a14835f67d0e972b44880c1dc70f364e5527fbe09b",
+            "queries_xyt": "a1f2bc056a202394b410c8fb217d785b473f25ca9dfc404246e112673d7b329f",
+            "tracks_XYZ": "b8c0b529819ad880a42d3790df0740121684e16e73f25407fb9290d63e2ee29e",
+            "visibility": "01c48bc606d2ebad70c73a56efe56d6b3bd68f8a4e1c69fdcedb4e7b83f906fb"
+          }
+        },
+        {
+          "average_jaccard": 0.22912399893935,
+          "average_pts_within_thresh": 0.2968238469932801,
+          "historical_prepared_input_sha256": "7dfc98e31c983f64337fa1bf1b232be7927c422912fd40e62afd802673325e39",
+          "historical_source_npz_sha256": "8d5e83ab51a091802ec26858380fcd4701a2a0c09d90fb23084ca3f93d67df13",
+          "id": "pstudio/boxes_6.npz",
+          "occlusion_accuracy": 0.8956543209876543,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "010c7e9d5203214a89a14a9c34f2a81abd067d008ed877ccd8215ed889658706",
+            "images_jpeg_bytes": "fbd58acbbd8d8d43c2c33905ae4d487065e0e021d081dd5119fd34ba05b1d895",
+            "queries_xyt": "e8c840e7617e1a48c0265278c13bf2d11e7c4bcd0c4a37130bd77071d468ebcd",
+            "tracks_XYZ": "fd19835dfcdd81d7dec08d67b35dd947079582e1177e3dfd91aec465939a300a",
+            "visibility": "ca4d8003ff4a412a677ba7c767301d9440d41b87dd2a833b6d08cf222f04f6dd"
+          }
+        },
+        {
+          "average_jaccard": 5.540780141843972e-05,
+          "average_pts_within_thresh": 0.0001098659635245001,
+          "historical_prepared_input_sha256": "af1755a56ddefdfb8ca662ef2ab21bd5d6c2fe19909fc396c22b63694ef5b463",
+          "historical_source_npz_sha256": "8bacbf61a4f54e3cc156bb7d517a4503c0f85f77d1880b8cb96e019327a56353",
+          "id": "pstudio/basketball_29.npz",
+          "occlusion_accuracy": 0.8857817109144542,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "20e693a0dae1b508ffd7907ce63a329f8f0c6f2d8446d7b3d6ad6225dce04d96",
+            "images_jpeg_bytes": "4569f3a2a3281dd8d35924c01751b05f60af84b327c151cc02c6ecfd1a662e36",
+            "queries_xyt": "cc596534e2afce660bbd6766c3c193d8b8e6d9c5daafda425adba25ff6466397",
+            "tracks_XYZ": "c44dc09ea6ce50b16c52832807277c1f716b99eb27812ad47bce22e2358d2ad4",
+            "visibility": "80436841a0d4fe4c3131dc9cc34d8e699a54dc3ad2bb67f15632d7e07b347cf8"
+          }
+        },
+        {
+          "average_jaccard": 0.01900705062287231,
+          "average_pts_within_thresh": 0.03824627847035927,
+          "historical_prepared_input_sha256": "ca5cf7e2f44f8d5051d8052f50a57cf9d06d8dc3868e5bb3bdba1c208611c337",
+          "historical_source_npz_sha256": "a8eacc12548499e954be8214c2c81df027c28efa7505cc86ae538970c5c3f7da",
+          "id": "pstudio/tennis_28.npz",
+          "occlusion_accuracy": 0.8035204081632653,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "845177ad184b3f28f3c5149c2482aeb52d69d8237bfb53ae9698f61cd97f1c1c",
+            "images_jpeg_bytes": "6d33e741ce26cf28ba3055bbd7409e6a880de54eceada1a46c601a39259c77ed",
+            "queries_xyt": "c859681f92b8fe6325730237c3a744365940a7b2e6bc6d773280d69addf4218d",
+            "tracks_XYZ": "7fc5752b577bd54b7197f14cd349f7a4e080fd52d8a5cb9cfc8c33fba3b93633",
+            "visibility": "da9bb6f42d99fa2b0cb13106284f1d5255eeb13527a22095d517c826320ce3ce"
+          }
+        },
+        {
+          "average_jaccard": 0.03048241150949977,
+          "average_pts_within_thresh": 0.05947272626992445,
+          "historical_prepared_input_sha256": "bb695d30bb303f0a8a32b1b79bf271e644ceecab6c451a38e34f7eb609e053d3",
+          "historical_source_npz_sha256": "a7ab06f78d6f55c78fff3dcc6f4c721b34b308e5b82f6e45e7d70c730f9928fe",
+          "id": "pstudio/tennis_22.npz",
+          "occlusion_accuracy": 0.8106631762652705,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "8235907237666062fe813b01eda525d1896c21c7b4c5b2488bd16ccd3855f0bb",
+            "images_jpeg_bytes": "f7aabdf733f4d9cbabed0b6bead1b2cef05cb5ba7d9268482e0df9aa04be4b43",
+            "queries_xyt": "2eed09d1245484df7368e69e32e0f67d2f33b9fad62b9eb3ea7fe1308bf95513",
+            "tracks_XYZ": "6d9caa92ebc9787d84eeaeb4c7b2bec07e553e5e5516394b5e791207ebfb8db7",
+            "visibility": "5d01d049fae150632d7c3678b033f2cf82194598898b4a4c7f50e73c536ce041"
+          }
+        },
+        {
+          "average_jaccard": 0.031173880345868377,
+          "average_pts_within_thresh": 0.05702893784939165,
+          "historical_prepared_input_sha256": "0cc9e02596ffbb05c9e77e4d2c78c6f4250873965c260e2b9cde9ec508541f3f",
+          "historical_source_npz_sha256": "173fb64fccf222215a4a36d10697fe79db54e11998de89c09c12acbb40430041",
+          "id": "pstudio/basketball_9.npz",
+          "occlusion_accuracy": 0.8767295597484277,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "2ce219682a559daff1e827f7d16061f122c11acb0a659505fc01a08067519132",
+            "images_jpeg_bytes": "38b6c2e9fd6425e85ce8671238e89b1c566e4d16852bdd22fc1bc49f23829ee6",
+            "queries_xyt": "df39a9f55ed5097f96c8d996ad782bb2c094660e77437cf3d932e0e7be3d8415",
+            "tracks_XYZ": "10ebcafe78fa4fdf0ea93e2eab5c663b1359ceec03e045587fb6c3a3587b002d",
+            "visibility": "e0b03016343b4be94e6aca2b3ed4ce6c534edfc05999bb13cc6f5f9057f223e1"
+          }
+        },
+        {
+          "average_jaccard": 0.14513221826172779,
+          "average_pts_within_thresh": 0.21672669857403665,
+          "historical_prepared_input_sha256": "94b64e060e366ab7a828cd8c6b1efacebebdd88a26840b6e180c500df1efce20",
+          "historical_source_npz_sha256": "14525cea8acbaafe779770cfd4975d6728803d5bb2304cdb1c84f3c7aa6fac53",
+          "id": "pstudio/basketball_24.npz",
+          "occlusion_accuracy": 0.8442971887550201,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "3ffba9118f2697b140dd60c8c35ae4cfdaebd19450316e1c736d52358b1647a8",
+            "images_jpeg_bytes": "a9cd776f3aa01e2f66803355343b334eeacb0b48758922cb02c02dcc773f9fd3",
+            "queries_xyt": "dff911da4867ce523ec0acba868b35836d7656300b7cb7b703a3549dd9f96082",
+            "tracks_XYZ": "b20d0534bc33e8507bbe618b3db4d053cd75bfc085871411189be6e521be086c",
+            "visibility": "d2d00e1a91ac61c5ac06ff16653f66aa94677b8b19e4737d218098b4a5dc45b9"
+          }
+        },
+        {
+          "average_jaccard": 0.04869167743374948,
+          "average_pts_within_thresh": 0.08365451715067904,
+          "historical_prepared_input_sha256": "7e7b3eb21e09c6168ec5af2c480dd80201ab2c720f9bf5c5f649c7efb4d96cd9",
+          "historical_source_npz_sha256": "01f9e525e54d27c445eea0bb75b470c6924fc026fcb35e213ee8c399e0987f35",
+          "id": "pstudio/football_3.npz",
+          "occlusion_accuracy": 0.8624318658280923,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "ce8665e8ae841f38e3db45145c9e90f7093272547dd897d6a0d12e5252f66b46",
+            "images_jpeg_bytes": "730bbd59f81e81e890dc6f1d09a8222479dcd78cc531e65bb4d6c753ff84d6cb",
+            "queries_xyt": "d073fa0ed7b2ae4e7e770339a868c85f687dde4f5b9f0141663be957fcb3fee2",
+            "tracks_XYZ": "ee6a2a504e10fbdd71833cb1919a97a005b4402239b0d1bab3d6f2554709daa4",
+            "visibility": "c425fbb4cd07813563405c12bd5b9dac8b89c71c5dc58ed7bd0c39795a2b6cde"
+          }
+        },
+        {
+          "average_jaccard": 0.038980920196981426,
+          "average_pts_within_thresh": 0.07712027103331451,
+          "historical_prepared_input_sha256": "b8b451d38dc32518392e92bcf6d9f5143cb234e6f206cd986d03ab62cb335288",
+          "historical_source_npz_sha256": "a6330843263dd7ae44a8367be7f69a2129892e5668bbc63b1275a8650eade2e8",
+          "id": "pstudio/tennis_17.npz",
+          "occlusion_accuracy": 0.7823161189358372,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "7cd539f9a329abc20723a9eded772391aaac757c6c48e724b6a6846a5c0b90ac",
+            "images_jpeg_bytes": "b6f4d751133ad4753cd846e1b66c290887dbe03965dc543110dd2aa74fe7a570",
+            "queries_xyt": "38c0e0fb03ad96627dce46e634f1ea63ca1749b31192e31c9880fe4153e6788c",
+            "tracks_XYZ": "3f2e17ee3ae9533ef1fe4ba5af5758f7dcc37a9d0504186533eb54f16b4600ae",
+            "visibility": "30f234c9ae998893e023fa88f0d23640e1afb0f09cfeb4ed586ac5b2b10e1c14"
+          }
+        },
+        {
+          "average_jaccard": 0.00020468934369992825,
+          "average_pts_within_thresh": 0.0024113970238284098,
+          "historical_prepared_input_sha256": "b288f0bc88ac76f00634dbfbbf5bf0bde67d0851ff61e9111c514dc1eacff682",
+          "historical_source_npz_sha256": "2ce115fe007306f91c6c4af86821e8659f6190451702f0ec7d249facaa252613",
+          "id": "pstudio/softball_21.npz",
+          "occlusion_accuracy": 0.8084429065743944,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "1dc6f732dfcf21bfec489f1be784cce5da275d7e74a0557bccc4e51f77078f99",
+            "images_jpeg_bytes": "4a871f96d3f74726b05e78a1c2fd9e795234ed03f4d5bdf7c58f42e3e2b9189f",
+            "queries_xyt": "fedc32410a12d927f6a5d5e8e243ce36525933d850eed47bf18fa70d184ccad5",
+            "tracks_XYZ": "ec13eaeb39b01c4e960364e5c808b73971d87ae8ff150042c79a9f5dd9b760b4",
+            "visibility": "9de7b62a44cf211cc9447a628901f6646f71717cbc86c8bfe13030873738eb7d"
+          }
+        },
+        {
+          "average_jaccard": 0.09793599994041094,
+          "average_pts_within_thresh": 0.1678540295187423,
+          "historical_prepared_input_sha256": "3bd36c663636247e6bdfebef7c95cc616d9c0a196c5f6721b55fba00ba29979d",
+          "historical_source_npz_sha256": "05f68fc6da10925c31e34ecee40e5cce4a3ea2ae33fadfc0dc6008c5bb71d510",
+          "id": "pstudio/tennis_23.npz",
+          "occlusion_accuracy": 0.7953072625698324,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "9bb4e612889cf92a81f8492e3772adf27f31a7c52016cb6b0015f64ca9bb8eb5",
+            "images_jpeg_bytes": "1b2ba73236394ef31e64663636fd9ba5e4830563d1f01e9d07a7dea5501e4768",
+            "queries_xyt": "d49eebfa399e792437ca094f523dda30b38fe58de8f5f244ace5e74aef9c286a",
+            "tracks_XYZ": "453a1f1aeb3971e81421c8f325474a37398f0b52afbfdd5b490d95078708be37",
+            "visibility": "8741e9efaa64a79fe3b3bd87df6cf0e2196b98d2eada9b9f577ff73079618fa3"
+          }
+        },
+        {
+          "average_jaccard": 0.03871110877947219,
+          "average_pts_within_thresh": 0.06659550085555957,
+          "historical_prepared_input_sha256": "2f235686d9fff4c97e59630a41d3bfb1619f49650fc365dc92b02e39e1c8dd2b",
+          "historical_source_npz_sha256": "1307b9a35e7a9a0842a16ae6234346cd4ef120be7353713a9bfa8b6991db390b",
+          "id": "pstudio/juggle_5.npz",
+          "occlusion_accuracy": 0.9362834417932032,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "5e6045cbecdef919f58449b65c356a8a6853a1113476d9e3e547b2cd8b4bfbab",
+            "images_jpeg_bytes": "5c9fe98654fa981a5942b1c6a5c5add8c9ec605195f2720f155a7fb6c1d7bd17",
+            "queries_xyt": "0d89b4e2bf2c7bf7248bc3ccdcd82ce6c46d5cbf30c368860bab737bf854a42a",
+            "tracks_XYZ": "f5a43c7590896695bd681791ea83e6d3e7b23dc417c16fc7ccaa0fb5653a612b",
+            "visibility": "0a60fe65a834603d0f9c80002d24353a22465c46e5524635fe1280a75b90cdcd"
+          }
+        },
+        {
+          "average_jaccard": 0.00023598847016357535,
+          "average_pts_within_thresh": 0.0010191725529767911,
+          "historical_prepared_input_sha256": "4d71d3e043fa90cab5cba37e70055bea128476770f7838193cc65cc83ee35875",
+          "historical_source_npz_sha256": "58c9f020518c3d6296e0f4aec82cf7a1856a60887c63ea1ec49add7ebb44524f",
+          "id": "pstudio/football_1.npz",
+          "occlusion_accuracy": 0.8100478468899521,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "4851e3b442891bdcaf2f092ffeb7dcf6c433e726684e621afd3781750433dfc7",
+            "images_jpeg_bytes": "9204e27dd62eb4119a8a89012b52e87b1787febf33e42e8af6aefc107afd7cf1",
+            "queries_xyt": "08859497d1af90129fd8ed1c223c3a4d5e52ca6f2e7c4cee9fc3bb206b0dc509",
+            "tracks_XYZ": "8f0a0d0bfada60e2053de61d8e7ecdc96fd479610967d64b6ca069dfd586f1b4",
+            "visibility": "9cf6691718cef9851785ffffdaa470e155a184a5508f34de1e469d9d8a040708"
+          }
+        },
+        {
+          "average_jaccard": 0.010117710480089748,
+          "average_pts_within_thresh": 0.021242001928302216,
+          "historical_prepared_input_sha256": "82a0e20594d3329e640a031a737360a5086f925b94e2544e60a2434fb8174eb6",
+          "historical_source_npz_sha256": "09b6785c201860ef8ad2f7d6a9a50cb79f521226a26309a46d07460e0519da17",
+          "id": "pstudio/tennis_5.npz",
+          "occlusion_accuracy": 0.7949781659388646,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "5e6045cbecdef919f58449b65c356a8a6853a1113476d9e3e547b2cd8b4bfbab",
+            "images_jpeg_bytes": "81216b06eeb293378d9c43220e6ef8154b60ddcd61b983b1830939bed1a7e28b",
+            "queries_xyt": "669da4c0ea2d828edc6fad706c26c515696dc6b14b44eaf678514db373240dc3",
+            "tracks_XYZ": "af4b688ef4849c6276fa57648b2e6e581a7764053f4ae1e5fead023b42141a37",
+            "visibility": "f385faf9c947275b179b8f2e3d11f484ce9b263a7186633605d05ca762328883"
+          }
+        },
+        {
+          "average_jaccard": 0.012422585193177117,
+          "average_pts_within_thresh": 0.026872770511296072,
+          "historical_prepared_input_sha256": "74cd563647cf042a3e511a2ae6cb3183e3fb1c9ad6f538f42b7d76025d9f26b0",
+          "historical_source_npz_sha256": "ec6e8d5e3539f6d5ce8009068587856062b73fe399be33890cf6136170a7901d",
+          "id": "pstudio/basketball_6.npz",
+          "occlusion_accuracy": 0.8514285714285714,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "010c7e9d5203214a89a14a9c34f2a81abd067d008ed877ccd8215ed889658706",
+            "images_jpeg_bytes": "752ef861026ea6240c078e5b9d33309dfc871fd4fb94816d3fa24cf03121fb82",
+            "queries_xyt": "6a6af662168f2f60d3efa99c6d36899c2a777dcf9e3d7771cb56f8c05a51a83c",
+            "tracks_XYZ": "51867945363dd769552542b24a4afb197d91aa7727b1cfd25c9e6ed99de66b8e",
+            "visibility": "7f24458130b729b31dba6b6c653b8812ff6c8bbbc53f0dae34ea0d5b4857bae4"
+          }
+        },
+        {
+          "average_jaccard": 7.028230057397211e-05,
+          "average_pts_within_thresh": 0.00018671957054498773,
+          "historical_prepared_input_sha256": "321766fd44e36cb868ef33d6b9163903f0fd0f012cdbc9ab28238482ad31b449",
+          "historical_source_npz_sha256": "4ed7a31c5d34757076e6cf2d3909d44a5811b53335f79f5b6457296b59eac86f",
+          "id": "pstudio/basketball_14.npz",
+          "occlusion_accuracy": 0.7825850340136055,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "58a4c14b4f33ca8895344e5d90fc6195cf714f10f2a193b63de2a09385d7e019",
+            "images_jpeg_bytes": "0fb79fe68326b373698a8ad3e208623f02fbd82abbc0c34fa8d957b1c5e00faf",
+            "queries_xyt": "694ed110ecfa8f723ba6d8998740a085de656b53d6be9b848934251962300d95",
+            "tracks_XYZ": "8efeaff24db368f61f2694fe67e1bde020cec918cf8f53d53224168cfea51dd3",
+            "visibility": "87ba33049d318590f530cdb62c2355ddfdae56845d6010c8d4aa3050b6f359dd"
+          }
+        },
+        {
+          "average_jaccard": 2.1531770126822124e-05,
+          "average_pts_within_thresh": 0.00018453427065026363,
+          "historical_prepared_input_sha256": "e263ce1db6ac86e4a9d55a8ce8faa27c912246b91689413ca1959a6be12af90e",
+          "historical_source_npz_sha256": "bae0c267cfa6c7e5514d23fd228137caf6c7266e4c7c2e0012f8f8464b5350a8",
+          "id": "pstudio/football_21.npz",
+          "occlusion_accuracy": 0.8669268292682927,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "1dc6f732dfcf21bfec489f1be784cce5da275d7e74a0557bccc4e51f77078f99",
+            "images_jpeg_bytes": "1c4799b17b0ede6e0556cb2303b7556668376d590f311fe9a85b65ff544945c7",
+            "queries_xyt": "942766e65268042b86a9e185e5d55d9f7bbd1b3734e3ab22e40cdd5d1df3bcf4",
+            "tracks_XYZ": "90623e42878961b134448790fe9ae0bab47d13a13c6232daea368f1fc4f3a87a",
+            "visibility": "ee0b982273e52d3f253c0804e8c7dfd920e84bae07c63fda8e49074942fe8807"
+          }
+        },
+        {
+          "average_jaccard": 0.21600563190841435,
+          "average_pts_within_thresh": 0.28180448295347527,
+          "historical_prepared_input_sha256": "a49f52203f85c6441ebd57199f9944d6e913f4a0075d1650ff73b69776989c50",
+          "historical_source_npz_sha256": "9e6c525481b1a9ce6fb985bfc7bff98aa04857ef1ef1d4352a90f8c823e91357",
+          "id": "pstudio/football_19.npz",
+          "occlusion_accuracy": 0.8672189349112426,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "d1b8c726612a903d386ffac3a71547856c13e792daffbacc59e1f323f51d964d",
+            "images_jpeg_bytes": "b2259d9b77d7d9d9189051d5428a882717e7585365321aa01483733aad285547",
+            "queries_xyt": "198b3a2a52d6229dc84b0f75bf5284a08b942464d513aa47ee739989ae1c5fad",
+            "tracks_XYZ": "7fade47d4f78129471840e8396d20174da6718f1163c69b17abe81f5d19b8386",
+            "visibility": "f1d4dca4bbb9d223b036b3a470c0e6b26c3364c368d601fe0d837dd794be3871"
+          }
+        },
+        {
+          "average_jaccard": 0.13134051163770882,
+          "average_pts_within_thresh": 0.18368440732892932,
+          "historical_prepared_input_sha256": "38d617473eb1eda0b6a53a0264bb059cbb2feb01c0db9df71ae4dfd7328f7713",
+          "historical_source_npz_sha256": "a21bb90ae8b0bb0837cd5dfbf9b8d793e50538c9b5dcf5e10504c3f6fec322a0",
+          "id": "pstudio/basketball_4.npz",
+          "occlusion_accuracy": 0.8685074626865672,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "857a425754c4dbf55c1ff83412d260d7486e48094c8ce0c06fc9714c4a3c0697",
+            "images_jpeg_bytes": "71558073f53a6bd4cb3254c989771c022faf97ce6ebea45d92e9916d9ce0c8f1",
+            "queries_xyt": "e3eeee3b201be1daf260a2cdade5dd7d54215e7832b060ad505ba9f617eafa5a",
+            "tracks_XYZ": "2fe811e1a66e50fa9b0c24fb8e60e163d809a4755adf64e8d2b2e3651213bdf1",
+            "visibility": "246a3c2baa580e2663352b981b86d62b2c5a42937bd432808aeffcf5278cf78d"
+          }
+        },
+        {
+          "average_jaccard": 0.0022629361187245568,
+          "average_pts_within_thresh": 0.004881280145734573,
+          "historical_prepared_input_sha256": "d6a875b7459082212405bb27115fbb2e62a5d8fb7aced2d976eb3fabfdce0043",
+          "historical_source_npz_sha256": "ae888ce47fc8f73145b69c8ba2cbc3232d6d84cb80d432c5325ae6563fbbd124",
+          "id": "pstudio/basketball_3.npz",
+          "occlusion_accuracy": 0.9006737588652483,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "ce8665e8ae841f38e3db45145c9e90f7093272547dd897d6a0d12e5252f66b46",
+            "images_jpeg_bytes": "19a60e55d9e6e3a9f40d4bd0b20ac262625f50eda52ebec106f6bd32d18d4afb",
+            "queries_xyt": "51f07b47f731ac25ba5542a709d671d3be252cd2f1a899caff29a29730a2106a",
+            "tracks_XYZ": "4c6f6525eb57b511988a3a3cf0d2e1f6ae4e8258b4951e24ea508994cc8540bd",
+            "visibility": "85de14d7392c9bb21981456eb96c04a8015ea5bd8e41d56e96c1018306679433"
+          }
+        },
+        {
+          "average_jaccard": 0.04516090195751495,
+          "average_pts_within_thresh": 0.08269511563280109,
+          "historical_prepared_input_sha256": "4d91a3114f52de6243480e6a2181e661058795db1c7ed49beddc8dce59985e04",
+          "historical_source_npz_sha256": "85f4e9d1d8c3acabc51726aff7ebb305cf1dcc4d8d04985e5fb74d0d70ec3160",
+          "id": "pstudio/softball_2.npz",
+          "occlusion_accuracy": 0.8160215053763441,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "89f45e963298132623aa6a41503c1cfa4910cbd3c2f067bb8ddc356cf0139968",
+            "images_jpeg_bytes": "0f87ba601ab0f37a80687f41889d895b3bb2f5ba393209edccaacbdefabefe04",
+            "queries_xyt": "c8e0c29ed86cb0e68c0e9ca86fabab93af84d93e176e748c04d58058a291c1d7",
+            "tracks_XYZ": "3f982bd5995cd5bf08b4e5099aa7a1f450bea63fea21deb0248c0822ab098eab",
+            "visibility": "9c978a1ee3e357b40825d1826cf82ff32246d31b8d2a41e8009e0906b702fe66"
+          }
+        },
+        {
+          "average_jaccard": 7.062530559026457e-05,
+          "average_pts_within_thresh": 0.0001456541833562085,
+          "historical_prepared_input_sha256": "93717276acf1d1432249e9320643edb9da5c79aa8ebcd842eb9d33b518d6b9cf",
+          "historical_source_npz_sha256": "3660b0a983fe6e4510a6e32cdfc9682e96d6c44ac558bff557d7667e9235b27d",
+          "id": "pstudio/boxes_11.npz",
+          "occlusion_accuracy": 0.892512077294686,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "de1778df994c9cd1469b7d18c35d5a3a98260ded6580383d1b5bba44174b8f30",
+            "images_jpeg_bytes": "32ff3d9ac7fd5e98106a23133282ed85243a6c662d583ca5406e0356c1b6a372",
+            "queries_xyt": "688ed503bc7fd319b4ff37ec7932cbd669c91c9511b32f3c2f20638210ed1747",
+            "tracks_XYZ": "a9da12023712991c929e92f1e1800c13c9c8591a24a1b95168bea2c98f7fc3d2",
+            "visibility": "8783dde392237c55aa987061cf2a2893b7147cbdbbdf1f6be18e87b76f8a3f42"
+          }
+        },
+        {
+          "average_jaccard": 0.1593832857662631,
+          "average_pts_within_thresh": 0.21426140874891303,
+          "historical_prepared_input_sha256": "4619f54ea5962b436f497e44d778e0013c2ec65961af5e8d1307cd5af5696a8b",
+          "historical_source_npz_sha256": "e036d7cc4ffc1c4a963079545e19eecc50622e3eac6b141454da58b873698d22",
+          "id": "pstudio/juggle_4.npz",
+          "occlusion_accuracy": 0.8646579330422125,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "857a425754c4dbf55c1ff83412d260d7486e48094c8ce0c06fc9714c4a3c0697",
+            "images_jpeg_bytes": "f3db024b7061aa4602350e963216075ef2c9f06b941d842f79b41a68da07a594",
+            "queries_xyt": "34bb2b6f3af313dfb26b33947075a913f6f136c6149286fc9c1f99d8deb24267",
+            "tracks_XYZ": "0c96f4537b3f8513e9543bbf9204cf45c9eac9f7b394942215eb70a4e981d161",
+            "visibility": "9d2760fb40e106096e98394b6e3c1ff4339d38d99b8e7cd5332b86fb71b2c41e"
+          }
+        },
+        {
+          "average_jaccard": 0.08186971372433392,
+          "average_pts_within_thresh": 0.13400286139086037,
+          "historical_prepared_input_sha256": "304d1db6b4a139d58d59d01502e3e45c89df818500d5151487a9d7de0738f8c1",
+          "historical_source_npz_sha256": "e332633eb49411ef0915a19efd277b714ba524dee24b6e9282a71d5089f73ff6",
+          "id": "pstudio/softball_23.npz",
+          "occlusion_accuracy": 0.8597324414715719,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "9bb4e612889cf92a81f8492e3772adf27f31a7c52016cb6b0015f64ca9bb8eb5",
+            "images_jpeg_bytes": "e7ffd86ca817be0661ba1a394f03e3c7c77c1bc76a7c15cf4419937d06c06237",
+            "queries_xyt": "875aa5bd968bf73039b8a4f23e166bed908a3b51b1428d710a51c04f2c388a0e",
+            "tracks_XYZ": "8e7056698c9b4602b2b99dbb704d05dea3fa9ebc297201b4fcfe93dd0304db17",
+            "visibility": "e92a2b696b4f0b02bb945afe3af3e4efe65fe32ee6669cf4d88afeff13419f76"
+          }
+        },
+        {
+          "average_jaccard": 0.13466774500828002,
+          "average_pts_within_thresh": 0.19262559200709325,
+          "historical_prepared_input_sha256": "d0e45275e63ba17dafb25ad65c093f3fe2e02df381869171668a35ce7837f024",
+          "historical_source_npz_sha256": "86267d0a78af4fbc49f58dbe44e25256ff28deea0b81492bb2a93b0f2cb56384",
+          "id": "pstudio/juggle_7.npz",
+          "occlusion_accuracy": 0.8514507772020725,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "0088f577d4caf2eb78b8826bb04c02bccc8ba3228e8a7a77928d11c7bd824771",
+            "images_jpeg_bytes": "beb09343d30b46317ff02aa42cdaae1c8718e9dbddeb982f1478e0a270c4a55a",
+            "queries_xyt": "b6a7fde3f78f347c5becb378ff533193bd6c4f6bc1f6e92d4024967495909d8f",
+            "tracks_XYZ": "a9654ef18ffd0e894572d1eacff0c270c95caed465f2b769c42414a533298fa8",
+            "visibility": "3bd143a80e585f70c8594e57a96568ccc9565589514de7b9f4da464712d0ab32"
+          }
+        },
+        {
+          "average_jaccard": 0.15969859774537448,
+          "average_pts_within_thresh": 0.22936137916079366,
+          "historical_prepared_input_sha256": "db22eb680afacade385856d57fca2f1a2d3c64b9a737917e427232c2e20ca25a",
+          "historical_source_npz_sha256": "48d0bccb20567e24258d5b844496674fa602d521605364a4f4c6c280d8f88ac8",
+          "id": "pstudio/football_16.npz",
+          "occlusion_accuracy": 0.8669298245614036,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "e680463a5bd39cd87045cf8364e1a38edebf77f0f6d01eaab910e7379426aef0",
+            "images_jpeg_bytes": "9840657636c8ae9a2e0f75ef2869ddf891a66d074af5c4d85af958d0356ce30f",
+            "queries_xyt": "f8f54617584a8d5be34e5dcf92dffa20b0c1bc494a910062d7409df89b7c70a0",
+            "tracks_XYZ": "8124467207f32af9776b1cb9ee854cd72d69a863ec617980eae7c3118b7fdd37",
+            "visibility": "2c1e667f3078c243fff5ef154bf916fe6967be27460893beacc4d83e5d1825f2"
+          }
+        },
+        {
+          "average_jaccard": 0.0,
+          "average_pts_within_thresh": 0.0,
+          "historical_prepared_input_sha256": "e9c29df1808ba29cd3f8ec8a90817be2b2cba8fde3214ea22b65c4a875e6a518",
+          "historical_source_npz_sha256": "e8e3d92e2e68e241620a3bcaab1d760333a2279c6358e3cdc0a03f30c974e429",
+          "id": "pstudio/boxes_29.npz",
+          "occlusion_accuracy": 0.9209887640449438,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "20e693a0dae1b508ffd7907ce63a329f8f0c6f2d8446d7b3d6ad6225dce04d96",
+            "images_jpeg_bytes": "c5bec12c80facbc1656fcace3bb72351bfb6d398b35c6215e368dac2602fb3d8",
+            "queries_xyt": "5be74cbfa37c8c1aae0f4054a1eb16320b88054db430f2a93b95e5972aad2517",
+            "tracks_XYZ": "097f37b60f9120e6d9deeff565066c30b8aeb6a6b33424438d5a929406e84395",
+            "visibility": "cb12a3543caf61b1ea0ba3d5681e331c56a40d3aafe68da4996955942f31027f"
+          }
+        },
+        {
+          "average_jaccard": 0.012651348290398084,
+          "average_pts_within_thresh": 0.02527870981707977,
+          "historical_prepared_input_sha256": "b7cf8ba3539069deb639e040ad0edbe60960f8bfcb6a97428c841ec309ad865e",
+          "historical_source_npz_sha256": "1de524bc2d45212b30e4086fe1d468fc76b17d7fbd62005cec3f8ed5d47fdf1f",
+          "id": "pstudio/boxes_7.npz",
+          "occlusion_accuracy": 0.8677716390423573,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "0088f577d4caf2eb78b8826bb04c02bccc8ba3228e8a7a77928d11c7bd824771",
+            "images_jpeg_bytes": "c3c7682385e5ce33002d3c714fafc109c6b4d072df4ee9ce085037304486d7ea",
+            "queries_xyt": "a1c1462a61e38327865905fd65e1092e3d172d86be6b5420e4064770167b2a04",
+            "tracks_XYZ": "1e2ef49a51846ee73dd0ea2280ee6d5d38202de2cbaed8c91cd3cc8c5db8c5ec",
+            "visibility": "ad54623bbef4dbeb36f8643c87a6fd9f2b7a73876481af6104f84e46acef7d1a"
+          }
+        },
+        {
+          "average_jaccard": 0.18525874684598737,
+          "average_pts_within_thresh": 0.25055599300927617,
+          "historical_prepared_input_sha256": "d141bf2eeafe0c57172e30dae3a34d6f4898d36f347bfc8039e1a6ce99a894ac",
+          "historical_source_npz_sha256": "77381504fd74970fbf540498e56afbd31768e5161c2d08a6f863b0e794cc3dc9",
+          "id": "pstudio/juggle_9.npz",
+          "occlusion_accuracy": 0.893121434392828,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "2ce219682a559daff1e827f7d16061f122c11acb0a659505fc01a08067519132",
+            "images_jpeg_bytes": "d4926e9e0689aa9aae34ed04b532bdbab5f5612d939aed2db932b3a85381fc0b",
+            "queries_xyt": "c5052d634cc27f38876141879e79b9c0e64c6bcefd81a4413fc811cc0ebc7197",
+            "tracks_XYZ": "8a57a10f5a32cc4441d760efac003ba486ebf87f2e95558201fdedf0977082a4",
+            "visibility": "2dc4d077891d0ba3eb758a69d765908181b07657cbb884574f2db317a882efa9"
+          }
+        },
+        {
+          "average_jaccard": 0.0,
+          "average_pts_within_thresh": 0.0,
+          "historical_prepared_input_sha256": "cfb0c969c1297b27c12beb288609e45295c2181c6e600ee3c8e3b66149567286",
+          "historical_source_npz_sha256": "95b789d8df4142398941e9ac09d9205004807115cd998f6084dab0923a491480",
+          "id": "pstudio/boxes_17.npz",
+          "occlusion_accuracy": 0.8977219430485762,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "7cd539f9a329abc20723a9eded772391aaac757c6c48e724b6a6846a5c0b90ac",
+            "images_jpeg_bytes": "a81b4036839a95df820d88fca1076fb303196af9748de06c2601fed6f18d5864",
+            "queries_xyt": "8c4ecbc9bbccbbbff925c3864145328222301017c3017d05fc54cd9dfd181e1c",
+            "tracks_XYZ": "27af27f717e9c5a6d6ff66e1509b63273326ffcb62b2b85bef747a559e970c9a",
+            "visibility": "bab4f56584310a97ceb3ef581f532249d4a6cb6ba40859a980ababa33044a8a2"
+          }
+        },
+        {
+          "average_jaccard": 0.018900236173777434,
+          "average_pts_within_thresh": 0.03643963103277879,
+          "historical_prepared_input_sha256": "7c17c6bbca4853d11e31c62673480f06466158486deff56061e97df7a1d907a9",
+          "historical_source_npz_sha256": "9c53f54bcf0dd24eca0167749dc4dd849f0429f02205ada236a6b6d616144a51",
+          "id": "pstudio/juggle_22.npz",
+          "occlusion_accuracy": 0.9001837928153718,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "8235907237666062fe813b01eda525d1896c21c7b4c5b2488bd16ccd3855f0bb",
+            "images_jpeg_bytes": "ef92e7518bb2bedffdad30604f905be56947357ec03343302414171335ba6fb8",
+            "queries_xyt": "bec3ee5d014a16d0098203af51cbfc343a3db1c3d5307cbf2e438ad6865eaa7d",
+            "tracks_XYZ": "df017d7782fa48c570e7a28c7da9a8683d6e7f106ccc9affc64a56564654d3ce",
+            "visibility": "77715ea301b54bf8461a46b5eee4e254898cfba1e779e92df596ed7bd2cc9bf7"
+          }
+        },
+        {
+          "average_jaccard": 0.00011991285632460759,
+          "average_pts_within_thresh": 0.0003061546080770789,
+          "historical_prepared_input_sha256": "b1e000f1e2ecdf2a950dc9ceec91f9ba01e4b45a427e55caaa73aaa7b7f59655",
+          "historical_source_npz_sha256": "0f0879513314578713661a5e3072ba7531a318d69a84d1c659139c4b7bfeeeda",
+          "id": "pstudio/football_29.npz",
+          "occlusion_accuracy": 0.8300555555555555,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "20e693a0dae1b508ffd7907ce63a329f8f0c6f2d8446d7b3d6ad6225dce04d96",
+            "images_jpeg_bytes": "e1ec2f05cdcdf6617555d077169a58de5ecc8d169b5ab72490675a41e0ab0f0f",
+            "queries_xyt": "6fff854939353e5657a55438a4ae7e28e2d8f3a86b2c3767355f68b4186fd6ee",
+            "tracks_XYZ": "deda4e01e1e7e5466e8bb2a32d17b25d9a01a01578dd5613abaf868c2e8964d5",
+            "visibility": "e1cfcd2c5dc232635dbfd172b538d10f86704209f869c41157ef10267a936838"
+          }
+        },
+        {
+          "average_jaccard": 8.654823982517255e-06,
+          "average_pts_within_thresh": 0.0001199605843794182,
+          "historical_prepared_input_sha256": "4beedda1664f52a7d32e99a0aaf8f2ae09f4846dd144121a812341242706d4e1",
+          "historical_source_npz_sha256": "2fd1699ec17076e2625505bab48b5959f1ac8f9f142e5864b2cde082ff24ace8",
+          "id": "pstudio/football_22.npz",
+          "occlusion_accuracy": 0.8604552845528455,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "8235907237666062fe813b01eda525d1896c21c7b4c5b2488bd16ccd3855f0bb",
+            "images_jpeg_bytes": "8e7daa09e55a9707f5bff8f1d79e569985bdd6e7567da37193343ab93d8f5999",
+            "queries_xyt": "995a932a0084c2ffd3d315835b3e4662f13fb9f5c9a7a82e0f08c7af2a650801",
+            "tracks_XYZ": "7791e9753a8f1f26152a7d8aa72db913ab5fef33279b22bd8b5c479d9e0e4897",
+            "visibility": "98d714bf920f97b7a00022970923e736d9ef33f497472cc51122e5063c060107"
+          }
+        },
+        {
+          "average_jaccard": 8.374487370534119e-05,
+          "average_pts_within_thresh": 0.00016929741572474234,
+          "historical_prepared_input_sha256": "242779ecb59c08a60339022bf3223c2b9b068405c4e12684b0c2b9acc3228a32",
+          "historical_source_npz_sha256": "16680325fc1c683103ac53e943d613a1394de0144795325025b9e44b31870757",
+          "id": "pstudio/boxes_28.npz",
+          "occlusion_accuracy": 0.8750574712643678,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "845177ad184b3f28f3c5149c2482aeb52d69d8237bfb53ae9698f61cd97f1c1c",
+            "images_jpeg_bytes": "e17689d72f4c3e06d6a9cae520915c80f9c081ce2fd8865dc27d52f6ae0e62b8",
+            "queries_xyt": "c798c86e39ce1850fcd4b188b17159372d7a3443c207530ed40ce0c93af03fb3",
+            "tracks_XYZ": "0295fc8eb7928cf91efe765c863012626bf821455d54f725ebbf8971e5602cc5",
+            "visibility": "16fa640a600b804992359c4f278a8af13b7a20b7efd106c25aa7c6e3870873c0"
+          }
+        },
+        {
+          "average_jaccard": 0.11075981974927707,
+          "average_pts_within_thresh": 0.1781467621620282,
+          "historical_prepared_input_sha256": "548210d06e09af7b7d81ecc26a339785cec03de4fce7568b15b64742da37ffba",
+          "historical_source_npz_sha256": "3293a1730d4cbd9201538f8259c48ffd979d097a30035d985ddd0831a367b106",
+          "id": "pstudio/tennis_2.npz",
+          "occlusion_accuracy": 0.8001418439716312,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "89f45e963298132623aa6a41503c1cfa4910cbd3c2f067bb8ddc356cf0139968",
+            "images_jpeg_bytes": "447dd98bccdfb2f96463c66252bbad5c087858aff6019ec17a585899faf01488",
+            "queries_xyt": "fc757c889f8a070c4d03888298d2836097fac6f1d4f9279442c7fa78fb2074aa",
+            "tracks_XYZ": "806979356381123fc265684dcd700eb06611b788a7e75586036f2f1c84a9c5d8",
+            "visibility": "3d89d8f1d4dfa7a93aaff851c3fe9de4fd183feae66c03b6e252f311de6b32e2"
+          }
+        },
+        {
+          "average_jaccard": 0.012453125831528838,
+          "average_pts_within_thresh": 0.028883788652797317,
+          "historical_prepared_input_sha256": "bfb7870ea758b7006c51c3631ced57b6a7038ac710462da77101463dff43cc66",
+          "historical_source_npz_sha256": "b63f4ea45f6a8cd0e6e8fe8e2a5c09393decde8d837a819347a50b737f20a45d",
+          "id": "pstudio/softball_9.npz",
+          "occlusion_accuracy": 0.8337373737373738,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "2ce219682a559daff1e827f7d16061f122c11acb0a659505fc01a08067519132",
+            "images_jpeg_bytes": "f814ab01d8566b7c2a0a80415d695a838eb93396bb10b12aab2803593e0942fc",
+            "queries_xyt": "82bdf0e7d4e462b9a412b655730d611ec086f00674a4b2326c11f2e7954cf092",
+            "tracks_XYZ": "04a46d8df483a799e00fb132cf519232833e2b6b0cb37be57ab293ce4a5fd471",
+            "visibility": "cafc0c22a71b86d40c0c53ffab73c2262bcf19d82855b30d91c0558be4df4f5f"
+          }
+        },
+        {
+          "average_jaccard": 0.0,
+          "average_pts_within_thresh": 0.0,
+          "historical_prepared_input_sha256": "5fc155046e299b72e7010563b95d04f82638077c153929baa2a39165978f717f",
+          "historical_source_npz_sha256": "b4d524e92734de67dcd0e1a9ae26f37330deb87f5c45164690a033b0e367de0d",
+          "id": "pstudio/basketball_13.npz",
+          "occlusion_accuracy": 0.821267217630854,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "bff8381bc6871555e7057cd37c384db0f5e8f07cc930a8b72147f824f712d175",
+            "images_jpeg_bytes": "4b5668037f31c22828ad10cc4f8e947e70831686b88f4f3a8e90acfd3227f1fb",
+            "queries_xyt": "6536fb8a0c8da62af449654848c13461f70b461edf362b812020fd139c564b28",
+            "tracks_XYZ": "26c2773b483ef4e80273ab416aa0a9ecf98d3eae5bcb4ff7404438a9955ffa7a",
+            "visibility": "c6efafc5e81b686c6fd56faafcf63b5f9ed30d7935d029ac22ff19d668df11c0"
+          }
+        },
+        {
+          "average_jaccard": 0.1289272104319515,
+          "average_pts_within_thresh": 0.21530545981317747,
+          "historical_prepared_input_sha256": "64e41548d682d9d62538d36fe02c1932a86aa48d521e7257896d3e92c1bdee86",
+          "historical_source_npz_sha256": "9cfe187c6027a82ddfdbd581516a49bd441581332a3a94f476f8d5214cc7b4ec",
+          "id": "pstudio/tennis_4.npz",
+          "occlusion_accuracy": 0.7461011904761905,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "857a425754c4dbf55c1ff83412d260d7486e48094c8ce0c06fc9714c4a3c0697",
+            "images_jpeg_bytes": "1b3c189f9e1e8fe3c7fae3745f73c697c253ba31b24f99b58f8bfd72815002e8",
+            "queries_xyt": "ab7b2ddd13a51af92bf56605be2ad95e90d24c9e9f71958752d09f87eac45a69",
+            "tracks_XYZ": "4071194b7c276de9b9e15871f4cdeb3fc49a8a2efcf001df1243583110bc35a2",
+            "visibility": "ffa78d13edace4908abcc4e2727c8005344666b2823c2e469c7a6e87107876fd"
+          }
+        },
+        {
+          "average_jaccard": 2.2683452421458545e-05,
+          "average_pts_within_thresh": 0.00025501333024226263,
+          "historical_prepared_input_sha256": "b922266201192fbec5cb0ec890b739bd67741f316e3bb19dba7b9ed149626f93",
+          "historical_source_npz_sha256": "270fb145cdaea14cd3ab2ee75205c112697de33ea0b713eaddcf6432d3cb3a70",
+          "id": "pstudio/football_7.npz",
+          "occlusion_accuracy": 0.8467893660531697,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "0088f577d4caf2eb78b8826bb04c02bccc8ba3228e8a7a77928d11c7bd824771",
+            "images_jpeg_bytes": "925079f810beb5d00b5183b5d252c1f40f45bb27fc92d52ea4e07ccf1436fa7d",
+            "queries_xyt": "86ea377283107464ca81cc50a29ca83c641e4f37e37a8c6c2e3388d19f215488",
+            "tracks_XYZ": "b7f1c71a1298e907e12414bfd39cf9b0f9656365166123418727680e3cda4933",
+            "visibility": "8b66f58d7670322ed28d604e18e6540a900b2d8b3b79b050ad3bd5b5153d0c4a"
+          }
+        },
+        {
+          "average_jaccard": 0.16303684072280322,
+          "average_pts_within_thresh": 0.27884767166535124,
+          "historical_prepared_input_sha256": "5ee3d0999b2e334bd8773d4018ce688438aa63be7d134dcb9ee0438c36f73cd6",
+          "historical_source_npz_sha256": "ba03943b6f04cb943a4325626dbd4b577c88fe8d966652efca3c3d3b90ffe6da",
+          "id": "pstudio/softball_19.npz",
+          "occlusion_accuracy": 0.7425641025641025,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "d1b8c726612a903d386ffac3a71547856c13e792daffbacc59e1f323f51d964d",
+            "images_jpeg_bytes": "f46cf45d05f6173a6acc030a6f8f4064fcee71e8f81788803bcc42f3086e5c79",
+            "queries_xyt": "39c55ebfe8ed98f272f9806fba80c49c715e1d307fdb180b27ddfd64bd5a671d",
+            "tracks_XYZ": "c792f954bf5b53435a467c7a680ca2221e46a3b1d53fa13ce021f1458f7b7f6d",
+            "visibility": "102282f68d6db2f021c97c273568063471698cf11c4549f31fb259e6378e8b2a"
+          }
+        },
+        {
+          "average_jaccard": 0.0009879300263340377,
+          "average_pts_within_thresh": 0.0021382044746530724,
+          "historical_prepared_input_sha256": "9ed6e58b6f52808298445fc6b530f3eb3aade987e48c9349c09c9303e5adcf1c",
+          "historical_source_npz_sha256": "356e7a2e36464de694b9740284981174da5df9a433c860c24467693d8963e022",
+          "id": "pstudio/basketball_20.npz",
+          "occlusion_accuracy": 0.8684684684684685,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "23d59f860e2b8a675be8c11406c78475220aedcc2242e67d531e21eb12c9153a",
+            "images_jpeg_bytes": "bb3914c6b772428ddc84f6117e8f4003c7dafa3e7a4b5a4234f8bd8dc570ecf4",
+            "queries_xyt": "7b4333715669f9796d72d7913a71bf4202610dd0837a1dbcaf17eb9c0ac80e3a",
+            "tracks_XYZ": "54f008322e80e0953d88dee659c47719d89cdb707db9970384ba23cf1a214fff",
+            "visibility": "9362e89c93dca3168349b2f8e31ded116d8c8fea756250c64353f4e9965d7986"
+          }
+        },
+        {
+          "average_jaccard": 0.007369444210491798,
+          "average_pts_within_thresh": 0.015467931266649105,
+          "historical_prepared_input_sha256": "14219553ff40ae29cb22e9a5d8ae1fbf5474f2a2bc30d0f43b5bce087e6de1fb",
+          "historical_source_npz_sha256": "b20abfcd3f5f5f9767836ccacb8cb244687f16885070e149ee756646b6e4b4c6",
+          "id": "pstudio/tennis_26.npz",
+          "occlusion_accuracy": 0.8634957020057307,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "176cbd204e68926e86b87c8ae977ade4fbd44dbc5b844febcda4f293e0b830a8",
+            "images_jpeg_bytes": "28e1ad0e642dc23c8e3f7ec76c443af33ee7b24fe3bf2c42e9c07e476995a850",
+            "queries_xyt": "6f86f714eaa24ad109155e14e9f50e9312d3a1a0a5ffcbd5c84cee5934084b0e",
+            "tracks_XYZ": "792df829c8e5472e0b7bff6b390e69e1501211c1d0e2341ab7dbaf869656d707",
+            "visibility": "e2a86ad12ebbad7b5b6ca51c53f6c59184c9c3259ef05a0687ab44e587cfd5ef"
+          }
+        },
+        {
+          "average_jaccard": 0.039928120189519876,
+          "average_pts_within_thresh": 0.07104479199914884,
+          "historical_prepared_input_sha256": "82ab5dc2c18b69b3613c5b07623873feb1f64a3a4e84c2814c84ed8d022ac43c",
+          "historical_source_npz_sha256": "6505f217c44f7cf1325c1ea40ee102b4a720f8ed08aa54d931937eb45b376e68",
+          "id": "pstudio/softball_14.npz",
+          "occlusion_accuracy": 0.8786928104575163,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "58a4c14b4f33ca8895344e5d90fc6195cf714f10f2a193b63de2a09385d7e019",
+            "images_jpeg_bytes": "d530291383ebc8e704eb182b7068bd918baea17aea0fb13e94461751dfff6419",
+            "queries_xyt": "0fdbb7d78c921560d9411d3cd88b640e860a055f299ec247918924783774a769",
+            "tracks_XYZ": "426cf864faacbb257a27c8b4913d56d0bc87fa9d550e85697768292b3ce7027e",
+            "visibility": "5a66c662c5ff6cd55d4f8d28c79b6d643ff0136820ab5a5c1204bc6309ebb416"
+          }
+        },
+        {
+          "average_jaccard": 0.02541889034183059,
+          "average_pts_within_thresh": 0.046123008051314605,
+          "historical_prepared_input_sha256": "fb6f848eecc877e4dea1a2afb81faa802544b0eff4267099330f9684a7a59e4e",
+          "historical_source_npz_sha256": "d720fed2467454d0b2261756165efaae066c4ed5440f3e70157e0efee3aea31c",
+          "id": "pstudio/boxes_5.npz",
+          "occlusion_accuracy": 0.9105316091954023,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "5e6045cbecdef919f58449b65c356a8a6853a1113476d9e3e547b2cd8b4bfbab",
+            "images_jpeg_bytes": "8c0d7ae9cd214d1945b8315861576c25c53612c6fe5f4a4d36643bef1a69c172",
+            "queries_xyt": "43d81d5069e3eaea6499a289f748d518699bc41593983b3883ff5f61bd9e3350",
+            "tracks_XYZ": "92f3c7f01e69fcc08bed75f77cd5569f12745e448a56161578d4700783961ebf",
+            "visibility": "6012ccf34cde1636474ce568ff6414ba41d85033192953f8066cab8acb56ae40"
+          }
+        },
+        {
+          "average_jaccard": 0.0011524636856360825,
+          "average_pts_within_thresh": 0.002278534923339012,
+          "historical_prepared_input_sha256": "956a29ca8e9f5570f27a1f94649bd1374d169dd6b5601a7c0f92ac12ade54896",
+          "historical_source_npz_sha256": "82803809911af6ae7449f616b4ddce88d2de6abc61fa7f6a5356920b54f5316d",
+          "id": "pstudio/boxes_27.npz",
+          "occlusion_accuracy": 0.9494949494949495,
+          "raw_npz_members_sha256": {
+            "fx_fy_cx_cy": "e38708e7d6aebc8ab846d42ee9c0b4f8ce9fed1dad8948c2944a8bef0a3f510e",
+            "images_jpeg_bytes": "9911751fd61751822d489b5a15de53edbdf60e1041685c57c1154295eb70ab84",
+            "queries_xyt": "06e7c3616c79ae0847241391fe1c086239a276eb400255ce6cde88747986d34d",
+            "tracks_XYZ": "3baf27bb2aa8c3c7438e8166583a2b84042e8fe4456687bf40c650739213ca0b",
+            "visibility": "826ab76b99b7d2bd3733e80723dc30e639db7a1525ea1fc543dd70f306b7a9c4"
+          }
+        }
+      ],
+      "pixel_query_policy": "preserve_border_extension",
+      "predictions_archive_sha256": "684abc1bf62acc56f9d0cee1b53cecc0c04dae6fd7df6aebcfd28bfc70bd5814",
+      "protocol": {
+        "aggregation": "official equal video within source; equal source Overall only with all 3",
+        "metric_resolution_short_side": 256,
+        "queries": "official queries_xyt, unchanged",
+        "scaling": "median",
+        "split": "minival",
+        "subsets": [
+          "pstudio"
+        ]
+      },
+      "source_manifest_sha256": "d70f137314aed2e1d700d797c4dc72c458caa78d045517a3b43cde07586b6bd1",
+      "source_receipt": "tapvid3d_101800_20261028/scores/pstudio_minival_tapip3d.json",
+      "source_receipt_sha256": "f5929d283a2a534d78c44ba537286fe709a3f0cca2c3e40c017655532450edfe",
+      "summary": {
+        "average_jaccard": 0.05529851214007208,
+        "average_pts_within_thresh": 0.0841085383445521,
+        "occlusion_accuracy": 0.8546745447316471
+      }
+    }
+  },
+  "schema": "asymstream_pstudio_archived_official_minival_v1",
+  "scope": "official minival; 50 videos",
+  "shared_verification": {
+    "both_methods_exact_official_ids": true,
+    "december_b200_model_ingress_rgb_hw": [
+      288,
+      512
+    ],
+    "historical_model_ingress_rgb_hw": [
+      360,
+      640
+    ],
+    "historical_raw_blob_hashes_match_accessible_manifest_case_records": true,
+    "method_inputs": "RGB only; same frozen benchmark manifest and official unchanged query coordinates. The scoring stage uses the annotated camera intrinsics and the official fixed short-side evaluation resolution.",
+    "per_video_input_and_gt_hashes_present_in_score_receipts": false,
+    "relationship_to_december_b200_rerun": "The original JPEGs, queries, GT and intrinsics match across all 50 videos. Historical model ingress uses original 360\u00d7640 decoded RGB and original query coordinates. December matched B200 reruns use 288\u00d7512 resized RGB and correspondingly scaled queries. Official short-side 256 is the independent scoring coordinate scale.",
+    "same_frozen_source_manifest_scorer_vggt_geometry_and_query_policy": true,
+    "verified_raw_dataset_field_matches_with_december_b200_inputs": {
+      "fx_fy_cx_cy": 50,
+      "images_jpeg_bytes": 50,
+      "queries_xyt": 50,
+      "tracks_XYZ": 50,
+      "visibility": 50
+    }
+  },
+  "split_source": {
+    "commit": "ceedd60bb9f6c9f7c74796e4445aff6c6ddf7c9b",
+    "path": "tapnet/tapvid3d/splits/tapvid3d_splits.py",
+    "repository": "google-deepmind/tapnet",
+    "source_sha256": "d2b9e5b9fd8a8442038cd8c56938d20b9264dca6cbbc33ff4c4e1f4f02ff94df"
+  }
+}
