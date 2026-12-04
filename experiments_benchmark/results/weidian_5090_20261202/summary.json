@@ -1,10 +1,10 @@
 {
-  "updated_utc": "2026-12-04T02:53:05Z",
+  "updated_utc": "2026-12-04T03:13:15Z",
   "live_5090": {
     "reachable": true,
     "gpus": [
-      "0, 6677 MiB, 32607 MiB, 18 %, 381.48 W",
-      "1, 14594 MiB, 32607 MiB, 97 %, 566.77 W"
+      "0, 2703 MiB, 32607 MiB, 0 %, 12.40 W",
+      "1, 7749 MiB, 32607 MiB, 97 %, 569.21 W"
     ],
     "project_local_nvme_gib": 14.06,
     "local_nvme_breakdown_gib": {
@@ -397,6 +397,32 @@
         "dataset": "bonn"
       },
       {
+        "file": "row5j_3d_covis_pcm_pgo_bonn_test_results.json",
+        "run_name": "row5j_3d_covis_pcm_pgo_bonn_test",
+        "num_sequences": 8,
+        "metrics": {
+          "ate_rmse": 0.037905,
+          "rpe_trans": 0.012411,
+          "rpe_rot_deg": 0.938396,
+          "abs_rel": 0.035828,
+          "delta_125": 0.989379,
+          "mean_peak_vram_gib": 5.685235,
+          "max_peak_vram_gib": 5.685235,
+          "mean_fps": 3.151888,
+          "oom_rate": 0.0
+        },
+        "sha256": "4d9c3d29c89bc81d",
+        "dataset": "bonn"
+      },
+      {
+        "file": "row5k_odom_rot_chain_pgo_cc05_results.json",
+        "run_name": "row5k_odom_rot_chain_pgo_cc05_results",
+        "num_sequences": 0,
+        "metrics": {},
+        "sha256": "ec8525358545cfd4",
+        "dataset": "archive_row5k_v1"
+      },
+      {
         "file": "row5i_stitch_only_cc05_results.json",
         "run_name": "row5i_stitch_only_cc05_results",
         "num_sequences": 0,
@@ -426,6 +452,14 @@
         "num_sequences": 0,
         "metrics": {},
         "sha256": "ec8525358545cfd4",
+        "dataset": "oxford_cc05"
+      },
+      {
+        "file": "row7a_route_b_only_cc05_results.json",
+        "run_name": "row7a_route_b_only_cc05_results",
+        "num_sequences": 0,
+        "metrics": {},
+        "sha256": "8ea6dc1c421ab7ca",
         "dataset": "oxford_cc05"
       },
       {
