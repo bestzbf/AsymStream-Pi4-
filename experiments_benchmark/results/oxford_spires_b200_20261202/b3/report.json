@@ -19,7 +19,7 @@
       74834
     ]
   },
-  "receipt_sha256": "77be3ef476f14019fccc39a8244450e643ac94fe809351c3222c0d735707dcfc",
+  "receipt_sha256": "6e8af01cfb020a96306b1fb98d8d597f8d68c2b04427b0c3e0e0b915e2a4f70b",
   "routes": {
     "dense/bodleian-library-02": {
       "frames": 384,
@@ -414,6 +414,37 @@
         "vram_peak_reserved_gib": 10.5625
       }
     },
+    "pose/observatory-quarter-01": {
+      "frames": 5746,
+      "gpu": "NVIDIA B200",
+      "metrics": {
+        "ate_m": 8.883943770686114,
+        "rpe_rotation_deg": 0.15390707561155959,
+        "rpe_translation_m": 0.0211813136060619
+      },
+      "pipeline_diag": {
+        "gcr_rejected_rpe_guard": 0,
+        "gcr_skipped_global_covis": 111,
+        "gcr_triggers": 4,
+        "loop_candidates_tried": 54,
+        "loop_edges_pcm_kept": 0,
+        "loop_skipped_radius": 3484,
+        "num_loop_edges": 0,
+        "pg_final_cost": 0.0,
+        "pg_init_cost": 0.0
+      },
+      "receipt_sha256": "7935576164114335fae30f364719ae4b95c9676e554a19ce74dc112b6b4e1cdb",
+      "resources": {
+        "final_inference_seconds": 1095.9639826756902,
+        "first_prediction_seconds": 12.84930310677737,
+        "inference_wall_elapsed_seconds": 1333.7678657872602,
+        "peak_rss_gib": 55.09052658081055,
+        "scoring_seconds": 9.914721935987473,
+        "seconds_through_prediction_save": 1323.8526946012862,
+        "vram_peak_allocated_gib": 5.808723449707031,
+        "vram_peak_reserved_gib": 10.41796875
+      }
+    },
     "pose/observatory-quarter-02": {
       "frames": 5469,
       "gpu": "NVIDIA B200",
@@ -447,7 +478,7 @@
     }
   },
   "runner_method_token": "row5i",
-  "scored": 14,
+  "scored": 15,
   "summaries": {
     "dense": {
       "all_ten": {
@@ -487,7 +518,7 @@
     "pose": {
       "all_ten": {
         "expected": 10,
-        "scored": 4
+        "scored": 5
       },
       "cc05_development": {
         "expected": 1,
@@ -503,7 +534,7 @@
       },
       "held_out_nine": {
         "expected": 9,
-        "scored": 3
+        "scored": 4
       }
     }
   }
