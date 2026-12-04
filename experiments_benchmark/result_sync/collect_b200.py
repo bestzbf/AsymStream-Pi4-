@@ -208,12 +208,47 @@ def collect_b2(output, counts):
             print(f"B2 {name}: {error}", file=sys.stderr)
 
 
+def collect_pstudio_minival(output):
+    folder = WORKSPACE / "outputs_external/pstudio_minival_external_20261204"
+    receipt = folder / "runs/omega-spatialtrackerv2/results.json"
+    if not receipt.is_file():
+        return
+    raw_plan = (folder / "manifest.json").read_bytes()
+    digest = sha(raw_plan)
+    require(digest == "80adbdf28940fd5e06950160c0ae5f1cf70a2af29b083d463404594714f37176",
+            "PStudio official minival manifest changed")
+    plan = json.loads(raw_plan)
+    raw = receipt.read_bytes()
+    row = json.loads(raw)
+    scenes = row["per_sequence"]
+    keys = ("official_aj_3d", "official_apd_3d", "official_oa")
+    require(row.get("schema") == "asymstream-matched-baseline-v1"
+            and row.get("dataset") == "tapvid3d_pstudio_minival"
+            and row.get("method") == "omega-spatialtrackerv2"
+            and row.get("num_sequences") == len(scenes) == 50
+            and [scene.get("seq") for scene in scenes] == plan["sequences"]
+            and row.get("total_frames") == 7500, "PStudio result does not cover the official full-length 50")
+    require(all(scene.get("T") == 150
+                and all(finite(scene.get(key)) for key in keys)
+                and (receipt.parent / f"{i:04d}.npz").is_file()
+                for i, scene in enumerate(scenes)), "PStudio scoring or archived predictions incomplete")
+    require(all(math.isclose(row["means"][key], statistics.mean(scene[key] for scene in scenes),
+                             rel_tol=1e-10, abs_tol=1e-12) for key in keys),
+            "PStudio official aggregate differs from scene means")
+    output[f"{PREFIX}/pstudio_minival_external_20261204/omega-spatialtrackerv2_runai.json"] = public(
+        dict(row, receipt_sha256=sha(raw), canonical_manifest_sha256=digest))
+
+
 def main():
     counts = read(OXFORD / "lingbot-official/benchmark/configs/frame_counts.json")
     output = {}
     if (OXFORD / "b1/status.json").is_file():
         collect_b1(output, counts)
     collect_b2(output, counts)
+    try:
+        collect_pstudio_minival(output)
+    except (OSError, KeyError, TypeError, ValueError) as error:
+        print(f"PStudio: {error}", file=sys.stderr)
     print(json.dumps(output, sort_keys=True, allow_nan=False))
 
 

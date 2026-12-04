@@ -15,6 +15,7 @@ RESULTS = "experiments_benchmark/results/"
 B200_DIRECTORIES = (
     f"{RESULTS}oxford_spires_b200_20261202/b1/",
     f"{RESULTS}vggt_long_b2/",
+    f"{RESULTS}pstudio_minival_external_20261204/",
 )
 SSH_TARGETS = {
     "b200-work-ab29a95d": "collect_b200.py",
@@ -40,7 +41,7 @@ def collect(host, helper):
         records[path] = (json.dumps(receipt, indent=2, ensure_ascii=False, sort_keys=True,
                                     allow_nan=False) + "\n").encode()
     for line in proc.stderr.decode(errors="replace").splitlines():
-        if line.startswith(("B1 ", "B2 ", "[5090] ")):
+        if line.startswith(("B1 ", "B2 ", "PStudio: ", "[5090] ")):
             print(line, file=sys.stderr)
     return records
 
