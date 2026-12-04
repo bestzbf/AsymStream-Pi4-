@@ -1769,26 +1769,28 @@ class AsymStreamPi4Pipeline:
                     and (chunk_idx - last_loop_chunk) >= int(self.cfg.sim3.loop_subwindow_cooldown_chunks)
                     and num_loop_edges < int(self.cfg.sim3.loop_max_total_edges)
                 ):
+                    max_cand_gpu = max(1, int(self.cfg.sim3.loop_max_candidates_per_chunk))
+                    use_geo_pregate = (
+                        self.cfg.sim3.loop_spatial_radius_ratio > 0.0
+                        or self.cfg.sim3.loop_max_odom_heading_deg > 0.0
+                    )
+                    query_hits = max(max_cand_gpu * 8, 8) if use_geo_pregate else max_cand_gpu
                     loop_hits = self.anchor_mgr.retrieve_loop_chunks(
                         place_p,
                         current_chunk_idx=chunk_idx,
                         min_chunk_gap=int(self.cfg.sim3.loop_subwindow_min_chunk_gap),
                         cos_thresh=float(self.cfg.sim3.loop_subwindow_cos_thresh),
-                        max_hits=int(self.cfg.sim3.loop_max_candidates_per_chunk),
+                        max_hits=query_hits,
                     )
+                    tried_this_chunk = 0
                     for src_c, _cos_s in loop_hits:
                         if num_loop_edges >= int(self.cfg.sim3.loop_max_total_edges):
                             break
+                        if tried_this_chunk >= max_cand_gpu:
+                            break
                         src_flist = chunk_frames_map.get(src_c, [])
                         dst_flist = chunk_frames_map.get(chunk_idx, [])
-                        if (
-                            (
-                                self.cfg.sim3.loop_spatial_radius_ratio > 0.0
-                                or self.cfg.sim3.loop_max_odom_heading_deg > 0.0
-                            )
-                            and src_flist
-                            and dst_flist
-                        ):
+                        if use_geo_pregate and src_flist and dst_flist:
                             sf_m = src_flist[len(src_flist) // 2]
                             df_m = dst_flist[len(dst_flist) // 2]
                             if self.cfg.sim3.loop_max_odom_heading_deg > 0.0:
@@ -1813,6 +1815,7 @@ class AsymStreamPi4Pipeline:
                                 if d_cur > max_rad:
                                     loop_skipped_radius += 1
                                     continue
+                        tried_this_chunk += 1
                         loop_candidates_tried += 1
                         loop_edge = self._verify_loop_closure_subwindow(
                             images_cpu=images_cpu,

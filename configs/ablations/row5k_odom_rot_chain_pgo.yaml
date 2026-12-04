@@ -9,6 +9,8 @@
 base: row5j_3d_covis_pcm_pgo.yaml
 name: row5k_odom_rot_chain_pgo
 sim3:
+  loop_subwindow_cos_thresh: 0.72
+  loop_subwindow_cooldown_chunks: 2
   loop_spatial_radius_ratio: 0.15
   loop_max_odom_heading_deg: 55.0
   loop_max_corr_rot_deg: 22.0
