@@ -247,6 +247,17 @@ class GCRConfig:
     max_submap_diag_depth_ratio: float = 0.0
     min_chain_covis_ratio: float = 0.0
     verify_local_rpe_guard: bool = False
+    enable_hierarchical_basins: bool = False
+    basin_min_chunks: int = 3
+    basin_max_chunks: int = 8
+    basin_overlap_frames: int = 12
+    basin_collar_max_rel_residual: float = 0.08
+    basin_collar_max_rot_deg: float = 2.0
+    basin_max_med_rot_jump_deg: float = 4.0
+    basin_max_med_step_log_err: float = 0.10
+    basin_preserve_arc_scale: bool = True
+    basin_intra_edge_weight: float = 2.0
+    basin_exit_confirm_chunks: int = 2
 
 
 @dataclass

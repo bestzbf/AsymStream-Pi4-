@@ -632,10 +632,14 @@ class AsymStreamPi4Pipeline:
         origin_3d: Optional[np.ndarray] = None,
         start_frame: int = 0,
         frame_scales: Optional[np.ndarray] = None,
+        collar_end: int = 0,
+        is_multi_basin: bool = False,
     ) -> Dict[str, Any]:
-        """LingBot-Map 2.0-inspired training-free Periodic Bidirectional Context Reconsolidation."""
+        """LingBot-Map 2.0-inspired training-free Periodic / Hierarchical-Basin Bidirectional GCR."""
         t_start = max(0, int(start_frame))
-        if committed_end - t_start <= 1 or len(recon_frames) < 2:
+        c_end = int(collar_end) if int(collar_end) > t_start else 0
+        write_start = max(t_start, c_end - 1) if c_end > t_start else t_start
+        if committed_end - write_start <= 1 or len(recon_frames) < 2:
             return {"applied": 0.0, "accepted_kfs": float(len(recon_frames))}
 
         def _scaled_local(f_idx: int) -> np.ndarray:
@@ -650,7 +654,8 @@ class AsymStreamPi4Pipeline:
             # where camera baselines stay bounded relative to scene depth, while large-scale multi-basin
             # exploration (bbox_diag / med_depth > threshold) transitions cleanly to Arc-PCM Loop PGO.
             if self.cfg.gcr.max_submap_diag_depth_ratio > 0.0:
-                sub_centers = global_poses[t_start:committed_end, :3, 3].astype(np.float64)
+                diag_start = write_start if is_multi_basin else t_start
+                sub_centers = global_poses[diag_start:committed_end, :3, 3].astype(np.float64)
                 fin_c = np.isfinite(sub_centers).all(axis=1)
                 if int(fin_c.sum()) >= 4:
                     c_ok = sub_centers[fin_c]
@@ -666,66 +671,70 @@ class AsymStreamPi4Pipeline:
                     ]
                     med_z_ws = max(float(np.median(z_vals)) if z_vals else 1.0, 0.5)
                     diag_ratio = bbox_diag / med_z_ws
-                    if diag_ratio > float(self.cfg.gcr.max_submap_diag_depth_ratio):
+                    diag_limit = float(self.cfg.gcr.max_submap_diag_depth_ratio) * (1.15 if is_multi_basin else 1.0)
+                    if diag_ratio > diag_limit:
                         return {
                             "applied": 0.0,
                             "accepted_kfs": 0.0,
                             "skipped_global_covis": 1.0,
                             "bbox_diag_depth_ratio": float(diag_ratio),
                         }
-            frac_div = 5 if self.cfg.gcr.max_submap_diag_depth_ratio > 0.0 else 3
-            third = max(2, len(recon_frames) // frac_div)
-            early_kfs = recon_frames[:third]
-            late_kfs = recon_frames[-third:]
-            pick_e = [early_kfs[i] for i in np.linspace(0, len(early_kfs) - 1, min(4, len(early_kfs)), dtype=int)]
-            pick_l = [late_kfs[i] for i in np.linspace(0, len(late_kfs) - 1, min(4, len(late_kfs)), dtype=int)]
-
             max_long_cos = -1.0
             max_3d_covis = 0
             min_end_dist = float("inf")
-            for fa in pick_e:
-                pa = self.adapter.get_frame_dino_prototype(fa)
-                loc_a = _scaled_local(fa)
-                ca = global_poses[fa, :3, 3].astype(np.float64)
-                for fb in pick_l:
-                    if fb == fa:
-                        continue
-                    cb = global_poses[fb, :3, 3].astype(np.float64)
-                    d_ab = float(np.linalg.norm(cb - ca))
-                    if d_ab < min_end_dist:
-                        min_end_dist = d_ab
-                    pb = self.adapter.get_frame_dino_prototype(fb)
-                    if pa is not None and pb is not None:
-                        c_val = float(np.clip(np.dot(pa, pb), -1.0, 1.0))
-                        if c_val > max_long_cos:
-                            max_long_cos = c_val
-                    loc_b = _scaled_local(fb)
-                    intr_b = self._estimate_pinhole_from_local_pts(loc_b)
-                    _, _, n_cov = self._verify_cross_frame_static_pair(
-                        global_poses[fa],
-                        global_poses[fb],
-                        loc_a,
-                        loc_b,
-                        global_dyn[fa],
-                        global_dyn[fb],
-                        global_conf[fa],
-                        global_conf[fb],
-                        intr_b,
-                        tau_motion=self.cfg.sim3.tau_motion,
-                    )
-                    if n_cov > max_3d_covis:
-                        max_3d_covis = int(n_cov)
-            fail_3d = max_3d_covis < int(self.cfg.gcr.global_covis_min_3d_pts)
-            fail_cos = max_long_cos < float(self.cfg.gcr.global_covis_cos_thresh)
+            fail_3d = False
+            fail_cos = False
             fail_dist = False
-            if self.cfg.gcr.max_endpoint_dist_depth_ratio > 0.0 and np.isfinite(min_end_dist):
-                z_samples = [
-                    float(np.nanmedian(_scaled_local(f)[..., 2]))
-                    for f in (pick_e[:2] + pick_l[:2])
-                    if np.isfinite(global_local_pts[f, ..., 2]).any()
-                ]
-                med_z_sub = max(float(np.median(z_samples)) if z_samples else 1.0, 0.5)
-                fail_dist = (min_end_dist / med_z_sub) > float(self.cfg.gcr.max_endpoint_dist_depth_ratio)
+            if not is_multi_basin:
+                frac_div = 5 if self.cfg.gcr.max_submap_diag_depth_ratio > 0.0 else 3
+                third = max(2, len(recon_frames) // frac_div)
+                early_kfs = recon_frames[:third]
+                late_kfs = recon_frames[-third:]
+                pick_e = [early_kfs[i] for i in np.linspace(0, len(early_kfs) - 1, min(4, len(early_kfs)), dtype=int)]
+                pick_l = [late_kfs[i] for i in np.linspace(0, len(late_kfs) - 1, min(4, len(late_kfs)), dtype=int)]
+
+                for fa in pick_e:
+                    pa = self.adapter.get_frame_dino_prototype(fa)
+                    loc_a = _scaled_local(fa)
+                    ca = global_poses[fa, :3, 3].astype(np.float64)
+                    for fb in pick_l:
+                        if fb == fa:
+                            continue
+                        cb = global_poses[fb, :3, 3].astype(np.float64)
+                        d_ab = float(np.linalg.norm(cb - ca))
+                        if d_ab < min_end_dist:
+                            min_end_dist = d_ab
+                        pb = self.adapter.get_frame_dino_prototype(fb)
+                        if pa is not None and pb is not None:
+                            c_val = float(np.clip(np.dot(pa, pb), -1.0, 1.0))
+                            if c_val > max_long_cos:
+                                max_long_cos = c_val
+                        loc_b = _scaled_local(fb)
+                        intr_b = self._estimate_pinhole_from_local_pts(loc_b)
+                        _, _, n_cov = self._verify_cross_frame_static_pair(
+                            global_poses[fa],
+                            global_poses[fb],
+                            loc_a,
+                            loc_b,
+                            global_dyn[fa],
+                            global_dyn[fb],
+                            global_conf[fa],
+                            global_conf[fb],
+                            intr_b,
+                            tau_motion=self.cfg.sim3.tau_motion,
+                        )
+                        if n_cov > max_3d_covis:
+                            max_3d_covis = int(n_cov)
+                fail_3d = max_3d_covis < int(self.cfg.gcr.global_covis_min_3d_pts)
+                fail_cos = max_long_cos < float(self.cfg.gcr.global_covis_cos_thresh)
+                if self.cfg.gcr.max_endpoint_dist_depth_ratio > 0.0 and np.isfinite(min_end_dist):
+                    z_samples = [
+                        float(np.nanmedian(_scaled_local(f)[..., 2]))
+                        for f in (pick_e[:2] + pick_l[:2])
+                        if np.isfinite(global_local_pts[f, ..., 2]).any()
+                    ]
+                    med_z_sub = max(float(np.median(z_samples)) if z_samples else 1.0, 0.5)
+                    fail_dist = (min_end_dist / med_z_sub) > float(self.cfg.gcr.max_endpoint_dist_depth_ratio)
             fail_chain = False
             chain_covis_ratio = 1.0
             if self.cfg.gcr.min_chain_covis_ratio > 0.0 and len(recon_frames) >= 4:
@@ -755,9 +764,13 @@ class AsymStreamPi4Pipeline:
                 chain_covis_ratio = float(n_ok) / float(max(n_pairs, 1))
                 fail_chain = chain_covis_ratio < float(self.cfg.gcr.min_chain_covis_ratio)
             skip_submap = (
-                (fail_3d or fail_dist or fail_chain)
-                if self.cfg.gcr.require_3d_covis_only
-                else ((fail_3d and fail_cos) or fail_chain)
+                fail_chain
+                if is_multi_basin
+                else (
+                    (fail_3d or fail_dist or fail_chain)
+                    if self.cfg.gcr.require_3d_covis_only
+                    else ((fail_3d and fail_cos) or fail_chain)
+                )
             )
             if skip_submap:
                 return {
@@ -816,8 +829,60 @@ class AsymStreamPi4Pipeline:
                     )
                     valid_g_weights.append(max(stat_w, 0.05))
             s_gauge = float(np.clip(np.median(gauge_ratios), 0.1, 10.0)) if gauge_ratios else 1.0
-            # For submap GCR (t_start > 0), anchor gauge strictly to submap start frame f0 to guarantee C0 continuity
-            if self.cfg.gcr.multi_keyframe_gauge and len(valid_g_idx) >= 2 and t_start == 0:
+            # Overlap-Anchored Basin Gauge for multi-basin B_m (m >= 2): align the full shared collar
+            # [t_start, c_end) to committed Basin B_{m-1} via Dynamic-Masked Sim(3) for sub-0.1 deg seam precision.
+            collar_pos = [r_i for r_i, f in enumerate(recon_frames) if t_start <= f < c_end] if c_end > t_start else []
+            if len(collar_pos) >= 2:
+                collar_frames = [recon_frames[r_i] for r_i in collar_pos]
+                ref_collar_loc = np.stack([_scaled_local(f) for f in collar_frames], axis=0)
+                ref_collar_world = _world_points_from_local(ref_collar_loc, global_poses[collar_frames], 1.0)
+                sim3_gauge, collar_stats = self.stitcher.align_chunk(
+                    chunk_world_pts=recon_world[collar_pos],
+                    global_world_pts=ref_collar_world,
+                    chunk_geo_conf=recon_conf[collar_pos],
+                    global_geo_conf=global_conf[collar_frames],
+                    chunk_dyn_mask=global_dyn[collar_frames],
+                    global_dyn_mask=global_dyn[collar_frames],
+                    chunk_poses=recon_poses_scaled[collar_pos],
+                    global_poses=global_poses[collar_frames],
+                )
+                collar_rel = float(collar_stats.get("rel_median_residual", collar_stats.get("median_residual", 1.0)))
+                collar_poses_al = sim3_gauge.apply_camera_poses(recon_poses_scaled[collar_pos])
+                collar_rot_errs: List[float] = []
+                for c_i, cf in enumerate(collar_frames):
+                    if np.isfinite(global_poses[cf, :3, :3]).all() and np.isfinite(collar_poses_al[c_i, :3, :3]).all():
+                        r_c_diff = _orth_rot(global_poses[cf, :3, :3]).T @ _orth_rot(collar_poses_al[c_i, :3, :3])
+                        tr_c = float(np.clip((np.trace(r_c_diff) - 1.0) * 0.5, -1.0, 1.0))
+                        collar_rot_errs.append(float(np.degrees(np.arccos(tr_c))))
+                med_collar_rot = float(np.median(collar_rot_errs)) if collar_rot_errs else 0.0
+                max_collar_rot = float(self.cfg.gcr.basin_collar_max_rot_deg)
+                if (
+                    collar_stats.get("static_ratio", 0.0) < 0.20
+                    or collar_rel > float(self.cfg.gcr.basin_collar_max_rel_residual)
+                    or (max_collar_rot > 0.0 and med_collar_rot > max_collar_rot)
+                    or abs(float(np.log(max(float(sim3_gauge.scale), 1e-6) / max(s_gauge, 1e-6)))) > 0.20
+                ):
+                    return {
+                        "applied": 0.0,
+                        "accepted_kfs": 0.0,
+                        "rejected_rpe_guard": 1.0,
+                        "collar_rel_residual": collar_rel,
+                        "collar_med_rot_deg": med_collar_rot,
+                    }
+                s_gauge = float(sim3_gauge.scale)
+                # Preserve exact multi-frame collar rotation & scale while pinning seam camera center to 0.000m offset
+                if write_start in recon_frames and np.isfinite(global_poses[write_start, :3, 3]).all():
+                    seam_r_i = recon_frames.index(write_start)
+                    p_seam_tgt = sim3_gauge.apply_camera_poses(
+                        recon_poses_scaled[seam_r_i : seam_r_i + 1]
+                    )[0, :3, 3].astype(np.float64)
+                    dt_seam = global_poses[write_start, :3, 3].astype(np.float64) - p_seam_tgt
+                    sim3_gauge = Sim3Transform(
+                        scale=sim3_gauge.scale,
+                        rotation=sim3_gauge.rotation,
+                        translation=sim3_gauge.translation + dt_seam,
+                    )
+            elif self.cfg.gcr.multi_keyframe_gauge and len(valid_g_idx) >= 2 and t_start == 0:
                 sim3_gauge = self._align_gcr_pose_gauge(
                     recon_poses_scaled[valid_g_idx],
                     global_poses[valid_g_frames],
@@ -919,12 +984,20 @@ class AsymStreamPi4Pipeline:
                         return True
                 return False
 
+            if c_end > t_start and 0 <= write_start < committed_end and np.isfinite(global_poses[write_start]).all():
+                # Pin the exact seam frame (last frame of immutable Basin B_{m-1}) for exact C0 continuity
+                accepted_frames.append(write_start)
+                accepted_targets.append(global_poses[write_start].astype(np.float64).copy())
+                accepted_scales.append(1.0)
+
             for r_i, f in enumerate(recon_frames):
-                if f < t_start or f >= committed_end:
+                if f < write_start or f >= committed_end:
+                    continue
+                if c_end > t_start and f <= write_start:
                     continue
                 if not (np.isfinite(target_poses_all[r_i]).all() and np.isfinite(global_poses[f]).all()):
                     continue
-                if r_i == 0 and (t_start > 0 or not self.cfg.gcr.multi_keyframe_gauge):
+                if c_end <= t_start and r_i == 0 and (t_start > 0 or not self.cfg.gcr.multi_keyframe_gauge):
                     accepted_frames.append(f)
                     accepted_targets.append(target_poses_all[r_i])
                     accepted_scales.append(1.0)
@@ -1006,15 +1079,60 @@ class AsymStreamPi4Pipeline:
                 accepted_scales.append(s_eff)
                 accepted_r_pos[f] = r_i
 
-            min_accept = max(2, int(0.40 * len(recon_frames)))
+            n_eligible_kfs = sum(1 for f in recon_frames if write_start <= f < committed_end)
+            min_accept = max(2, int(0.40 * max(n_eligible_kfs, 1)))
             if len(accepted_frames) < min_accept:
                 return {"applied": 0.0, "accepted_kfs": float(len(accepted_frames))}
 
-            if self.cfg.gcr.verify_local_rpe_guard and len(accepted_frames) >= 3:
+            if is_multi_basin and self.cfg.gcr.basin_preserve_arc_scale and len(accepted_frames) >= 2:
+                # Arc-Length-Preserving Similarity Re-Gauge for open multi-basin GCR:
+                # preserves 100% of bidirectional GCR's rotation & 3D directional geometry while
+                # eliminating wide-baseline monocular scale foreshortening relative to dense 1-frame chunks.
+                l_old = sum(
+                    float(
+                        np.linalg.norm(
+                            global_poses[accepted_frames[j + 1], :3, 3].astype(np.float64)
+                            - global_poses[accepted_frames[j], :3, 3].astype(np.float64)
+                        )
+                    )
+                    for j in range(len(accepted_frames) - 1)
+                )
+                l_new = sum(
+                    float(
+                        np.linalg.norm(
+                            accepted_targets[j + 1][:3, 3].astype(np.float64)
+                            - accepted_targets[j][:3, 3].astype(np.float64)
+                        )
+                    )
+                    for j in range(len(accepted_frames) - 1)
+                )
+                if l_old > 1e-4 and l_new > 1e-4:
+                    raw_arc_ratio = l_old / l_new
+                    if abs(float(np.log(max(raw_arc_ratio, 1e-6)))) > 0.20:
+                        return {
+                            "applied": 0.0,
+                            "accepted_kfs": float(len(accepted_frames)),
+                            "rejected_rpe_guard": 1.0,
+                            "raw_arc_ratio": float(raw_arc_ratio),
+                        }
+                    s_arc = float(np.clip(raw_arc_ratio, 0.85, 1.18))
+                    p_seam = accepted_targets[0][:3, 3].astype(np.float64).copy()
+                    for j in range(len(accepted_targets)):
+                        t_adj = accepted_targets[j].astype(np.float64).copy()
+                        t_adj[:3, 3] = p_seam + s_arc * (t_adj[:3, 3] - p_seam)
+                        accepted_targets[j] = t_adj
+                        accepted_scales[j] = 1.0
+                    recon_world = (p_seam[None, None, None, :] + s_arc * (recon_world.astype(np.float64) - p_seam[None, None, None, :])).astype(np.float32)
+
+            run_rpe_guard = self.cfg.gcr.verify_local_rpe_guard or (
+                is_multi_basin and float(self.cfg.gcr.basin_max_med_rot_jump_deg) > 0.0
+            )
+            if run_rpe_guard and len(accepted_frames) >= 3:
                 # Post-GCR Local Relative-Pose (RPE) Writeback Guard: reject proposals that bend/distort
-                # inter-keyframe steps (including frontier bends) relative to clean streaming odometry.
+                # inter-keyframe steps relative to clean streaming odometry.
                 rot_jumps: List[float] = []
                 step_log_errs: List[float] = []
+                raw_step_log_errs: List[float] = []
                 for idx_j in range(len(accepted_frames) - 1):
                     fa_g = accepted_frames[idx_j]
                     fb_g = accepted_frames[idx_j + 1]
@@ -1033,11 +1151,23 @@ class AsymStreamPi4Pipeline:
                     s_mid = 0.5 * (float(accepted_scales[idx_j]) + float(accepted_scales[idx_j + 1]))
                     if d_old > 0.05:
                         step_log_errs.append(abs(float(np.log((d_new + 0.05) / (d_old * s_mid + 0.05)))))
+                        raw_step_log_errs.append(abs(float(np.log((d_new + 0.05) / (d_old + 0.05)))))
                 med_rot = float(np.median(rot_jumps)) if rot_jumps else 0.0
                 max_rot = float(np.max(rot_jumps)) if rot_jumps else 0.0
                 med_step_err = float(np.median(step_log_errs)) if step_log_errs else 0.0
                 max_step_err = float(np.max(step_log_errs)) if step_log_errs else 0.0
-                if med_rot > 8.0 or max_rot > 18.0 or med_step_err > 0.30 or max_step_err > 0.65:
+                med_raw_step_err = float(np.median(raw_step_log_errs)) if raw_step_log_errs else 0.0
+                max_raw_step_lim = float(self.cfg.gcr.basin_max_med_step_log_err)
+                failed_guard = (
+                    (med_rot > 8.0 or max_rot > 18.0 or med_step_err > 0.30 or max_step_err > 0.65)
+                    if self.cfg.gcr.verify_local_rpe_guard
+                    else (
+                        med_rot > float(self.cfg.gcr.basin_max_med_rot_jump_deg)
+                        or med_step_err > 0.25
+                        or (max_raw_step_lim > 0.0 and med_raw_step_err > max_raw_step_lim)
+                    )
+                )
+                if failed_guard:
                     return {
                         "applied": 0.0,
                         "accepted_kfs": float(len(accepted_frames)),
@@ -1045,18 +1175,24 @@ class AsymStreamPi4Pipeline:
                         "med_rot_jump_deg": med_rot,
                         "max_rot_jump_deg": max_rot,
                         "med_step_log_err": med_step_err,
+                        "med_raw_step_log_err": med_raw_step_err,
                     }
 
-            shifted_kfs = [f - t_start for f in accepted_frames]
+            old_last_pos = global_poses[committed_end - 1, :3, 3].astype(np.float64).copy()
+            shifted_kfs = [f - write_start for f in accepted_frames]
             new_poses, scales_per_frame, deltas_per_frame = warp_trajectory_to_keyframe_poses(
-                global_poses[t_start:committed_end],
+                global_poses[write_start:committed_end],
                 shifted_kfs,
                 np.stack(accepted_targets, axis=0),
                 accepted_scales,
             )
-            global_poses[t_start:committed_end] = new_poses.astype(np.float32)
-            for local_t in range(committed_end - t_start):
-                t = t_start + local_t
+            dt_last = deltas_per_frame[-1]
+            s_tail = float(np.median(scales_per_frame[-min(12, len(scales_per_frame)) :]))
+            t_tail = new_poses[-1, :3, 3].astype(np.float64) - s_tail * (dt_last.rotation @ old_last_pos)
+            tail_delta = Sim3Transform(scale=s_tail, rotation=dt_last.rotation.copy(), translation=t_tail)
+            global_poses[write_start:committed_end] = new_poses.astype(np.float32)
+            for local_t in range(committed_end - write_start):
+                t = write_start + local_t
                 dt = deltas_per_frame[local_t]
                 s_val = float(scales_per_frame[local_t])
                 if frame_scales is not None:
@@ -1131,6 +1267,7 @@ class AsymStreamPi4Pipeline:
                 [f - t_start for f in accepted_frames],
                 accepted_deltas,
             )
+            tail_delta = deltas_per_frame[-1]
             for local_t in range(committed_end - t_start):
                 t = t_start + local_t
                 dt = deltas_per_frame[local_t]
@@ -1157,7 +1294,11 @@ class AsymStreamPi4Pipeline:
                             origin_3d[ofin, t] = dt.apply_points(opts_t[ofin]).astype(np.float32)
 
         # Rewrite internal working geometry memory (true GCR state reconsolidation)
-        ov_start = max(t_start, committed_end - self.cfg.window.overlap)
+        ov_keep = max(
+            int(self.cfg.window.overlap),
+            int(self.cfg.gcr.basin_overlap_frames) if self.cfg.gcr.enable_hierarchical_basins else 0,
+        )
+        ov_start = max(t_start, committed_end - ov_keep)
         active_world = (
             set(chunk_keyframes.values())
             | set(self.anchor_mgr.static_anchors)
@@ -1179,11 +1320,11 @@ class AsymStreamPi4Pipeline:
                 self.static_bank.store_frame(f, bank_hidden[r_i], dyn_p, conf_p, (hp, wp))
 
         for t in active_world:
-            if t_start <= t < committed_end and t not in accepted_r_pos:
-                global_world_pts[t] = deltas_per_frame[t - t_start].apply_points(global_world_pts[t]).astype(np.float32)
+            if write_start <= t < committed_end and t not in accepted_r_pos:
+                global_world_pts[t] = deltas_per_frame[t - write_start].apply_points(global_world_pts[t]).astype(np.float32)
 
         for sa in list(self.anchor_mgr.static_anchors):
-            if t_start <= sa < committed_end:
+            if write_start <= sa < committed_end:
                 self.anchor_mgr.static_poses[sa] = global_poses[sa].astype(np.float64)
                 samp = _sample_static_world_points(global_world_pts[sa], global_dyn[sa], global_conf[sa])
                 if samp is not None:
@@ -1192,8 +1333,9 @@ class AsymStreamPi4Pipeline:
         return {
             "applied": 1.0,
             "accepted_kfs": float(len(accepted_frames)),
-            "start_frame": float(t_start),
+            "start_frame": float(write_start),
             "deltas": deltas_per_frame,
+            "tail_delta": tail_delta,
         }
 
     @torch.inference_mode()
@@ -1440,6 +1582,15 @@ class AsymStreamPi4Pipeline:
         final_gcr_applied = False
         gcr_skipped_global_covis = 0
         gcr_rejected_rpe_guard = 0
+        num_basins = 1
+        basin_gcr_applied = 0
+        basin_start_chunk = 0
+        basin_start_frame = 0
+        basin_collar_end = 0
+        basin_exceed_streak = 0
+        basin_first_exceed_chunk = -1
+        basin_first_exceed_end = 0
+        reconsolidated_intra_edges: set[int] = set()
         loop_candidates_tried = 0
         loop_skipped_radius = 0
         pcm_kept_edges = 0
@@ -1465,11 +1616,16 @@ class AsymStreamPi4Pipeline:
                     chunk_sim3_init[k] = dt_k.compose(chunk_sim3_init[k])
             for edge_i, e in enumerate(pose_graph_edges):
                 if e.dst == e.src + 1 and e.dst < len(chunk_sim3_init):
+                    w_seq = (
+                        float(self.cfg.gcr.basin_intra_edge_weight)
+                        if (self.cfg.gcr.enable_hierarchical_basins and e.src in reconsolidated_intra_edges)
+                        else 1.0
+                    )
                     pose_graph_edges[edge_i] = Sim3Edge(
                         src=e.src,
                         dst=e.dst,
                         rel_sim3=chunk_sim3_init[e.src].inverse().compose(chunk_sim3_init[e.dst]),
-                        weight=e.weight,
+                        weight=w_seq,
                     )
 
         def _median_chunk_step_now() -> float:
@@ -1481,32 +1637,116 @@ class AsymStreamPi4Pipeline:
             pos_s = steps_k[np.isfinite(steps_k) & (steps_k > 1e-6)]
             return float(np.median(pos_s)) if len(pos_s) > 0 else 1.0
 
-        def _in_regime2_workspace(committed_end_now: int) -> bool:
-            if gcr_skipped_global_covis > 0:
-                return True
-            thresh_ws = float(self.cfg.gcr.max_submap_diag_depth_ratio)
-            if thresh_ws <= 0.0 or committed_end_now < 4:
-                return True
-            sub_c = global_poses[:committed_end_now, :3, 3].astype(np.float64)
+        def _workspace_diag_ratio(start_f: int, end_f: int) -> float:
+            if end_f - start_f < 4:
+                return 0.0
+            sub_c = global_poses[start_f:end_f, :3, 3].astype(np.float64)
             fin_c = np.isfinite(sub_c).all(axis=1)
             if int(fin_c.sum()) < 4:
-                return False
+                return 0.0
             c_ok = sub_c[fin_c]
             bbox_diag = float(np.linalg.norm(c_ok.max(axis=0) - c_ok.min(axis=0)))
-            kfs_now = [chunk_keyframes[k] for k in sorted(chunk_keyframes.keys()) if 0 <= chunk_keyframes[k] < committed_end_now]
-            if not kfs_now:
-                return False
-            z_pick = [kfs_now[i] for i in np.linspace(0, len(kfs_now) - 1, min(8, len(kfs_now)), dtype=int)]
+            kfs_in = [
+                chunk_keyframes[k]
+                for k in sorted(chunk_keyframes.keys())
+                if start_f <= chunk_keyframes[k] < end_f
+            ]
+            if not kfs_in:
+                kfs_in = [int(i) for i in np.linspace(start_f, end_f - 1, min(8, end_f - start_f), dtype=int)]
+            z_pick = [kfs_in[i] for i in np.linspace(0, len(kfs_in) - 1, min(8, len(kfs_in)), dtype=int)]
             z_vals = []
             for f_z in z_pick:
                 if np.isfinite(global_local_pts[f_z, ..., 2]).any():
                     sf_z = float(frame_scales[f_z]) if frame_scales is not None else 1.0
                     z_vals.append(float(np.nanmedian(global_local_pts[f_z, ..., 2])) * sf_z)
             med_z_ws = max(float(np.median(z_vals)) if z_vals else 1.0, 0.5)
-            return (bbox_diag / med_z_ws) > thresh_ws
+            return float(bbox_diag / med_z_ws)
+
+        def _in_regime2_workspace(committed_end_now: int) -> bool:
+            if num_basins > 1 or gcr_skipped_global_covis > 0:
+                return True
+            thresh_ws = float(self.cfg.gcr.max_submap_diag_depth_ratio)
+            if thresh_ws <= 0.0 or committed_end_now < 4:
+                return True
+            return _workspace_diag_ratio(0, committed_end_now) > thresh_ws
+
+        def _select_basin_keyframes(b_start: int, b_collar_end: int, b_end: int) -> List[int]:
+            max_k = max(4, int(self.cfg.gcr.max_keyframes))
+            collar_kfs: List[int] = []
+            if b_collar_end > b_start:
+                c_len = b_collar_end - b_start
+                n_c = min(int(self.cfg.gcr.basin_overlap_frames), c_len)
+                collar_kfs = sorted({int(i) for i in np.linspace(b_start, b_collar_end - 1, max(2, n_c), dtype=int)})
+                if (b_collar_end - 1) not in collar_kfs:
+                    collar_kfs.append(b_collar_end - 1)
+            rem_k = max(2, max_k - len(collar_kfs))
+            if b_collar_end > b_start:
+                int_start = min(b_collar_end + 6, b_end - 1) if (b_end - b_collar_end) > 12 else b_collar_end
+            else:
+                int_start = b_start
+            int_kfs = self._select_gcr_keyframes(
+                chunk_keyframes,
+                rem_k,
+                committed_end=b_end,
+                global_dyn=global_dyn,
+                global_conf=global_conf,
+                global_poses=global_poses,
+                images_cpu=images_cpu,
+                start_frame=int_start,
+            )
+            return sorted(set(collar_kfs) | set(int_kfs))
+
+        def _carry_forward_tail_after_basin(
+            dt_tail: Sim3Transform, tail_start: int, tail_end: int, tail_chunk_indices: List[int]
+        ) -> None:
+            """Rigidly carry forward the newly started basin's chunks so basin seam stays exact C0."""
+            if tail_end <= tail_start:
+                return
+            for t in range(tail_start, tail_end):
+                global_poses[t] = dt_tail.apply_camera_poses(global_poses[t]).astype(np.float32)
+                if frame_scales is not None:
+                    frame_scales[t] *= float(dt_tail.scale)
+                else:
+                    global_local_pts[t] = (global_local_pts[t] * float(dt_tail.scale)).astype(np.float32)
+                global_world_pts[t] = dt_tail.apply_points(global_world_pts[t]).astype(np.float32)
+                if self.cfg.gcr.update_tracks_3d:
+                    if out_3d is not None:
+                        fin = np.isfinite(out_3d[:, t]).all(axis=-1)
+                        if np.any(fin):
+                            out_3d[fin, t] = dt_tail.apply_points(out_3d[fin, t]).astype(np.float32)
+                    if ref_3d is not None:
+                        rfin = np.isfinite(ref_3d[:, t]).all(axis=-1)
+                        if np.any(rfin):
+                            ref_3d[rfin, t] = dt_tail.apply_points(ref_3d[rfin, t]).astype(np.float32)
+                    if origin_3d is not None:
+                        ofin = np.isfinite(origin_3d[:, t]).all(axis=-1)
+                        if np.any(ofin):
+                            origin_3d[ofin, t] = dt_tail.apply_points(origin_3d[ofin, t]).astype(np.float32)
+            for sa in list(self.anchor_mgr.static_anchors):
+                if tail_start <= sa < tail_end:
+                    self.anchor_mgr.static_poses[sa] = global_poses[sa].astype(np.float64)
+                    samp = _sample_static_world_points(global_world_pts[sa], global_dyn[sa], global_conf[sa])
+                    if samp is not None:
+                        self.anchor_mgr.static_world_samples[sa] = samp
+            updated_any = False
+            for t_c in tail_chunk_indices:
+                if 0 <= t_c < len(chunk_sim3_init):
+                    chunk_sim3_init[t_c] = dt_tail.compose(chunk_sim3_init[t_c])
+                    updated_any = True
+            if updated_any:
+                for edge_i, e in enumerate(pose_graph_edges):
+                    if e.dst == e.src + 1 and e.dst < len(chunk_sim3_init):
+                        pose_graph_edges[edge_i] = Sim3Edge(
+                            src=e.src,
+                            dst=e.dst,
+                            rel_sim3=chunk_sim3_init[e.src].inverse().compose(chunk_sim3_init[e.dst]),
+                            weight=e.weight,
+                        )
 
         while cursor < t_len:
             final_gcr_applied = False
+            prev_chunk_end = prev_end
+            chunk_place_protos_now: List[Optional[np.ndarray]] = []
             if chunk_idx > 0 and use_hybrid_anchors:
                 if self.cfg.window.covis_gated_static_anchors and prev_end > 0:
                     ref_f = prev_end - 1
@@ -1827,95 +2067,7 @@ class AsymStreamPi4Pipeline:
                 place_f = [int(step.new_indices[p]) for p in pick_p]
                 place_p = [new_protos[p] for p in pick_p]
                 self.anchor_mgr.record_chunk_place(chunk_idx, place_f, place_p)
-
-                # Frozen-Pi4 Joint Loop-Closure Subwindow verification over ALL historical chunks
-                cur_committed_end = step.new_indices[-1] + 1 if step.new_indices else prev_end
-                allow_online_loop = (
-                    (not self.cfg.sim3.loop_require_regime2)
-                    or (not self.cfg.gcr.enabled)
-                    or _in_regime2_workspace(cur_committed_end)
-                )
-                if (
-                    self.cfg.sim3.enable_loop_subwindow_pgo
-                    and allow_online_loop
-                    and chunk_idx >= int(self.cfg.sim3.loop_subwindow_min_chunk_gap)
-                    and (chunk_idx - last_loop_chunk) >= int(self.cfg.sim3.loop_subwindow_cooldown_chunks)
-                    and num_loop_edges < int(self.cfg.sim3.loop_max_total_edges)
-                ):
-                    med_c_step_online = _median_chunk_step_now() if self.cfg.sim3.pcm_scale_invariant_arc else 8.0
-                    max_cand_gpu = max(1, int(self.cfg.sim3.loop_max_candidates_per_chunk))
-                    use_geo_pregate = (
-                        self.cfg.sim3.loop_spatial_radius_ratio > 0.0
-                        or self.cfg.sim3.loop_max_odom_heading_deg > 0.0
-                    )
-                    query_hits = (
-                        max(len(self.anchor_mgr.chunk_place_protos), max_cand_gpu * 8)
-                        if use_geo_pregate
-                        else max_cand_gpu
-                    )
-                    loop_hits = self.anchor_mgr.retrieve_loop_chunks(
-                        place_p,
-                        current_chunk_idx=chunk_idx,
-                        min_chunk_gap=int(self.cfg.sim3.loop_subwindow_min_chunk_gap),
-                        cos_thresh=float(self.cfg.sim3.loop_subwindow_cos_thresh),
-                        max_hits=query_hits,
-                        use_max_sim=bool(self.cfg.sim3.loop_use_max_proto_sim),
-                    )
-                    tried_this_chunk = 0
-                    for src_c, _cos_s in loop_hits:
-                        if num_loop_edges >= int(self.cfg.sim3.loop_max_total_edges):
-                            break
-                        if tried_this_chunk >= max_cand_gpu:
-                            break
-                        src_flist = chunk_frames_map.get(src_c, [])
-                        dst_flist = chunk_frames_map.get(chunk_idx, [])
-                        if use_geo_pregate and src_flist and dst_flist:
-                            sf_m = src_flist[len(src_flist) // 2]
-                            df_m = dst_flist[len(dst_flist) // 2]
-                            if self.cfg.sim3.loop_max_odom_heading_deg > 0.0:
-                                r_src = global_poses[sf_m, :3, :3].astype(np.float64)
-                                r_dst = global_poses[df_m, :3, :3].astype(np.float64)
-                                tr_h = float(np.clip((np.trace(r_src.T @ r_dst) - 1.0) * 0.5, -1.0, 1.0))
-                                head_deg = float(np.degrees(np.arccos(tr_h)))
-                                if head_deg > float(self.cfg.sim3.loop_max_odom_heading_deg):
-                                    loop_skipped_radius += 1
-                                    continue
-                            if self.cfg.sim3.loop_spatial_radius_ratio > 0.0:
-                                lo_f, hi_f = min(sf_m, df_m), max(sf_m, df_m)
-                                c_path = global_poses[lo_f : hi_f + 1, :3, 3].astype(np.float64)
-                                path_l = float(np.linalg.norm(np.diff(c_path, axis=0), axis=1).sum()) if len(c_path) > 1 else 0.0
-                                d_cur = float(
-                                    np.linalg.norm(
-                                        global_poses[df_m, :3, 3].astype(np.float64)
-                                        - global_poses[sf_m, :3, 3].astype(np.float64)
-                                    )
-                                )
-                                rad_floor = (
-                                    0.5 * med_c_step_online if self.cfg.sim3.pcm_scale_invariant_arc else 4.0
-                                )
-                                max_rad = max(float(self.cfg.sim3.loop_spatial_radius_ratio) * path_l, rad_floor)
-                                if d_cur > max_rad:
-                                    loop_skipped_radius += 1
-                                    continue
-                        tried_this_chunk += 1
-                        loop_candidates_tried += 1
-                        loop_edge = self._verify_loop_closure_subwindow(
-                            images_cpu=images_cpu,
-                            src_chunk=src_c,
-                            dst_chunk=chunk_idx,
-                            src_frames=src_flist,
-                            dst_frames=dst_flist,
-                            global_poses=global_poses,
-                            global_local_pts=global_local_pts,
-                            global_conf=global_conf,
-                            global_dyn=global_dyn,
-                            chunk_sim3_init=chunk_sim3_init,
-                            frame_scales=frame_scales,
-                        )
-                        if loop_edge is not None:
-                            pose_graph_edges.append(loop_edge)
-                            num_loop_edges += 1
-                            last_loop_chunk = chunk_idx
+                chunk_place_protos_now = place_p
                 if chunk_healthy and use_static_bank and "bank_hidden" in chunk_geo:
                     dyn_p = F.avg_pool2d(
                         torch.as_tensor(dyn_chunk[best_li])[None, None].float(), 16, stride=16
@@ -2251,8 +2403,188 @@ class AsymStreamPi4Pipeline:
                     momentum=self.cfg.gcr.surprise_momentum,
                 )
 
+            basin_closed_this_chunk = False
+            if self.cfg.gcr.enabled and self.cfg.gcr.enable_hierarchical_basins and chunk_idx > basin_start_chunk:
+                thresh_ws = float(self.cfg.gcr.max_submap_diag_depth_ratio)
+                cur_basin_ratio = _workspace_diag_ratio(basin_start_frame, prev_end) if thresh_ws > 0.0 else 0.0
+                exceeded_ws = thresh_ws > 0.0 and cur_basin_ratio > thresh_ws
+                if exceeded_ws:
+                    if basin_exceed_streak == 0:
+                        basin_first_exceed_chunk = chunk_idx
+                        basin_first_exceed_end = prev_chunk_end
+                    basin_exceed_streak += 1
+                else:
+                    basin_exceed_streak = 0
+                    basin_first_exceed_chunk = -1
+                    basin_first_exceed_end = 0
+                exit_confirmed = (
+                    exceeded_ws
+                    if num_basins > 1
+                    else (basin_exceed_streak >= max(1, int(self.cfg.gcr.basin_exit_confirm_chunks)))
+                )
+                exceeded_cap = (
+                    num_basins > 1
+                    and int(self.cfg.gcr.basin_max_chunks) > 0
+                    and (chunk_idx - basin_start_chunk) >= int(self.cfg.gcr.basin_max_chunks)
+                )
+                if exit_confirmed or exceeded_cap:
+                    basin_closed_this_chunk = True
+                    use_first_cut = (
+                        num_basins == 1
+                        and exit_confirmed
+                        and basin_first_exceed_chunk > basin_start_chunk
+                        and basin_first_exceed_end > max(basin_start_frame, basin_collar_end) + 1
+                    )
+                    close_chunk = basin_first_exceed_chunk if use_first_cut else chunk_idx
+                    close_end = basin_first_exceed_end if use_first_cut else prev_chunk_end
+                    basin_exceed_streak = 0
+                    basin_first_exceed_chunk = -1
+                    basin_first_exceed_end = 0
+                    closed_chunks = close_chunk - basin_start_chunk
+                    if (
+                        closed_chunks >= int(self.cfg.gcr.basin_min_chunks)
+                        and close_end > max(basin_start_frame, basin_collar_end) + 1
+                    ):
+                        r_frames_b = _select_basin_keyframes(basin_start_frame, basin_collar_end, close_end)
+                        gcr_res_b = self._run_bidirectional_gcr(
+                            images_cpu=images_cpu,
+                            recon_frames=r_frames_b,
+                            committed_end=close_end,
+                            global_poses=global_poses,
+                            global_local_pts=global_local_pts,
+                            global_world_pts=global_world_pts,
+                            global_conf=global_conf,
+                            global_dyn=global_dyn,
+                            chunk_keyframes=chunk_keyframes,
+                            out_3d=out_3d,
+                            ref_3d=ref_3d,
+                            height=h,
+                            width=w,
+                            use_static_bank=use_static_bank,
+                            origin_3d=origin_3d,
+                            start_frame=basin_start_frame,
+                            frame_scales=frame_scales,
+                            collar_end=basin_collar_end,
+                            is_multi_basin=True,
+                        )
+                        if gcr_res_b.get("applied", 0.0) > 0.5:
+                            for k_in in range(basin_start_chunk, close_chunk - 1):
+                                reconsolidated_intra_edges.add(k_in)
+                            _sync_chunk_graph_after_gcr(gcr_res_b, close_end)
+                            tail_chunks = list(range(close_chunk, chunk_idx + 1))
+                            dt_tail_b = gcr_res_b.get("tail_delta")
+                            if isinstance(dt_tail_b, Sim3Transform):
+                                _carry_forward_tail_after_basin(dt_tail_b, close_end, prev_end, tail_chunks)
+                            else:
+                                b_deltas = gcr_res_b.get("deltas")
+                                if isinstance(b_deltas, list) and b_deltas:
+                                    _carry_forward_tail_after_basin(b_deltas[-1], close_end, prev_end, tail_chunks)
+                            last_gcr_chunk = close_chunk - 1
+                            gcr_count += 1
+                            basin_gcr_applied += 1
+                        else:
+                            if gcr_res_b.get("skipped_global_covis", 0.0) > 0.5:
+                                gcr_skipped_global_covis += 1
+                            if gcr_res_b.get("rejected_rpe_guard", 0.0) > 0.5:
+                                gcr_rejected_rpe_guard += 1
+                    num_basins += 1
+                    basin_collar_end = close_end
+                    basin_start_frame = max(0, close_end - int(self.cfg.gcr.basin_overlap_frames))
+                    basin_start_chunk = close_chunk
+
+            # Level 2: Inter-Basin Frozen-Pi4 Loop-Closure Subwindow verification (runs AFTER Level 1 basin closure)
+            allow_online_loop = (
+                (not self.cfg.sim3.loop_require_regime2)
+                or (not self.cfg.gcr.enabled)
+                or _in_regime2_workspace(prev_end)
+            )
+            if (
+                new_local
+                and self.cfg.sim3.enable_loop_subwindow_pgo
+                and allow_online_loop
+                and chunk_idx >= int(self.cfg.sim3.loop_subwindow_min_chunk_gap)
+                and (chunk_idx - last_loop_chunk) >= int(self.cfg.sim3.loop_subwindow_cooldown_chunks)
+                and num_loop_edges < int(self.cfg.sim3.loop_max_total_edges)
+            ):
+                med_c_step_online = _median_chunk_step_now() if self.cfg.sim3.pcm_scale_invariant_arc else 8.0
+                max_cand_gpu = max(1, int(self.cfg.sim3.loop_max_candidates_per_chunk))
+                use_geo_pregate = (
+                    self.cfg.sim3.loop_spatial_radius_ratio > 0.0
+                    or self.cfg.sim3.loop_max_odom_heading_deg > 0.0
+                )
+                query_hits = (
+                    max(len(self.anchor_mgr.chunk_place_protos), max_cand_gpu * 8)
+                    if use_geo_pregate
+                    else max_cand_gpu
+                )
+                loop_hits = self.anchor_mgr.retrieve_loop_chunks(
+                    chunk_place_protos_now,
+                    current_chunk_idx=chunk_idx,
+                    min_chunk_gap=int(self.cfg.sim3.loop_subwindow_min_chunk_gap),
+                    cos_thresh=float(self.cfg.sim3.loop_subwindow_cos_thresh),
+                    max_hits=query_hits,
+                    use_max_sim=bool(self.cfg.sim3.loop_use_max_proto_sim),
+                )
+                tried_this_chunk = 0
+                for src_c, _cos_s in loop_hits:
+                    if num_loop_edges >= int(self.cfg.sim3.loop_max_total_edges):
+                        break
+                    if tried_this_chunk >= max_cand_gpu:
+                        break
+                    src_flist = chunk_frames_map.get(src_c, [])
+                    dst_flist = chunk_frames_map.get(chunk_idx, [])
+                    if use_geo_pregate and src_flist and dst_flist:
+                        sf_m = src_flist[len(src_flist) // 2]
+                        df_m = dst_flist[len(dst_flist) // 2]
+                        if self.cfg.sim3.loop_max_odom_heading_deg > 0.0:
+                            r_src = global_poses[sf_m, :3, :3].astype(np.float64)
+                            r_dst = global_poses[df_m, :3, :3].astype(np.float64)
+                            tr_h = float(np.clip((np.trace(r_src.T @ r_dst) - 1.0) * 0.5, -1.0, 1.0))
+                            head_deg = float(np.degrees(np.arccos(tr_h)))
+                            if head_deg > float(self.cfg.sim3.loop_max_odom_heading_deg):
+                                loop_skipped_radius += 1
+                                continue
+                        if self.cfg.sim3.loop_spatial_radius_ratio > 0.0:
+                            lo_f, hi_f = min(sf_m, df_m), max(sf_m, df_m)
+                            c_path = global_poses[lo_f : hi_f + 1, :3, 3].astype(np.float64)
+                            path_l = float(np.linalg.norm(np.diff(c_path, axis=0), axis=1).sum()) if len(c_path) > 1 else 0.0
+                            d_cur = float(
+                                np.linalg.norm(
+                                    global_poses[df_m, :3, 3].astype(np.float64)
+                                    - global_poses[sf_m, :3, 3].astype(np.float64)
+                                )
+                            )
+                            rad_floor = (
+                                0.5 * med_c_step_online if self.cfg.sim3.pcm_scale_invariant_arc else 4.0
+                            )
+                            max_rad = max(float(self.cfg.sim3.loop_spatial_radius_ratio) * path_l, rad_floor)
+                            if d_cur > max_rad:
+                                loop_skipped_radius += 1
+                                continue
+                    tried_this_chunk += 1
+                    loop_candidates_tried += 1
+                    loop_edge = self._verify_loop_closure_subwindow(
+                        images_cpu=images_cpu,
+                        src_chunk=src_c,
+                        dst_chunk=chunk_idx,
+                        src_frames=src_flist,
+                        dst_frames=dst_flist,
+                        global_poses=global_poses,
+                        global_local_pts=global_local_pts,
+                        global_conf=global_conf,
+                        global_dyn=global_dyn,
+                        chunk_sim3_init=chunk_sim3_init,
+                        frame_scales=frame_scales,
+                    )
+                    if loop_edge is not None:
+                        pose_graph_edges.append(loop_edge)
+                        num_loop_edges += 1
+                        last_loop_chunk = chunk_idx
+
             if (
                 self.cfg.gcr.enabled
+                and not basin_closed_this_chunk
+                and (not self.cfg.gcr.enable_hierarchical_basins or num_basins == 1)
                 and chunk_idx >= self.cfg.gcr.min_chunks_to_trigger
                 and (chunk_idx - last_gcr_chunk) >= self.cfg.gcr.min_gap_chunks
             ):
@@ -2337,6 +2669,50 @@ class AsymStreamPi4Pipeline:
             chunk_idx += 1
 
         if (
+            self.cfg.gcr.enabled
+            and self.cfg.gcr.final_pass
+            and self.cfg.gcr.enable_hierarchical_basins
+            and num_basins > 1
+        ):
+            rem_chunks = chunk_idx - basin_start_chunk
+            if (
+                rem_chunks >= int(self.cfg.gcr.basin_min_chunks)
+                and t_len > max(basin_start_frame, basin_collar_end) + 1
+            ):
+                r_frames_last = _select_basin_keyframes(basin_start_frame, basin_collar_end, t_len)
+                gcr_res_last = self._run_bidirectional_gcr(
+                    images_cpu=images_cpu,
+                    recon_frames=r_frames_last,
+                    committed_end=t_len,
+                    global_poses=global_poses,
+                    global_local_pts=global_local_pts,
+                    global_world_pts=global_world_pts,
+                    global_conf=global_conf,
+                    global_dyn=global_dyn,
+                    chunk_keyframes=chunk_keyframes,
+                    out_3d=out_3d,
+                    ref_3d=ref_3d,
+                    height=h,
+                    width=w,
+                    use_static_bank=use_static_bank,
+                    origin_3d=origin_3d,
+                    start_frame=basin_start_frame,
+                    frame_scales=frame_scales,
+                    collar_end=basin_collar_end,
+                    is_multi_basin=True,
+                )
+                if gcr_res_last.get("applied", 0.0) > 0.5:
+                    for k_in in range(basin_start_chunk, chunk_idx - 1):
+                        reconsolidated_intra_edges.add(k_in)
+                    _sync_chunk_graph_after_gcr(gcr_res_last, t_len)
+                    gcr_count += 1
+                    basin_gcr_applied += 1
+                else:
+                    if gcr_res_last.get("skipped_global_covis", 0.0) > 0.5:
+                        gcr_skipped_global_covis += 1
+                    if gcr_res_last.get("rejected_rpe_guard", 0.0) > 0.5:
+                        gcr_rejected_rpe_guard += 1
+        elif (
             self.cfg.gcr.enabled
             and self.cfg.gcr.final_pass
             and chunk_idx >= self.cfg.gcr.min_chunks_to_trigger
@@ -2595,6 +2971,9 @@ class AsymStreamPi4Pipeline:
             "gcr_triggers": gcr_count,
             "gcr_skipped_global_covis": gcr_skipped_global_covis,
             "gcr_rejected_rpe_guard": gcr_rejected_rpe_guard,
+            "num_basins": num_basins,
+            "basin_gcr_applied": basin_gcr_applied,
+            "intra_basin_stiff_edges": len(reconsolidated_intra_edges),
             "twopass_triggers": twopass_count,
             "final_surprise": surprise_ema,
             "seam_flags": seam_flags.copy(),

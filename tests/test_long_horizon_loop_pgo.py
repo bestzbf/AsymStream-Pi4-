@@ -755,3 +755,261 @@ def test_arc_pcm_nested_clusters_and_exact_scale_invariance() -> None:
         kept_by_scale[global_scale] = kept_pairs
 
     assert kept_by_scale[0.05] == kept_by_scale[1.0] == kept_by_scale[20.0]
+
+
+def test_row5m_overlap_anchored_intra_basin_gcr_preserves_prev_basin_and_fixes_drift() -> None:
+    """Overlap-anchored Intra-Basin GCR must keep B_{m-1} immutable, guarantee C0 seam, and fix B_m drift."""
+    import torch
+    from scipy.spatial.transform import Rotation
+    from asymstream_pi4.config import load_config
+    from asymstream_pi4.pipelines.streaming_pipeline import AsymStreamPi4Pipeline
+
+    cfg = load_config(ROOT / "configs/ablations/row5m_hierarchical_basin_arc_pcm.yaml")
+    assert cfg.gcr.enable_hierarchical_basins is True
+    assert cfg.gcr.basin_min_chunks == 3
+    assert cfg.gcr.basin_max_chunks == 8
+    assert cfg.gcr.basin_overlap_frames == 12
+    assert cfg.gcr.basin_preserve_arc_scale is True
+    assert cfg.gcr.basin_intra_edge_weight == 2.0
+
+    # Build a synthetic 24-frame sequence: Basin 1 = [0..11], Basin 2 collar = [6..11], Basin 2 interior = [12..23]
+    t_len, h, w = 24, 24, 24
+    collar_start, collar_end = 6, 12
+    # Ground-truth camera moves smoothly along +X by 0.6m/frame, looking at a rich 3D wall at z=8m
+    gt_poses = np.repeat(np.eye(4, dtype=np.float32)[None], t_len, axis=0)
+    for t in range(t_len):
+        gt_poses[t, 0, 3] = 0.6 * t
+
+    # Local 3D pointmaps with non-degenerate rays & depth around 8m
+    ys, xs = np.meshgrid(np.linspace(-2.5, 2.5, h), np.linspace(-2.5, 2.5, w), indexing="ij")
+    base_z = 8.0 + 0.4 * np.sin(xs) + 0.3 * np.cos(ys)
+    base_loc = np.stack([xs, ys, base_z], axis=-1).astype(np.float32)
+
+    # Corrupt interior Basin 2 poses [12..23] with cumulative yaw/lateral bend (~1.3m lateral drift, same arc length!)
+    drifted_poses = gt_poses.copy()
+    for t in range(collar_end, t_len):
+        frac = float(t - collar_end + 1) / float(t_len - collar_end)
+        yaw = np.deg2rad(14.0 * frac)
+        r_err = Rotation.from_euler("y", yaw).as_matrix()
+        drifted_poses[t, :3, :3] = (gt_poses[t, :3, :3] @ r_err).astype(np.float32)
+        step_dir = np.array([np.cos(yaw), 0.0, np.sin(yaw)], dtype=np.float32)
+        drifted_poses[t, :3, 3] = drifted_poses[t - 1, :3, 3] + 0.6 * step_dir
+
+    global_local = np.repeat(base_loc[None], t_len, axis=0)
+    global_world = np.zeros_like(global_local)
+    for t in range(t_len):
+        global_world[t] = (global_local[t] @ drifted_poses[t, :3, :3].T) + drifted_poses[t, :3, 3]
+    prev_basin_snapshot = drifted_poses[:collar_end].copy()
+
+    class _ExactBasinAdapter:
+        """Returns clean GT poses in an arbitrary scaled/rotated frame (scale=0.5, yaw=20 deg) to test collar alignment."""
+
+        def get_frame_dino_prototype(self, idx: int):
+            return np.ones(8, dtype=np.float32) / np.sqrt(8.0)
+
+        def sample_dino_at_pixels(self, idx: int, xy, hw):
+            return None
+
+        def normalize_images(self, x):
+            return x
+
+        def run_geometry(self, norm_r, frame_indices, **kwargs):
+            r_arb = Rotation.from_euler("y", np.deg2rad(20.0)).as_matrix().astype(np.float32)
+            s_arb = 0.5
+            k = len(frame_indices)
+            p_out = np.repeat(np.eye(4, dtype=np.float32)[None], k, axis=0)
+            loc_out = np.zeros((k, h, w, 3), dtype=np.float32)
+            for i, f in enumerate(frame_indices):
+                p_out[i, :3, :3] = r_arb @ gt_poses[f, :3, :3]
+                p_out[i, :3, 3] = s_arb * (r_arb @ gt_poses[f, :3, 3]) + np.array([3.0, -1.0, 2.0], dtype=np.float32)
+                loc_out[i] = base_loc * s_arb
+            return {
+                "local_points": torch.from_numpy(loc_out)[None],
+                "camera_poses": torch.from_numpy(p_out)[None],
+                "metric_scale": torch.tensor([1.0], dtype=torch.float32),
+                "confidence": torch.ones((1, k, h, w), dtype=torch.float32),
+            }
+
+    pipe = AsymStreamPi4Pipeline(_ExactBasinAdapter(), cfg)
+    recon_frames = [6, 8, 10, 11, 13, 16, 19, 22, 23]
+    res = pipe._run_bidirectional_gcr(
+        images_cpu=torch.zeros(t_len, 3, h, w),
+        recon_frames=recon_frames,
+        committed_end=t_len,
+        global_poses=drifted_poses,
+        global_local_pts=global_local,
+        global_world_pts=global_world,
+        global_conf=np.ones((t_len, h, w), dtype=np.float32),
+        global_dyn=np.zeros((t_len, h, w), dtype=np.float32),
+        chunk_keyframes={0: 0, 1: 15},
+        out_3d=None,
+        ref_3d=None,
+        height=h,
+        width=w,
+        use_static_bank=False,
+        start_frame=collar_start,
+        collar_end=collar_end,
+        is_multi_basin=True,
+    )
+    assert res["applied"] == 1.0
+    assert int(res["start_frame"]) == collar_end - 1
+    # 1. Basin B_{m-1} [0..11] must be 100% immutable!
+    np.testing.assert_allclose(drifted_poses[:collar_end], prev_basin_snapshot, atol=1e-6)
+    # 2. Exact C0 continuity at seam frame collar_end - 1 (delta[0] == Identity)
+    d0 = res["deltas"][0]
+    assert abs(d0.scale - 1.0) < 1e-5
+    assert float(np.linalg.norm(d0.translation)) < 1e-5
+    # 3. Interior Basin 2 yaw/lateral drift (~0.9m+) must collapse to near zero (< 0.05m) with exact unity tail scale!
+    end_err = float(np.linalg.norm(drifted_poses[-1, :3, 3] - gt_poses[-1, :3, 3]))
+    assert end_err < 0.05, f"Expected overlap-anchored basin GCR to eliminate yaw/lateral drift, got {end_err:.4f}m"
+    assert abs(float(res["tail_delta"].scale) - 1.0) < 1e-5
+
+    # 4. Under default strict scale-neutrality guard (0.20 raw arc), a >25%-foreshortened basin proposal must be rejected!
+    cfg_strict = load_config(ROOT / "configs/ablations/row5m_hierarchical_basin_arc_pcm.yaml")
+    drifted_bad = gt_poses.copy()
+    for t in range(collar_end, t_len):
+        frac = float(t - collar_end + 1) / float(t_len - collar_end)
+        drifted_bad[t, 0, 3] += 2.2 * frac
+    gw_bad = np.zeros_like(global_local)
+    for t in range(t_len):
+        gw_bad[t] = (global_local[t] @ drifted_bad[t, :3, :3].T) + drifted_bad[t, :3, 3]
+    res_rej = AsymStreamPi4Pipeline(_ExactBasinAdapter(), cfg_strict)._run_bidirectional_gcr(
+        images_cpu=torch.zeros(t_len, 3, h, w),
+        recon_frames=recon_frames,
+        committed_end=t_len,
+        global_poses=drifted_bad,
+        global_local_pts=global_local,
+        global_world_pts=gw_bad,
+        global_conf=np.ones((t_len, h, w), dtype=np.float32),
+        global_dyn=np.zeros((t_len, h, w), dtype=np.float32),
+        chunk_keyframes={0: 0, 1: 15},
+        out_3d=None,
+        ref_3d=None,
+        height=h,
+        width=w,
+        use_static_bank=False,
+        start_frame=collar_start,
+        collar_end=collar_end,
+        is_multi_basin=True,
+    )
+    assert res_rej["applied"] == 0.0
+    assert res_rej.get("rejected_rpe_guard", 0.0) == 1.0
+
+
+def test_row5m_online_hierarchical_basin_single_vs_multi_basin_end_to_end() -> None:
+    """Full online pipe.run() must stay M=1 on compact rooms and partition M>1 with C0 continuity on long walks."""
+    import torch
+    from asymstream_pi4.config import load_config
+    from asymstream_pi4.pipelines.streaming_pipeline import AsymStreamPi4Pipeline
+
+    h, w = 16, 16
+    ys, xs = np.meshgrid(np.linspace(-2.0, 2.0, h), np.linspace(-2.0, 2.0, w), indexing="ij")
+    base_z = 6.0 + 0.35 * np.sin(xs) + 0.25 * np.cos(ys)
+    base_loc = np.stack([xs, ys, base_z], axis=-1).astype(np.float32)
+
+    class _OnlineBasinMockAdapter:
+        def __init__(self, gt_poses: np.ndarray, chunk_drift_x: float = 0.0) -> None:
+            self.gt_poses = gt_poses
+            self.chunk_drift_x = chunk_drift_x
+            self.call_idx = 0
+
+        def reset_caches(self) -> None:
+            self.call_idx = 0
+
+        def normalize_images(self, x):
+            return x
+
+        def get_frame_dino_prototype(self, idx: int):
+            v = np.zeros(8, dtype=np.float32)
+            v[idx % 8] = 1.0
+            return v
+
+        def sample_dino_at_pixels(self, idx: int, xy, hw):
+            return None
+
+        def run_geometry(self, norm_imgs, frame_indices, **kwargs):
+            k = len(frame_indices)
+            # Chunk passes (historical_local_mask is not None) get small cumulative drift; GCR passes return clean GT
+            is_gcr = kwargs.get("historical_local_mask") is None
+            p_out = np.repeat(np.eye(4, dtype=np.float32)[None], k, axis=0)
+            loc_out = np.repeat(base_loc[None], k, axis=0)
+            for i, f in enumerate(frame_indices):
+                p_out[i] = self.gt_poses[f].copy()
+                if not is_gcr and self.chunk_drift_x > 0.0:
+                    p_out[i, 0, 3] += self.chunk_drift_x * float(i) / float(max(k - 1, 1))
+            self.call_idx += 1
+            return {
+                "local_points": torch.from_numpy(loc_out)[None],
+                "camera_poses": torch.from_numpy(p_out)[None],
+                "metric_scale": torch.tensor([1.0], dtype=torch.float32),
+                "confidence": torch.ones((1, k, h, w), dtype=torch.float32),
+                "initial": torch.zeros((k, 6, 4), dtype=torch.float32),
+                "geometry": torch.zeros((k, 6, 4), dtype=torch.float32),
+                "positions": torch.zeros((k, 6, 2), dtype=torch.long),
+            }
+
+        def run_motion_decoder(self, initial, geometry, positions, frames, **kwargs):
+            return torch.zeros((frames, 6, 4), dtype=torch.float32)
+
+        def run_motion_mask_cached(self, motion_sp, norm_imgs, g_idx, **kwargs):
+            return torch.zeros((len(g_idx), h, w), dtype=torch.float32)
+
+    # Case 1: Compact room (radius 1.2m, med depth 6m -> bbox_diag / med_z ~ 0.40 <= 3.8) -> MUST stay M=1
+    t_compact = 48
+    gt_compact = np.repeat(np.eye(4, dtype=np.float32)[None], t_compact, axis=0)
+    for t in range(t_compact):
+        ang = 2.0 * np.pi * t / float(t_compact)
+        gt_compact[t, 0, 3] = 1.2 * np.sin(ang)
+        gt_compact[t, 2, 3] = 0.6 * (1.0 - np.cos(ang))
+
+    cfg_compact = load_config(
+        ROOT / "configs/ablations/row5m_hierarchical_basin_arc_pcm.yaml",
+        overrides=[
+            "device=cpu",
+            "window.w_max=20",
+            "window.chunk_new=12",
+            "window.overlap=4",
+            "window.k_static=0",
+            "window.k_dynamic=0",
+            "gcr.basin_overlap_frames=4",
+            "gcr.basin_min_chunks=2",
+            "sim3.enable_loop_subwindow_pgo=false",
+        ],
+    )
+    out_c = AsymStreamPi4Pipeline(_OnlineBasinMockAdapter(gt_compact, chunk_drift_x=0.05), cfg_compact).run(
+        torch.zeros((t_compact, 3, h, w), dtype=torch.float32)
+    )
+    assert int(out_c.extra["num_basins"]) == 1, f"Compact room must stay single basin, got {out_c.extra}"
+    assert int(out_c.extra["basin_gcr_applied"]) == 0
+    assert int(out_c.extra["gcr_triggers"]) >= 1
+
+    # Case 2: Long multi-basin walk (0.85m/frame over 72 frames -> total 60m, med depth 6m -> ratio 10.0 > 3.8) -> M >= 2
+    t_long = 72
+    gt_long = np.repeat(np.eye(4, dtype=np.float32)[None], t_long, axis=0)
+    for t in range(t_long):
+        gt_long[t, 0, 3] = 0.85 * t
+
+    cfg_long = load_config(
+        ROOT / "configs/ablations/row5m_hierarchical_basin_arc_pcm.yaml",
+        overrides=[
+            "device=cpu",
+            "window.w_max=20",
+            "window.chunk_new=12",
+            "window.overlap=4",
+            "window.k_static=0",
+            "window.k_dynamic=0",
+            "gcr.basin_overlap_frames=4",
+            "gcr.basin_min_chunks=2",
+            "sim3.enable_loop_subwindow_pgo=false",
+        ],
+    )
+    out_l = AsymStreamPi4Pipeline(_OnlineBasinMockAdapter(gt_long, chunk_drift_x=0.40), cfg_long).run(
+        torch.zeros((t_long, 3, h, w), dtype=torch.float32)
+    )
+    assert int(out_l.extra["num_basins"]) >= 2, f"Long walk must partition into M>=2 basins, got {out_l.extra}"
+    assert int(out_l.extra["basin_gcr_applied"]) >= 1, f"Expected Intra-Basin GCR to apply, got {out_l.extra}"
+    assert int(out_l.extra["intra_basin_stiff_edges"]) >= 1, f"Expected Level-2 stiff intra-basin edges, got {out_l.extra}"
+    # Verify smooth C0 continuity across ALL frame steps (no seam teleport/spike)
+    step_norms = np.linalg.norm(np.diff(out_l.camera_poses[:, :3, 3], axis=0), axis=1)
+    assert float(np.max(step_norms)) < 1.30, f"Unexpected basin seam jump: max step={float(np.max(step_norms)):.3f}m"
+    assert float(np.min(step_norms)) > 0.40, f"Unexpected basin seam collapse: min step={float(np.min(step_norms)):.3f}m"

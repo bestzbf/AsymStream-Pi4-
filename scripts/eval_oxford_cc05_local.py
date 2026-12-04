@@ -240,6 +240,7 @@ def main() -> None:
     parser.add_argument("--raw-root", type=str, required=True)
     parser.add_argument("--prep-dir", type=str, required=True)
     parser.add_argument("--output-json", type=str, required=True)
+    parser.add_argument("--save-poses", type=str, default=None)
     parser.add_argument("--override", action="append", default=[])
     args = parser.parse_args()
 
@@ -265,6 +266,9 @@ def main() -> None:
         "gcr_triggers",
         "gcr_skipped_global_covis",
         "gcr_rejected_rpe_guard",
+        "num_basins",
+        "basin_gcr_applied",
+        "intra_basin_stiff_edges",
         "pg_init_cost",
         "pg_final_cost",
     )
@@ -281,6 +285,10 @@ def main() -> None:
     }
     out_path = Path(args.output_json)
     out_path.parent.mkdir(parents=True, exist_ok=True)
+    if args.save_poses:
+        sp = Path(args.save_poses)
+        sp.parent.mkdir(parents=True, exist_ok=True)
+        np.save(str(sp), out.camera_poses.astype(np.float32))
     out_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     print(json.dumps(payload, indent=2), flush=True)
 
