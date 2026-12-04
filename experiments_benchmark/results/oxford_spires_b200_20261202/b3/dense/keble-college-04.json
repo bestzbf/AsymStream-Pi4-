@@ -1,0 +1,133 @@
+{
+  "adapter_sha256": "914e47bf7bdc118f138d714e25f9a87aaf605a8e7c124c8a265176bbe6ef9c4b",
+  "final_inference_seconds": 62.997810599859804,
+  "first_prediction_scope": "first committed chunk in memory, before final GCR",
+  "first_prediction_seconds": 14.041932694148272,
+  "frame_count": 384,
+  "geometry_output": "pose_and_dense",
+  "gpu": "NVIDIA B200",
+  "gpu_memory_before_mib": 4,
+  "gpu_total_mib": 183359,
+  "inference_wall_elapsed_seconds": 489.7442805110477,
+  "input_scope": "selected_views",
+  "input_sha256": "daa97d9871181b2f4f6a24ee49b017c454def7ac74df25c0828cea418db7b244",
+  "input_wh": [
+    512,
+    384
+  ],
+  "method": "row5i",
+  "method_label": "asymstream-row5l",
+  "metrics": {
+    "accuracy_m": 0.5226866975062427,
+    "cd_m": 0.3554035481222802,
+    "completeness_m": 0.18812039873831768,
+    "f1_pct": 99.78902683988308,
+    "f1_threshold_m": 4.0,
+    "icp": [
+      [
+        0.9999982027865323,
+        -0.0013053022241910452,
+        -0.0013749944758038157,
+        0.09637744858488523
+      ],
+      [
+        0.0013053772586330754,
+        0.9999991465542566,
+        5.367469256572727e-05,
+        0.29917473730937794
+      ],
+      [
+        0.0013749232406250497,
+        -5.546948262030979e-05,
+        0.9999990532541615,
+        0.005566402173738534
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "icp_fitness": 0.6167731048015334,
+    "points_gt": 3478702,
+    "points_pred": 9655374,
+    "precision_pct": 99.66643446437186,
+    "recall_pct": 99.91192117059754,
+    "reference_source_id": "0b55ee9e000c6833d01806b65e65b06d71eab3857ab9bd8f038c8b62cbdbbb79",
+    "shared_roi_pixels": 17356901,
+    "sim3": {
+      "rotation": [
+        [
+          -0.1521412993024335,
+          0.11401329042915333,
+          -0.9817606605747072
+        ],
+        [
+          0.988358667052199,
+          0.017135678750074504,
+          -0.1511737866714168
+        ],
+        [
+          -0.00041268555597394823,
+          -0.9933314341745617,
+          -0.1152930681842585
+        ]
+      ],
+      "scale": 0.8610702038199277,
+      "translation": [
+        -26.838273972466066,
+        3.0132275798145685,
+        -3.89359662480261
+      ]
+    }
+  },
+  "model": {
+    "config_sha256": "830f2add8ae3d336101a990e4e6b254d19f23c1934f75915f33beed242aec050",
+    "full_rgb_frames": 384,
+    "num_chunks": 8,
+    "pi4_revision": "ee0d1f041b3b7cf5a7164d23722ec03673eb2e67",
+    "pipeline_diag": {
+      "gcr_rejected_rpe_guard": 0,
+      "gcr_skipped_global_covis": 7,
+      "gcr_triggers": 0,
+      "loop_candidates_tried": 0,
+      "loop_edges_pcm_kept": 0,
+      "loop_skipped_radius": 0,
+      "num_loop_edges": 0,
+      "pg_final_cost": 0.0,
+      "pg_init_cost": 0.0
+    },
+    "retained_outputs": "disk-backed host",
+    "revision": "4058e8cf2535d3c77177cb22c44298d24de72f51",
+    "weights_sha256": "fefacac1fb3d23d33c628c41f40d3ce3be98ca064c271948371805db7b5a0e69"
+  },
+  "official_scorer_revision": "6d38be3d17a5ed926d6e1f9edc2eb23e9e7d94cf",
+  "peak_rss_gib": 8.980976104736328,
+  "pinhole_fit_px_scene_medians": [
+    0.38203061231573754,
+    1.2816239985845184
+  ],
+  "plan_id": "2f786cd082ebc2c0c225dc3d4b7f8555f7e2eee42caf70839b12ea8561ea4e0a",
+  "prediction_receipts": {
+    "depth.npy": "fd3bbbc57cfa2f21d1706933365443233c5e7abf60be6dc6f1635ce30139cbc9",
+    "intrinsics.npy": "a37abf227780b9278255996c57d93411db7ea92b15175111c18bc693eead7778",
+    "poses_c2w.npy": "070cdd7ec4bc7fdbd2f4d1e02abf90ccf5618aa610df5b3ba7bfde30b0768863"
+  },
+  "protocol": "oxford_dense",
+  "raw_ids_sha256": "36daed2b3a3f1c1905ddcc91199a32472ac3c95e68036d9086e28f16404e049f",
+  "receipt_sha256": "9a7e505dc66754d799d3c80ccf8e177ab4a2cc3589f72a6f788c713f6f4c48d4",
+  "scene": "keble-college-04",
+  "scorer_versions": {
+    "numpy": "1.26.4",
+    "open3d": "0.19.0",
+    "scipy": "1.13.1"
+  },
+  "scoring_seconds": 405.52614710573107,
+  "seconds_through_prediction_save": 84.21759328991175,
+  "status": "scored",
+  "timing_scope": "cold scene; model load and staging included in through-prediction-save, excluded from first/final inference; H2D transfers and streamed prediction copies are timed; final output conversion, hashing and official scoring are measured separately",
+  "torch": "2.11.0+cu128",
+  "vram_peak_allocated_gib": 5.563442230224609,
+  "vram_peak_reserved_gib": 8.16796875
+}
