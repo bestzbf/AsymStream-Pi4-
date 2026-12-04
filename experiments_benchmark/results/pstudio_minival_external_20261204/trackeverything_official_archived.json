@@ -1,0 +1,1335 @@
+{
+  "automatically_merge_into_fresh_run_or_authors_reported_row": false,
+  "historical_fingerprints": {
+    "canonical_manifest_sha256": "d70f137314aed2e1d700d797c4dc72c458caa78d045517a3b43cde07586b6bd1",
+    "checkpoint_components": {
+      "constructor_initializer": {
+        "sha256": "b938bf1bc15cd2ec0feacfe3a1bb553fe8ea9ca46a7e1d8d00217f29aef60cd9",
+        "source_commit": "dfb29b505cf2ea954f8697fb612c2429668dd3a0",
+        "source_map_sha256": "1c9d75df3fee4de5db81c7227ff27f89240e530874e916d7eb0543d80cc75544"
+      },
+      "geometry": {
+        "sha256": "c02da418b18bb01d0392598d3f6147366bcde1bb70fd08a5e3bf7925b0667934",
+        "source_commit": "dfb29b505cf2ea954f8697fb612c2429668dd3a0",
+        "source_map_sha256": "1c9d75df3fee4de5db81c7227ff27f89240e530874e916d7eb0543d80cc75544"
+      },
+      "tracker": {
+        "sha256": "4553975d372096f8c3d7c5fc35fd7025ef8a7611355e6ada8eb251ef1f5feac1",
+        "source_commit": "dfb29b505cf2ea954f8697fb612c2429668dd3a0",
+        "source_map_sha256": "1c9d75df3fee4de5db81c7227ff27f89240e530874e916d7eb0543d80cc75544"
+      }
+    },
+    "full_score_recipe_sha256": "382c2c7f5a3836cc748421d5b000a1c90eeee237c386efe96de4a45b272a47bc",
+    "native_coverage_audit_sha256": "53a0b2c82e43681f9cfed1fc2d288198a55342f01766ae833921e7324a810b8c",
+    "native_coverage_audit_source_sha256": "2630e818bd2a3e224ea682591b5babe30f9d5ba50244864e51ba24e8b681a9fb",
+    "official_scoring_wrapper_source_sha256": "7fa4890f703b909007aaf8af56948af664a5cbde918039c30e663cf0f593cf61",
+    "original_and_repair_predictor_source_sha256": "f9552726a83ae3786086647fa698fac9f2aee0f48c4bb2af077e9c6f25ec533d",
+    "original_checkpoint_group_counts": {
+      "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8": 45,
+      "899fb56a727f40360f4cd507a386ec325cd7930be6fc87cfaf83e0e730e8574c": 5
+    },
+    "original_coverage_state_group_counts": {
+      "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4": 45,
+      "9978068d1037b94c5f7104023f2bf8e7b21ebfab14934c18bc8bc195fd7e650b": 5
+    },
+    "original_full_score_receipt_sha256": "2b7355f414da11b29274e2ddeca456eb8e8203730ad453be4db8b2f9b94d71fc",
+    "recorded_weight_relocation_equivalence": {
+      "all_other_native_run_state_fields_identical": true,
+      "no_prediction_or_receipt_rewritten": true,
+      "normalized_native_signature": "94df95b28b448c4e6306cf474bd3936dfb1b05c05b619070b90139a2b99acb1a",
+      "only_normalized_fields": [
+        "checkpoint.components.geometry.path",
+        "checkpoint.sha256",
+        "inference_settings.geometry_checkpoint",
+        "manifest_sha256"
+      ]
+    },
+    "scoring_runtime_versions": {
+      "Pillow": "9.2.0",
+      "einops": "0.8.2",
+      "kornia": "0.7.3",
+      "natsort": "8.4.0",
+      "numpy": "1.26.4",
+      "opencv-python-headless": null,
+      "pandas": "1.5.3",
+      "scipy": "1.13.1",
+      "torch": "2.11.0+cu128",
+      "torchvision": "0.26.0+cu128"
+    }
+  },
+  "independent_recheck": {
+    "coverage_audit_actual_byte_hash_match": true,
+    "fresh_run": {
+      "fresh_inference_settings_path_free": {
+        "geometry_chunk_observations": 60,
+        "mode": "sparse",
+        "num_iters": 3,
+        "prediction_kind": "trajectory",
+        "target_time_policy": "all_encoded_target_observations",
+        "temporal_inference": "bidirectional; same forward predicted geometry; timestep-preserving reverse",
+        "visibility": "native sparse logits; MV any-target-camera union"
+      },
+      "fresh_omega_geometry_overlap_observations_for_single_view": 30,
+      "fresh_omega_input_resolution": 512,
+      "geometry_implementation": "released RGB-predicted VGGT-Omega depth and per-frame K and poses; same forward geometry reused for backward tracking",
+      "matching_current_predictor_and_archived_original_and_repair_source_sha256": "f9552726a83ae3786086647fa698fac9f2aee0f48c4bb2af077e9c6f25ec533d",
+      "matching_model_checkpoint_bytes_and_author_source_map_hashes": true,
+      "matching_per_video_frame_query_view_shape_and_pixel_policy": 50,
+      "matching_per_video_prepared_input_and_raw_source_archive_hashes": 50,
+      "matching_scorer_and_protocol": true,
+      "observed_run_state_sha256": "4d2fa3aff88de3157a77a40f8e4994d34b2785869aa575cac2a319a5799afa84",
+      "prepared_manifest_sha256": "123be407f69b5dbb062cfd6ce2bf05213bead2d5904f014ed6b8e32137737ffb",
+      "runtime_note": "Fresh inference is on RTX 5090. Historical native inference runtime and numerics settings remain inaccessible to this recheck.",
+      "status": "separate inference job; no fresh scores included"
+    },
+    "historical_canonical_manifest_direct_read_in_current_workspace": false,
+    "historical_native_manifest_actual_byte_hash_matches": 50,
+    "historical_native_raw_receipt_and_run_state_recheck": "Read permission unavailable for all 50 cases from the current authorized workspace. Original scorer verified both and all GT and prediction payload hashes.",
+    "historical_per_video_audit_provenance_matches": 50,
+    "historical_per_video_intermediate_geometry_recheck": "No independently readable depth, intrinsics, or pose intermediate fingerprints were available.",
+    "historical_per_video_native_declared_hashes_match_previously_verified_canonical": 50
+  },
+  "method": "VGGT-Omega-1B-512+TrackEverything",
+  "official_scorer": {
+    "commit": "730cda1c730877cfedbe01bf87fb1cadb78a565d",
+    "repository": "https://github.com/google-deepmind/tapnet",
+    "sha256": {
+      "tapnet/tapvid3d/evaluation/evaluate_model.py": "13763ad46d4ffb2bb014c61c6ec7f908a2e6e278cfaa91d9c6849f5c176eaa38",
+      "tapnet/tapvid3d/evaluation/metrics.py": "f83836ce6e6abc91c1902d9069eb63f9059d7f1e9dc220278bec386a319fbd30",
+      "tapnet/tapvid3d/splits/tapvid3d_splits.py": "d2b9e5b9fd8a8442038cd8c56938d20b9264dca6cbbc33ff4c4e1f4f02ff94df"
+    }
+  },
+  "per_video": [
+    {
+      "average_jaccard": 0.05040313511916653,
+      "average_pts_within_thresh": 0.09376984814365726,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "9978068d1037b94c5f7104023f2bf8e7b21ebfab14934c18bc8bc195fd7e650b",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/basketball_5.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "26145abf4e831757b1114ec7e49eaccda063134b41593a4939d58fcd4dc27710",
+      "native_receipt_sha256": "47cb6eb01ddbdbd0cb0e34bcea65c07bd258dfd7283529c05b16b48c082c6d6e",
+      "native_run_state_sha256": "fe421ae0660cc3b142fba523b1fb465f61219ee2e51c818a3895518f37169912",
+      "occlusion_accuracy": 0.8168333333333333,
+      "original_checkpoint_identity": "899fb56a727f40360f4cd507a386ec325cd7930be6fc87cfaf83e0e730e8574c",
+      "payload_sha256": "e33e23db4b3c8602ad6a113a82d0306c569dcb839f5c61dcbc839d04db495fc7",
+      "prepared_input_sha256": "618cd35757272d8373fb768bb7dbe5940f583d8a46eabbe93175a05e2543aaa1",
+      "queries": 160,
+      "source_npz_sha256": "67c5e9b90a7a3902c9224c8198a98e6c1e6dc68b118d20db99ea3a9724aff2f2",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.061289589224055266,
+      "average_pts_within_thresh": 0.10998051767325354,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/softball_25.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "901e9eb89a6893e5e83536f088cb580be899853e3f8ec7e39444be7f4a85364d",
+      "native_receipt_sha256": "d19b675c0671d83b937cde00bd66e2253420ffe4b7a6cb15a10a0f248ab014d5",
+      "native_run_state_sha256": "403ed34c33884fd6b2917e4572057343eecbb33c2f8a3afc66c2d4c0021a6fa4",
+      "occlusion_accuracy": 0.822648709315376,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "747e12f7ece65ca1c6009aacf9aefb7a9e35ef04bd8e5cda494bdbbe3b44df8c",
+      "prepared_input_sha256": "bc8f4457b50877b152ed0c3b07d33825679490fd7461c3ffa6fcd91cbc70d76d",
+      "queries": 297,
+      "source_npz_sha256": "2c79332dd2cba8629bc36f514da87e5333610b9f9c930f26b1de039774ba000c",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 1.5970614070110995e-05,
+      "average_pts_within_thresh": 3.273947562273211e-05,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/boxes_22.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "457c64f2a2f3cb50994c4b2d65423565537ad9e2a9de26ce468054e260ea296f",
+      "native_receipt_sha256": "4c93694d960e8d55ce85b5efb41ae3a1ce90c5c2dfe3189bf6eb4c64ab6dc18f",
+      "native_run_state_sha256": "b3c793b4b4638764fa48e1e8c19c7d096bd7aea3c1b06d4daa9b61ab632a6924",
+      "occlusion_accuracy": 0.9212080536912751,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "1306ad212fca9e71fcd99c2a24c5e2cbed4b5709a0dc95bb9f83d48ee87cfc0e",
+      "prepared_input_sha256": "ec999c4123b57af7c55e7c26d7f78e5a69b007a41393e3032b85bdd733120420",
+      "queries": 298,
+      "source_npz_sha256": "a3f64ed2016726fb9a6d39bd32d284f8c42318cbd13f195178f796916e913ab0",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.26389806856223624,
+      "average_pts_within_thresh": 0.35574449255665475,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/boxes_19.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "e3651d3f0a8efba2a985d6d69b739deade9a4ec19547763e0e889eadf50112b5",
+      "native_receipt_sha256": "434e60010823a260618d9b8e057e2ae04b5b0a74ca353986d913017ab591d99f",
+      "native_run_state_sha256": "7a3af61ecd960e6f1783db028f855fd29589b6dbd657635c7982e58abe60bf62",
+      "occlusion_accuracy": 0.8805031446540881,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "3a1b4e9c6a6f103711122006e813fcac9ef5cc913947ee0981b91b4114055525",
+      "prepared_input_sha256": "022148b7d8d97ca3bab8c2302c24a0e11a89f297404513081043fa8a41890ef8",
+      "queries": 265,
+      "source_npz_sha256": "35c7ff983bb963d45aa310a1597d41b6e839c3ef2c6b502cabf37ad50995e35c",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.01489581732443944,
+      "average_pts_within_thresh": 0.028683083819430476,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/juggle_8.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "55ff6e9cf5113d68b33c74d643e092eb0acf795dddbca8ba6b91f7cb6c60a714",
+      "native_receipt_sha256": "595dfbe7ee2adfffdbd7af3c41dbaf8ea853ffd66337544c0fe7ca09da15a0c5",
+      "native_run_state_sha256": "39b025754747b9211f064df0cd77cce4af03f53cddcbb875b0eb136cc5fb4f19",
+      "occlusion_accuracy": 0.9382323232323232,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "0c4ae476d774924e242f2b842885f9dbb277a2e71bdd2e9e823ea81ede25b564",
+      "prepared_input_sha256": "24a2f7ff929331dfa3a19342dfeaaad83e694c303b88ff7036f03046523dd5e9",
+      "queries": 264,
+      "source_npz_sha256": "4e6982a0a135315637542d94db291121effbd34489b5bf46c1e9052e3cb7e08d",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 1.7976490753557968e-05,
+      "average_pts_within_thresh": 3.737386321166064e-05,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/boxes_12.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "8d27ca333356e1e1af7a5c957d0cc633ed7bb7642a43d249482669fc6dbc5a8a",
+      "native_receipt_sha256": "def1bad98387daad49445b6e116fa140f13ceefcfef44fd34494c29c93730cf0",
+      "native_run_state_sha256": "9b8eac7d1a50696e8d8890bd54713f0dd71801f79eb68f0dfc168b8fdac47375",
+      "occlusion_accuracy": 0.9035976129582267,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "7adc226ddfab82f8a3476aba89787933b167026907a84e37e8e3dfa16db8a53d",
+      "prepared_input_sha256": "b0a630d674f5b77c16fbb1aaa1f9fbdb9e437d53ae9ba2658609c3472cd3e1c1",
+      "queries": 391,
+      "source_npz_sha256": "9f256269ed3c14ca7ffde53d3d4ef231baa902a45b133ae0cbc542e92f66b88a",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.23190018251822136,
+      "average_pts_within_thresh": 0.2990982712078571,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/boxes_6.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "05d5309f297688b01917ef4d0d7445ed373acfc3260c9bdd0a556f7edd6c01fc",
+      "native_receipt_sha256": "099e3851119feb5cb324296a58d3c51dc5141cdc2a5649990e0499935ce805af",
+      "native_run_state_sha256": "242e6b996fbd59f8599f6e348ba66ce4dbb7e69a29c074c80ec06a512672f881",
+      "occlusion_accuracy": 0.9079506172839507,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "d6c7e7612f837e2dc38eac8099b9d07f13040b7275846762843076068fc5d9eb",
+      "prepared_input_sha256": "7dfc98e31c983f64337fa1bf1b232be7927c422912fd40e62afd802673325e39",
+      "queries": 270,
+      "source_npz_sha256": "8d5e83ab51a091802ec26858380fcd4701a2a0c09d90fb23084ca3f93d67df13",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.0002644536035124198,
+      "average_pts_within_thresh": 0.0005493298176225005,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/basketball_29.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "1f6300a0340a10fc6a3a6f125ef76e62b02eab84cadc4924da9bff5e7faea35a",
+      "native_receipt_sha256": "3f295c0ed8aa1fda81d5eefcfee755821a49403fffd318cc294d7d885b0cbda1",
+      "native_run_state_sha256": "c6d7409be66f8587ec7fae1c54915b18c1ce7732604d53a78175fbe9d14d71e7",
+      "occlusion_accuracy": 0.8874729596853491,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "4818811e337cc257a06693bea2ec200a2fddbab65bbcf1cd814e2f0b880069b6",
+      "prepared_input_sha256": "af1755a56ddefdfb8ca662ef2ab21bd5d6c2fe19909fc396c22b63694ef5b463",
+      "queries": 339,
+      "source_npz_sha256": "8bacbf61a4f54e3cc156bb7d517a4503c0f85f77d1880b8cb96e019327a56353",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.023236734651470872,
+      "average_pts_within_thresh": 0.04810372941980958,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/tennis_28.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "a7118cd6a070dbf8eb324d07197630b54403ab21b0a49cecf6a2d36ae593484f",
+      "native_receipt_sha256": "4000e2358bb7107e28a4bf8665f314af800da3eaa91b97e1de15091c0921a2bb",
+      "native_run_state_sha256": "e4d5853fe88e8f65ea0e2fdc863f602f153636905fcd876b9e3c7e7900b41c41",
+      "occlusion_accuracy": 0.8002380952380952,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "01ef53c351e12fbdcb67a11c3003ebb6a82f8b6a7ac3957cd61ef0a4512d8906",
+      "prepared_input_sha256": "ca5cf7e2f44f8d5051d8052f50a57cf9d06d8dc3868e5bb3bdba1c208611c337",
+      "queries": 392,
+      "source_npz_sha256": "a8eacc12548499e954be8214c2c81df027c28efa7505cc86ae538970c5c3f7da",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.030178822259942666,
+      "average_pts_within_thresh": 0.06008493740003309,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/tennis_22.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "1bfbe5f750dab25a6b64d1fa4de3bfea51ea25b25feb1c13b38b678e9a93ac4c",
+      "native_receipt_sha256": "31dbab49138da7b2e1574e8593368bfd73e83a734af0c627f9e3e842c4a9e58c",
+      "native_run_state_sha256": "c4ee347cc59b223a5fdbbeb70beb7d8fa4b89d126fee5f62a7d5132388c65330",
+      "occlusion_accuracy": 0.8290052356020943,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "269f61fadb085fddfd23e5de5c2a440d3f8edcbfe2990c25eb31ca5f6075a2e7",
+      "prepared_input_sha256": "bb695d30bb303f0a8a32b1b79bf271e644ceecab6c451a38e34f7eb609e053d3",
+      "queries": 382,
+      "source_npz_sha256": "a7ab06f78d6f55c78fff3dcc6f4c721b34b308e5b82f6e45e7d70c730f9928fe",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.011098189297084744,
+      "average_pts_within_thresh": 0.02249260111805327,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/basketball_9.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "3ccc91c08611b8add82e2ee21ae1f657727127230f87b63055bdec2077f6feaa",
+      "native_receipt_sha256": "87434bea07a8f96778b959416406aaa5d8d821d5a9211eb67756b60ea5a88290",
+      "native_run_state_sha256": "14c4c54beb4db448d680f85e190fe53edae5dd5ee69aa66c35b68d600f7ae3f2",
+      "occlusion_accuracy": 0.8724779874213836,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "3e8889ea5b5b614813c0d09b7cc0e9959b238f04f962b36b0a85f1b3e8b4a2f8",
+      "prepared_input_sha256": "0cc9e02596ffbb05c9e77e4d2c78c6f4250873965c260e2b9cde9ec508541f3f",
+      "queries": 265,
+      "source_npz_sha256": "173fb64fccf222215a4a36d10697fe79db54e11998de89c09c12acbb40430041",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.12366114483940285,
+      "average_pts_within_thresh": 0.1940987812700449,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/basketball_24.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "8a08198c331e1600af4808fa06d29ae0dc5392d79810a22b564f33191b5483e6",
+      "native_receipt_sha256": "b14e47b99921f862de3451a9200d3aa3fa5e70c19abad7fb7bdfb9f2da7d7dd4",
+      "native_run_state_sha256": "3b9ae85a80731f24b5e78e3bb06a920baad1404d872f0aacfcd62278cf999a1d",
+      "occlusion_accuracy": 0.8406827309236948,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "af9703468c6f65872ee3cf0475f165248154c468065050ba1a03a8edd628994b",
+      "prepared_input_sha256": "94b64e060e366ab7a828cd8c6b1efacebebdd88a26840b6e180c500df1efce20",
+      "queries": 166,
+      "source_npz_sha256": "14525cea8acbaafe779770cfd4975d6728803d5bb2304cdb1c84f3c7aa6fac53",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.03207499780578936,
+      "average_pts_within_thresh": 0.06049707445380857,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "9978068d1037b94c5f7104023f2bf8e7b21ebfab14934c18bc8bc195fd7e650b",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/football_3.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "26145abf4e831757b1114ec7e49eaccda063134b41593a4939d58fcd4dc27710",
+      "native_receipt_sha256": "71f8ea83b3b60f502488b5563ed4f04178b6a0fad5731539e10ffab021843241",
+      "native_run_state_sha256": "fe421ae0660cc3b142fba523b1fb465f61219ee2e51c818a3895518f37169912",
+      "occlusion_accuracy": 0.8519916142557652,
+      "original_checkpoint_identity": "899fb56a727f40360f4cd507a386ec325cd7930be6fc87cfaf83e0e730e8574c",
+      "payload_sha256": "7f34d927e5dfb37498b5fcc54d033db248af9a6b26d4100fc88405e783949a50",
+      "prepared_input_sha256": "7e7b3eb21e09c6168ec5af2c480dd80201ab2c720f9bf5c5f649c7efb4d96cd9",
+      "queries": 159,
+      "source_npz_sha256": "01f9e525e54d27c445eea0bb75b470c6924fc026fcb35e213ee8c399e0987f35",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.02899836612110378,
+      "average_pts_within_thresh": 0.06077922077922079,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/tennis_17.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "97986ccb56c39da61a5b97a9a8314348ac40d1a7c8d38562ec68e32c9f1abef4",
+      "native_receipt_sha256": "0ee2ac3729a6184a07b69b332ee0940596afe1b995fe0bfaae3a80bdabbc18b1",
+      "native_run_state_sha256": "6a6965e3785b73cb937137b5af79627c507143447b0c1a7cdb046ec0e004715f",
+      "occlusion_accuracy": 0.7715805946791863,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "11464e8a5483be881c1ca09b214e3c5f7092503f2087fd5b6e2f76a4305e0409",
+      "prepared_input_sha256": "b8b451d38dc32518392e92bcf6d9f5143cb234e6f206cd986d03ab62cb335288",
+      "queries": 213,
+      "source_npz_sha256": "a6330843263dd7ae44a8367be7f69a2129892e5668bbc63b1275a8650eade2e8",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 6.010970020287024e-05,
+      "average_pts_within_thresh": 0.0001840276676079576,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/softball_21.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "7ff787e2a0d37d41b05442b74f5a65cbd3159b5436121809a8eb9e0671358993",
+      "native_receipt_sha256": "f2432248b9b76eb52d97e09fbf0e724a60a649605576bb981902018e39fac778",
+      "native_run_state_sha256": "076dadd02f76f01af1380302d61dd62de6b75d320aff85491df9645162a69b9a",
+      "occlusion_accuracy": 0.8402537485582469,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "6a481c352f0990ab5fa06a0491ff77ffb2cd883a2b8da4de94ece189a4b30c70",
+      "prepared_input_sha256": "b288f0bc88ac76f00634dbfbbf5bf0bde67d0851ff61e9111c514dc1eacff682",
+      "queries": 289,
+      "source_npz_sha256": "2ce115fe007306f91c6c4af86821e8659f6190451702f0ec7d249facaa252613",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.08595954908380508,
+      "average_pts_within_thresh": 0.15554753960381157,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/tennis_23.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "3fd15f12e72d9dd7a8e33d08ff374fde7d6ae88a00063f3e132f9eeabb67c6e6",
+      "native_receipt_sha256": "6ac9f9b897fe806cdecb1f118544303e5e1505e01dd2dfde42248dae33efb664",
+      "native_run_state_sha256": "05e0f536c5fe3a9d87b2992af6948b8bd772498c68b6dae57060491b010e12b7",
+      "occlusion_accuracy": 0.7939664804469274,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "7f4dbf6b50a146b76c95b521f8d70aca752c60a4f59c3e5afb0af3ad06131754",
+      "prepared_input_sha256": "3bd36c663636247e6bdfebef7c95cc616d9c0a196c5f6721b55fba00ba29979d",
+      "queries": 358,
+      "source_npz_sha256": "05f68fc6da10925c31e34ecee40e5cce4a3ea2ae33fadfc0dc6008c5bb71d510",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.031242412309647822,
+      "average_pts_within_thresh": 0.055556427685593636,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/juggle_5.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "375d50ff50de2394c1ca518f581ad721b8729a269c9bf2f63b1b24f759792a58",
+      "native_receipt_sha256": "228d0238f2af61577a1d269dc642756abd0fce980944ef1d4c98c119e4ffa5e1",
+      "native_run_state_sha256": "742819e189cdb490cbcf837fa364d8455efa922749f855ab0d393ef0219043da",
+      "occlusion_accuracy": 0.9457266811279826,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "b600ae180890a187cfbe3618ac7cea894c86777860a11d2470f8de1d8375c742",
+      "prepared_input_sha256": "2f235686d9fff4c97e59630a41d3bfb1619f49650fc365dc92b02e39e1c8dd2b",
+      "queries": 461,
+      "source_npz_sha256": "1307b9a35e7a9a0842a16ae6234346cd4ef120be7353713a9bfa8b6991db390b",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.0001556354039834947,
+      "average_pts_within_thresh": 0.0003329969727547931,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/football_1.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "9db80e29eefdf00f1d2491507c1672820d4dcf8aac454783e0da72bed840f988",
+      "native_receipt_sha256": "a8413add4a1fb381b746c9ce1ab3cc57c6b9700989c1dc85b49a45ec97a77b89",
+      "native_run_state_sha256": "fcffbd660dd56eea20e373cdf7733df6131576d973121cd0cc75fbb8bd24b5e2",
+      "occlusion_accuracy": 0.8535885167464115,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "85bd2094afce2ffb82eee625ac01cab54e47cb382dcf6b4847efa2c95bafcc34",
+      "prepared_input_sha256": "4d71d3e043fa90cab5cba37e70055bea128476770f7838193cc65cc83ee35875",
+      "queries": 209,
+      "source_npz_sha256": "58c9f020518c3d6296e0f4aec82cf7a1856a60887c63ea1ec49add7ebb44524f",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.008995664499582067,
+      "average_pts_within_thresh": 0.01872644403541064,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/tennis_5.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "2f2df885ce673298d806cf56a5b8c2d838e5367f1afbdeb1217a1d70bb85c039",
+      "native_receipt_sha256": "60dd848a5cb1d452334a0f03faca612263b7e0f18e3d8ae4aef48ad0389d9361",
+      "native_run_state_sha256": "d43f23cb2ca16b7d1c3446bb6392282bb464b4c61cdb5e4671adf3f996b774bb",
+      "occlusion_accuracy": 0.8456914119359534,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "ee254ee9b34238b15bca7b632e04194e014801ddec54fe43b5d0d132938a3c73",
+      "prepared_input_sha256": "82a0e20594d3329e640a031a737360a5086f925b94e2544e60a2434fb8174eb6",
+      "queries": 458,
+      "source_npz_sha256": "09b6785c201860ef8ad2f7d6a9a50cb79f521226a26309a46d07460e0519da17",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.01948775895399239,
+      "average_pts_within_thresh": 0.04341770001698658,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/basketball_6.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "a135687d6650981056a31d47f7f24273c3547475984a1cbe3c8e912b24d9c23f",
+      "native_receipt_sha256": "585743015b37565a15c7fac73630e1a106099543d5a5d10cc72565c2876c1dc7",
+      "native_run_state_sha256": "b16add505840248541ed519e07b81968a2815ae359a84c3e6366d128e2f16e70",
+      "occlusion_accuracy": 0.8005194805194805,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "401bb0c7add2ca7f48f852e8e76c1d8a0265e2f78531b8a5fb95b540ed883cb0",
+      "prepared_input_sha256": "74cd563647cf042a3e511a2ae6cb3183e3fb1c9ad6f538f42b7d76025d9f26b0",
+      "queries": 77,
+      "source_npz_sha256": "ec6e8d5e3539f6d5ce8009068587856062b73fe399be33890cf6136170a7901d",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 8.763761844771868e-05,
+      "average_pts_within_thresh": 0.00018671957054498773,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/basketball_14.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "0de68c2980c052373018a835c3e9bbd9deecd77059d123d80f6cf0903ccc5eab",
+      "native_receipt_sha256": "16b5842501431e73ceabc1981af766b2dfea47c3131a3419451e6fab19a3a1b9",
+      "native_run_state_sha256": "417b59fd323f3f2809a6dbc5a2407a45c648050f5f23a4ede3f9a1c2f0965bb4",
+      "occlusion_accuracy": 0.7996598639455782,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "5b29b3c6a493430756495214af237c674612d7ee4542d055593c73b04983c1a4",
+      "prepared_input_sha256": "321766fd44e36cb868ef33d6b9163903f0fd0f012cdbc9ab28238482ad31b449",
+      "queries": 98,
+      "source_npz_sha256": "4ed7a31c5d34757076e6cf2d3909d44a5811b53335f79f5b6457296b59eac86f",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 8.415029242226618e-06,
+      "average_pts_within_thresh": 1.757469244288225e-05,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/football_21.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "6fb43ecd70752887fce8470c548b8349f5ccc6733a2052f64137bd2862905e69",
+      "native_receipt_sha256": "89f30d8e69b603e91b9fef58604b816dcb0ec48cde61da3d222b33c54be3438a",
+      "native_run_state_sha256": "1dbac397e6d870da2d36c75f46d0d997a9043366bb46a63fdb2583f01cf6c5a3",
+      "occlusion_accuracy": 0.8872845528455284,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "c34537b965577d6ad6635b1030a27c62a1b882121155fd1924c55b1f366fc6c8",
+      "prepared_input_sha256": "e263ce1db6ac86e4a9d55a8ce8faa27c912246b91689413ca1959a6be12af90e",
+      "queries": 205,
+      "source_npz_sha256": "bae0c267cfa6c7e5514d23fd228137caf6c7266e4c7c2e0012f8f8464b5350a8",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.13268690051336182,
+      "average_pts_within_thresh": 0.19413260501035975,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/football_19.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "dd07ff99950750619d959088462702ae5a87b583c737dba41aca11d056c7106f",
+      "native_receipt_sha256": "ca9d366316c6367dea4bb88be9b69d46f8afc84ea4e1e21e63c1138574672196",
+      "native_run_state_sha256": "17f986f690a81cc9bc75774c6501a8f8dc235290bce528c50be15ca6fa09f074",
+      "occlusion_accuracy": 0.868836291913215,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "49a0c0b88ccc224b5bbf78e701bc9573a2861a83da14c8b6b1ffb068d5774ed2",
+      "prepared_input_sha256": "a49f52203f85c6441ebd57199f9944d6e913f4a0075d1650ff73b69776989c50",
+      "queries": 169,
+      "source_npz_sha256": "9e6c525481b1a9ce6fb985bfc7bff98aa04857ef1ef1d4352a90f8c823e91357",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.08423189519245611,
+      "average_pts_within_thresh": 0.13393992272217375,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/basketball_4.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "50bc4fb0ff305f218cca21a84b3fdca015389562a72f76f1bda802695bd28d44",
+      "native_receipt_sha256": "9cb09c0bbda70dcace8783b1ee3819ea64ae119e3f4e84488082d9d07bca5efb",
+      "native_run_state_sha256": "9844165dcd99833f094aa6fb52624b596ceff33658ea96a2b346fcdc5744fd6d",
+      "occlusion_accuracy": 0.8672139303482587,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "e6e90659506f19a5dd133486b250a72f346c5eab6a19282094f6786538f23f87",
+      "prepared_input_sha256": "38d617473eb1eda0b6a53a0264bb059cbb2feb01c0db9df71ae4dfd7328f7713",
+      "queries": 134,
+      "source_npz_sha256": "a21bb90ae8b0bb0837cd5dfbf9b8d793e50538c9b5dcf5e10504c3f6fec322a0",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.004223370060923868,
+      "average_pts_within_thresh": 0.008582607075579108,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/basketball_3.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "7fb0466534f04c2e55e92f4bc9a52e19a766a0adda131c44d8d9f1dcedef78b4",
+      "native_receipt_sha256": "9adc6047fdb5bf41cd5644837a5863c44c7960c1260cdf1d9dc33bd94d90bd20",
+      "native_run_state_sha256": "37443a9fa15bc8661a54ff9c9eaae15fe29d8eadb179a70cf228deaddcf0177c",
+      "occlusion_accuracy": 0.9107446808510639,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "d48a6b1c08dba336b66a250d565fb4c03e1320b9cfd70d918479735dfa548f9a",
+      "prepared_input_sha256": "d6a875b7459082212405bb27115fbb2e62a5d8fb7aced2d976eb3fabfdce0043",
+      "queries": 376,
+      "source_npz_sha256": "ae888ce47fc8f73145b69c8ba2cbc3232d6d84cb80d432c5325ae6563fbbd124",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.01629500624559905,
+      "average_pts_within_thresh": 0.034529697140973106,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "9978068d1037b94c5f7104023f2bf8e7b21ebfab14934c18bc8bc195fd7e650b",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/softball_2.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "26145abf4e831757b1114ec7e49eaccda063134b41593a4939d58fcd4dc27710",
+      "native_receipt_sha256": "98a4a15cde1445fb4656a1a943f908ebdfdbf588054f939331441b88af82258a",
+      "native_run_state_sha256": "fe421ae0660cc3b142fba523b1fb465f61219ee2e51c818a3895518f37169912",
+      "occlusion_accuracy": 0.8387813620071685,
+      "original_checkpoint_identity": "899fb56a727f40360f4cd507a386ec325cd7930be6fc87cfaf83e0e730e8574c",
+      "payload_sha256": "debb6d1cc91c56d216935b140972ba535e38964df59cfadec0712a675d9ab144",
+      "prepared_input_sha256": "4d91a3114f52de6243480e6a2181e661058795db1c7ed49beddc8dce59985e04",
+      "queries": 372,
+      "source_npz_sha256": "85f4e9d1d8c3acabc51726aff7ebb305cf1dcc4d8d04985e5fb74d0d70ec3160",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 6.49333080814913e-05,
+      "average_pts_within_thresh": 0.00013445001540573093,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/boxes_11.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "365ea2da502ba71b20fa963e49a8efe7edb1e7e813f9d70feb19055293908609",
+      "native_receipt_sha256": "ca066a015581a39e778bf01dd9c675debc51dce97fb6c730c806584db380ff35",
+      "native_run_state_sha256": "235d1e7cd8e14e48d608a32401436aa59c39dd949d35fcca3bf7d0e1c90783de",
+      "occlusion_accuracy": 0.9155555555555556,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "d0a57ff10d5432ea362e442b4ebef72d1bb09492dbdf0d28cefae48c0bd53667",
+      "prepared_input_sha256": "93717276acf1d1432249e9320643edb9da5c79aa8ebcd842eb9d33b518d6b9cf",
+      "queries": 276,
+      "source_npz_sha256": "3660b0a983fe6e4510a6e32cdfc9682e96d6c44ac558bff557d7667e9235b27d",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.07488661643378401,
+      "average_pts_within_thresh": 0.12165299255170328,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/juggle_4.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "c08042a1807260a6b0cfde93578418e63de6888c9bf44f6ca5544ded1b11b599",
+      "native_receipt_sha256": "db7d31204615cf92d28799106eb399c85445e0895c09db764443495a605832a9",
+      "native_run_state_sha256": "3ee059500f8809ad91f67814a03c30d1567f9b2993d268fd3a963cf1801b020f",
+      "occlusion_accuracy": 0.8636681222707424,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "f53d3b8b2347aa3e85674cb15670f657cefe8fbbb2cd2928722412b21bc972eb",
+      "prepared_input_sha256": "4619f54ea5962b436f497e44d778e0013c2ec65961af5e8d1307cd5af5696a8b",
+      "queries": 229,
+      "source_npz_sha256": "e036d7cc4ffc1c4a963079545e19eecc50622e3eac6b141454da58b873698d22",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.08219303044398016,
+      "average_pts_within_thresh": 0.13177546497601483,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/softball_23.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "4a41717492f04b89d043f2b54ecabfdfff0e1e703cdf035ffd252a2714413c67",
+      "native_receipt_sha256": "01018dce428e0de58604055b5288bdd7a3b41aa34d652612d6aaa32603c50213",
+      "native_run_state_sha256": "6e4082248a122e2972b3b67726b8d22dcf8861a503ec4da275211cb6c6f3cc32",
+      "occlusion_accuracy": 0.8750501672240802,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "ab8cce426a0ccbd0dba5ed3e694f409d963fab4ba5339fc914dc40653bde5e4c",
+      "prepared_input_sha256": "304d1db6b4a139d58d59d01502e3e45c89df818500d5151487a9d7de0738f8c1",
+      "queries": 299,
+      "source_npz_sha256": "e332633eb49411ef0915a19efd277b714ba524dee24b6e9282a71d5089f73ff6",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.1305798156828925,
+      "average_pts_within_thresh": 0.18681689409831104,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/juggle_7.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "360880d8e3a7944482fb9ca9034f2bbe4996af2b8d7fe1b67f153cdcdeff1086",
+      "native_receipt_sha256": "37a58bcd346a36a69fd8ce8bab7ae10285ceb64e9a47a477352e502b13ec7434",
+      "native_run_state_sha256": "3be127db6cc4567df906d761ecdfd455c71f08ab33c92ff39575ed722e1e5997",
+      "occlusion_accuracy": 0.8633678756476684,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "1686dc19c7e4e7cdde0dd10374cadcd0deb43b0a7d1f56d5a5030cecb02f1b91",
+      "prepared_input_sha256": "d0e45275e63ba17dafb25ad65c093f3fe2e02df381869171668a35ce7837f024",
+      "queries": 386,
+      "source_npz_sha256": "86267d0a78af4fbc49f58dbe44e25256ff28deea0b81492bb2a93b0f2cb56384",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.15239169259038143,
+      "average_pts_within_thresh": 0.21258809497994147,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/football_16.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "e2d5dda36cf9ecdc43f3c4054c435f548d1b6826abfe784286c6a299cce81cb9",
+      "native_receipt_sha256": "bd0dc56a9cfe3066da0799dbd83b7ac2b9e6bcb75a8bcf1331f99c8a9a955c3a",
+      "native_run_state_sha256": "7d29007f909954fa1060f0acbeac11951d807fe43d08f6dee7e07be9a27e6031",
+      "occlusion_accuracy": 0.9089035087719298,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "26c66f55a16e101c73b2073a51506feeeaf47370a5c63a5db22d3620b2a84f79",
+      "prepared_input_sha256": "db22eb680afacade385856d57fca2f1a2d3c64b9a737917e427232c2e20ca25a",
+      "queries": 152,
+      "source_npz_sha256": "48d0bccb20567e24258d5b844496674fa602d521605364a4f4c6c280d8f88ac8",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.0,
+      "average_pts_within_thresh": 0.0,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/boxes_29.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "5e41c0f4808e77265fc89647de7a43eec45f2170706d33e0925ce33a6a73acd5",
+      "native_receipt_sha256": "90e505a379c0e880bc093659649ffa546861a1c5b3ca99ec62536318c6f97298",
+      "native_run_state_sha256": "2e2e2c2afa02ae414c1fab1d04345aabf5d63abecddb8c3a4c806f42cd1206cb",
+      "occlusion_accuracy": 0.9384269662921348,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "5accc6cf73e51bcf28869ef5dcedf35b8fdf4eb2cb5a7ce646a2df51f282a4b4",
+      "prepared_input_sha256": "e9c29df1808ba29cd3f8ec8a90817be2b2cba8fde3214ea22b65c4a875e6a518",
+      "queries": 445,
+      "source_npz_sha256": "e8e3d92e2e68e241620a3bcaab1d760333a2279c6358e3cdc0a03f30c974e429",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.00632587453802363,
+      "average_pts_within_thresh": 0.014298084208247644,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/boxes_7.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "7ec5b386e618addec46e7d6c907c9c3fc64f142137d257cc17aa89eee94daf80",
+      "native_receipt_sha256": "2494ff9537fd0633a582c0428b570ae1acf7a4758c4ab7e34ea863898a0ba949",
+      "native_run_state_sha256": "7a4d65c0f9c2e35d3740d5d8e5ac4ccefab71133557ee1457afbad82c7866f5e",
+      "occlusion_accuracy": 0.8606445672191528,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "1855965d1ec1b753bcc646185fc22f52f548f754ff7e9512fe6ce2b88b66c133",
+      "prepared_input_sha256": "b7cf8ba3539069deb639e040ad0edbe60960f8bfcb6a97428c841ec309ad865e",
+      "queries": 362,
+      "source_npz_sha256": "1de524bc2d45212b30e4086fe1d468fc76b17d7fbd62005cec3f8ed5d47fdf1f",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.184694972550813,
+      "average_pts_within_thresh": 0.2534444679175709,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/juggle_9.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "62236e925a5a649afcae5faa43fcfd7bd4a7f1f2044cb45c24a11b5de0f4f994",
+      "native_receipt_sha256": "7dbdd15fc86a1cd71792ea7ec98b542fd3c4defc40684c2cb7e512914034a3c7",
+      "native_run_state_sha256": "55731a5bd8f2a8dbfab5ff860c9e061a26f3abc682a798fbfe4f91092406a7cb",
+      "occlusion_accuracy": 0.9090953545232274,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "ad1f9f33d17a9f544edb45ff48d3f944a244ce4bc1980dccf3d8675f38d8fcc5",
+      "prepared_input_sha256": "d141bf2eeafe0c57172e30dae3a34d6f4898d36f347bfc8039e1a6ce99a894ac",
+      "queries": 409,
+      "source_npz_sha256": "77381504fd74970fbf540498e56afbd31768e5161c2d08a6f863b0e794cc3dc9",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.0,
+      "average_pts_within_thresh": 0.0,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/boxes_17.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "a1b02ad3ee2872b69cd27e2597bcfa5956ccbc300f817bb843612237da383a24",
+      "native_receipt_sha256": "4305fa86706a36afadfd8b4d6b8e885e7adc1b9863e64f1e424027a4fcc1b9fa",
+      "native_run_state_sha256": "4ab2022b30be4712f036fff0a8cf468cf9cfbd08477f54d7c6edde09deee8e31",
+      "occlusion_accuracy": 0.9069011725293132,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "af6216264a483d1eaaf9eb5c8ebb0fae13510fbd8b8336327c7e74896c5cc9a7",
+      "prepared_input_sha256": "cfb0c969c1297b27c12beb288609e45295c2181c6e600ee3c8e3b66149567286",
+      "queries": 199,
+      "source_npz_sha256": "95b789d8df4142398941e9ac09d9205004807115cd998f6084dab0923a491480",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.015474995672337056,
+      "average_pts_within_thresh": 0.030419206061604347,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/juggle_22.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "861d9ce9dfe704c52d816777735e8825d25291cd8874c534b2a7c9a5cb946af6",
+      "native_receipt_sha256": "68d963459d37e3551a5b157c77c2c0949c39dfff72e96384aac0a6d585cd57f0",
+      "native_run_state_sha256": "a24c0bc455d059eccf94577ea21c6d326033a626007ca22f629e169c005d4095",
+      "occlusion_accuracy": 0.899749373433584,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "1e88e14081bcbf7ada156dccf382b81dcc48c166b22221b7c3672a61cf593755",
+      "prepared_input_sha256": "7c17c6bbca4853d11e31c62673480f06466158486deff56061e97df7a1d907a9",
+      "queries": 399,
+      "source_npz_sha256": "9c53f54bcf0dd24eca0167749dc4dd849f0429f02205ada236a6b6d616144a51",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.001071682196733306,
+      "average_pts_within_thresh": 0.0025843050740624015,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/football_29.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "29c6904a39a25c6bfed29101c7ab6d6417eb79c61d3cc19b53a176a413937190",
+      "native_receipt_sha256": "f0095400ce885de2eef71dfe70592434f2ea87bfee31d8fc3220a57e0546cec2",
+      "native_run_state_sha256": "04a5e635d48574a467bcf681f70a42a8fc682141f0d985cba7997ff5b0b6b9ed",
+      "occlusion_accuracy": 0.8491666666666666,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "b22b71e5f6a200d8bd4900026b0b55e1ce3c25dd2abf5631ff1cf1901c56c5fb",
+      "prepared_input_sha256": "b1e000f1e2ecdf2a950dc9ceec91f9ba01e4b45a427e55caaa73aaa7b7f59655",
+      "queries": 240,
+      "source_npz_sha256": "0f0879513314578713661a5e3072ba7531a318d69a84d1c659139c4b7bfeeeda",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 9.937185431953771e-05,
+      "average_pts_within_thresh": 0.00022278394241891949,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "9978068d1037b94c5f7104023f2bf8e7b21ebfab14934c18bc8bc195fd7e650b",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/football_22.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "26145abf4e831757b1114ec7e49eaccda063134b41593a4939d58fcd4dc27710",
+      "native_receipt_sha256": "e70c4ac056333089c4c52e885e4281bcd3916db3e9088d34a54c39e77298ce6a",
+      "native_run_state_sha256": "fe421ae0660cc3b142fba523b1fb465f61219ee2e51c818a3895518f37169912",
+      "occlusion_accuracy": 0.8798048780487805,
+      "original_checkpoint_identity": "899fb56a727f40360f4cd507a386ec325cd7930be6fc87cfaf83e0e730e8574c",
+      "payload_sha256": "906b3a48fa9e51ff6db97d9a1cdfd3dbbd887ef73d30f374d644f752a4a6758c",
+      "prepared_input_sha256": "4beedda1664f52a7d32e99a0aaf8f2ae09f4846dd144121a812341242706d4e1",
+      "queries": 205,
+      "source_npz_sha256": "2fd1699ec17076e2625505bab48b5959f1ac8f9f142e5864b2cde082ff24ace8",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 8.372322088155626e-05,
+      "average_pts_within_thresh": 0.00016929741572474234,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/boxes_28.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "abc02012864fe3bd8daa8ed8e0dc62f255983f1b5c10e77f29c95c8833a51200",
+      "native_receipt_sha256": "8d2d9e579cef52d070205c4916590be12376aeb8fd3c81c86844490d5437d69c",
+      "native_run_state_sha256": "5bd2a073cdf33558a5e90aae7b0700e84d3e584414fd25da9d98b9bb7e4f2c0b",
+      "occlusion_accuracy": 0.8842036124794745,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "ddb864c18481be8e11a61b4853cfc5555814a99e3ca1ed3c8b6cfc8b9b9e28ad",
+      "prepared_input_sha256": "242779ecb59c08a60339022bf3223c2b9b068405c4e12684b0c2b9acc3228a32",
+      "queries": 406,
+      "source_npz_sha256": "16680325fc1c683103ac53e943d613a1394de0144795325025b9e44b31870757",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.07211457655807936,
+      "average_pts_within_thresh": 0.13157046913335482,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/tennis_2.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "4fea32d9883a5e76924f019c9963f9db031c57806fee5b2b443dbc161cbf58c7",
+      "native_receipt_sha256": "d11953c5cda2cae29c7a7dfbfc71491550226cb2b0b2c210cc097506236330e6",
+      "native_run_state_sha256": "c33f7cca0d5bf35b56a7ad86b6f21aac5efbfefa45304fded373f125c7c0da39",
+      "occlusion_accuracy": 0.8048581560283687,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "12cba1e9eb15c458cf3194b5fedf74af3c60a61a912cb8b68bcc1e8a864299e2",
+      "prepared_input_sha256": "548210d06e09af7b7d81ecc26a339785cec03de4fce7568b15b64742da37ffba",
+      "queries": 376,
+      "source_npz_sha256": "3293a1730d4cbd9201538f8259c48ffd979d097a30035d985ddd0831a367b106",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.01073866204294275,
+      "average_pts_within_thresh": 0.023118876631869893,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/softball_9.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "e545089c38b11abd54bdbd41311d8d06d456cccd678d1bfb136a41997de24905",
+      "native_receipt_sha256": "bd29ff7575e94c7806fbe9be045c53f73c36a02eb2caca0a5084e22095cefe49",
+      "native_run_state_sha256": "d400b2ae12ebe20ba5d538d77266da045e49a232053e00436a578b6cedfa2a04",
+      "occlusion_accuracy": 0.8507805325987144,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "e3a23a8e2a9e910afa0cb9af1861cceedc8b87a38f9b4a0976ec0b0678484968",
+      "prepared_input_sha256": "bfb7870ea758b7006c51c3631ced57b6a7038ac710462da77101463dff43cc66",
+      "queries": 363,
+      "source_npz_sha256": "b63f4ea45f6a8cd0e6e8fe8e2a5c09393decde8d837a819347a50b737f20a45d",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.000696086050985436,
+      "average_pts_within_thresh": 0.0015347449197101039,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/basketball_13.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "e8fe9a09ecb796970403be2dfbc6e6b2695aa1e58d91bd47912077788f222e45",
+      "native_receipt_sha256": "0ac74dbb10a3070cdd146a5ce55e4f49a44bba2c84c1c9013261c7384d12dd04",
+      "native_run_state_sha256": "bf857ec09ea991109f46c6c2fb9da1f31d51dd18e82fad5f3ee363cff6215b6e",
+      "occlusion_accuracy": 0.850358126721763,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "e705f8a6bfd2333565f460b3db7aae8d06bde5cbcfb911341a5dca14ee37ae33",
+      "prepared_input_sha256": "5fc155046e299b72e7010563b95d04f82638077c153929baa2a39165978f717f",
+      "queries": 121,
+      "source_npz_sha256": "b4d524e92734de67dcd0e1a9ae26f37330deb87f5c45164690a033b0e367de0d",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.09224977536971381,
+      "average_pts_within_thresh": 0.16920925121134922,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/tennis_4.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "8ac265eff8359bc2d5f0483d644de3014661585855fe44af68b6003966ed0680",
+      "native_receipt_sha256": "e664f7d3e795b33458fa0d50dc4729c34d5ac738358bb1fc7192d903e98134fa",
+      "native_run_state_sha256": "228c0b516e1bba06e4165792077fc83b78bdc45e24e722ee6c719b853a6d2239",
+      "occlusion_accuracy": 0.7642261904761904,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "6387bc22ff37b242e2309deae84d74f8bb8e796588c7429849af0d4e15c58fd8",
+      "prepared_input_sha256": "64e41548d682d9d62538d36fe02c1932a86aa48d521e7257896d3e92c1bdee86",
+      "queries": 224,
+      "source_npz_sha256": "9cfe187c6027a82ddfdbd581516a49bd441581332a3a94f476f8d5214cc7b4ec",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 9.773343002295162e-05,
+      "average_pts_within_thresh": 0.0002550133302422627,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/football_7.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "d635f6c4146a8702fd19ba6d23f768bda625d9121d51a5f6cd30b4f6b0545635",
+      "native_receipt_sha256": "94f7bb07e107de55aba4aba86594e8c399cb097dfdebb87a67fe83d30dc8812d",
+      "native_run_state_sha256": "f8774b365599ed53e067d9c764278794d8730dfdcc26c67a94a895ff583a1623",
+      "occlusion_accuracy": 0.8560736196319019,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "01156b9420da2f1a87c8cae4af6f4490d2100fc7e5de0260c012f4e5c6313bdf",
+      "prepared_input_sha256": "b922266201192fbec5cb0ec890b739bd67741f316e3bb19dba7b9ed149626f93",
+      "queries": 163,
+      "source_npz_sha256": "270fb145cdaea14cd3ab2ee75205c112697de33ea0b713eaddcf6432d3cb3a70",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.17221982291712531,
+      "average_pts_within_thresh": 0.2888713496448303,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/softball_19.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "73a1cba4465eaacbe168b5321f029bb0593c9d7186351d4e84f7aa4513d058f6",
+      "native_receipt_sha256": "8443455e25c5394a8e81f428b4d4630a188bb37a16829eece88eb50170cad9ef",
+      "native_run_state_sha256": "c846da2e8deaae3f29d548af438a805033984380f3a06569f039cf66bd5c5472",
+      "occlusion_accuracy": 0.7741700404858299,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "f3b1533e0cceffdcfdf46e39cae2bb215b0a436f72a2bf0a145143229d6301ea",
+      "prepared_input_sha256": "5ee3d0999b2e334bd8773d4018ce688438aa63be7d134dcb9ee0438c36f73cd6",
+      "queries": 247,
+      "source_npz_sha256": "ba03943b6f04cb943a4325626dbd4b577c88fe8d966652efca3c3d3b90ffe6da",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.0005835083275534484,
+      "average_pts_within_thresh": 0.0012177853299348627,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/basketball_20.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "71f51db08cb0806af2de8feb6abba9a6af707c55eff10f6bb69bf2e072da9a4f",
+      "native_receipt_sha256": "73e5b1a836bb6fec999eda9ba3132df96956f4686fe5c3e7cf92b760aa39bc9c",
+      "native_run_state_sha256": "7041bddb4d03911a8c7eca0c9d7e84de4a2aa749aee89d100833c53d057abe74",
+      "occlusion_accuracy": 0.889009009009009,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "946531a97f4c55e7814e9a5ee622dd53e454d0d0d590c94f9f897ee406f24b28",
+      "prepared_input_sha256": "9ed6e58b6f52808298445fc6b530f3eb3aade987e48c9349c09c9303e5adcf1c",
+      "queries": 222,
+      "source_npz_sha256": "356e7a2e36464de694b9740284981174da5df9a433c860c24467693d8963e022",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.008045126893667768,
+      "average_pts_within_thresh": 0.016732531249085213,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/tennis_26.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "ad39345268b8a323142b230649ba2a7d88ff3ebac23164350ba273eb262e9836",
+      "native_receipt_sha256": "71a22756a1f030a51215fb086ff695ff5741ea993b4161ec21605721ef122489",
+      "native_run_state_sha256": "f2302d30ac84697f5739c9a0039d21f1a79118943ee3a8150102332ec64134ac",
+      "occlusion_accuracy": 0.87207258834766,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "c2c21bd54f6f0fcc8caa2bcc01b0964a6c467f49a65e9be42529686ca41853dc",
+      "prepared_input_sha256": "14219553ff40ae29cb22e9a5d8ae1fbf5474f2a2bc30d0f43b5bce087e6de1fb",
+      "queries": 349,
+      "source_npz_sha256": "b20abfcd3f5f5f9767836ccacb8cb244687f16885070e149ee756646b6e4b4c6",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.03417289883603294,
+      "average_pts_within_thresh": 0.061953399297797626,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/softball_14.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "2a6f4acd2f558ffe2f017fc2ecc7d5cd6617d0fc106498ff7cd083beb277a036",
+      "native_receipt_sha256": "f9d371722c83f531d67c7d06b38cda1e08f3ead9b768406ea63902c34b6ed29f",
+      "native_run_state_sha256": "cdd45e679e5f6f042725f4c7265dc7db3f94bf3c269f88d2ce2fd9303040392c",
+      "occlusion_accuracy": 0.8930718954248366,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "98ce3236324de1392ecf7dfa4b94efeb061e8ab2db9fc5acd98c3fccbe79ad4d",
+      "prepared_input_sha256": "82ab5dc2c18b69b3613c5b07623873feb1f64a3a4e84c2814c84ed8d022ac43c",
+      "queries": 306,
+      "source_npz_sha256": "6505f217c44f7cf1325c1ea40ee102b4a720f8ed08aa54d931937eb45b376e68",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.01997342750100446,
+      "average_pts_within_thresh": 0.03744362409380951,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "7a14499a8243da8d10dbaae63207d25c6cc0143607867313840d664bd59399d4",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/boxes_5.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "8611dbe29c64150e423aef64570b4232e7f1c71aae054ce993809c4079c9d50c",
+      "native_receipt_sha256": "334241917b4678b5bb037b826736d6dcc6acde0053696a766f6c4bb6b79d2a81",
+      "native_run_state_sha256": "6f21f10bd6f0e425b2b38446c96662c9a236eb9bc07c95e5c7c8c2a78f99fc2f",
+      "occlusion_accuracy": 0.9226867816091954,
+      "original_checkpoint_identity": "519272c736cc17e5ae22acf25c088d88ee23f43cb437dcde13d3c6317436a8e8",
+      "payload_sha256": "bd4aa22eb7a9666c7c2ee319b67d60b7d96f6469959cab0f09c45dcd52a54f5a",
+      "prepared_input_sha256": "fb6f848eecc877e4dea1a2afb81faa802544b0eff4267099330f9684a7a59e4e",
+      "queries": 464,
+      "source_npz_sha256": "d720fed2467454d0b2261756165efaae066c4ed5440f3e70157e0efee3aea31c",
+      "views": [
+        0
+      ]
+    },
+    {
+      "average_jaccard": 0.0035420985464077884,
+      "average_pts_within_thresh": 0.0070272572402044296,
+      "frames": 150,
+      "historical_coverage_state_group_sha256": "9978068d1037b94c5f7104023f2bf8e7b21ebfab14934c18bc8bc195fd7e650b",
+      "hw": [
+        360,
+        640
+      ],
+      "id": "pstudio/boxes_27.npz",
+      "input_pixel_query_policy": "preserve_border_extension",
+      "native_manifest_sha256": "26145abf4e831757b1114ec7e49eaccda063134b41593a4939d58fcd4dc27710",
+      "native_receipt_sha256": "4353c28a4f7f694401aeefed18110a890f75d12583093affd6cd609347c49494",
+      "native_run_state_sha256": "fe421ae0660cc3b142fba523b1fb465f61219ee2e51c818a3895518f37169912",
+      "occlusion_accuracy": 0.9659595959595959,
+      "original_checkpoint_identity": "899fb56a727f40360f4cd507a386ec325cd7930be6fc87cfaf83e0e730e8574c",
+      "payload_sha256": "8e0dc863af35e80ccef98b8d0953cecd80257f257852874d3b85ddc1dedc2af7",
+      "prepared_input_sha256": "956a29ca8e9f5570f27a1f94649bd1374d169dd6b5601a7c0f92ac12ade54896",
+      "queries": 132,
+      "source_npz_sha256": "82803809911af6ae7449f616b4ddce88d2de6abc61fa7f6a5356920b54f5316d",
+      "views": [
+        0
+      ]
+    }
+  ],
+  "publishable_as_archived_reproduction_only": true,
+  "qualification": "historical reproduction, official scorer and split, scored independently in the November archive",
+  "schema": "asymstream-tapvid3d-archival-trackeverything-receipt-v1",
+  "scope": {
+    "aggregation": "one equal weight per video",
+    "coordinates": "per_frame_camera",
+    "dataset": "TAPVid-3D PStudio",
+    "input_condition": "rgb_only",
+    "metric_units": "fractions in [0, 1]",
+    "protocol": {
+      "aggregation": "official equal video within source; equal source Overall only with all 3",
+      "metric_resolution_short_side": 256,
+      "queries": "official queries_xyt, unchanged",
+      "scaling": "median",
+      "split": "minival",
+      "subsets": [
+        "pstudio"
+      ]
+    },
+    "rgb_ingress_hw": [
+      360,
+      640
+    ],
+    "scored_cases": 50,
+    "split": "official minival"
+  },
+  "summary": {
+    "average_jaccard": 0.04635336456016516,
+    "average_pts_within_thresh": 0.07344293213031426,
+    "occlusion_accuracy": 0.8658898874095067
+  }
+}
