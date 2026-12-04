@@ -1,4 +1,14 @@
 {
+  "abot-recon/dense": {
+    "cuda_oom": 0,
+    "expected": 10,
+    "scored": 0
+  },
+  "abot-recon/pose": {
+    "cuda_oom": 0,
+    "expected": 10,
+    "scored": 0
+  },
   "pi4-joint/dense": {
     "cc05_development": {
       "cd_m": 3.760488453512745,
@@ -7,5 +17,25 @@
     "cuda_oom": 0,
     "expected": 10,
     "scored": 1
+  },
+  "vggt-long-plus-plus/dense": {
+    "cuda_oom": 0,
+    "expected": 10,
+    "scored": 0
+  },
+  "vggt-long-plus-plus/pose": {
+    "cuda_oom": 0,
+    "expected": 10,
+    "scored": 0
+  },
+  "xtream/dense": {
+    "cuda_oom": 0,
+    "expected": 10,
+    "scored": 0
+  },
+  "xtream/pose": {
+    "cuda_oom": 0,
+    "expected": 10,
+    "scored": 0
   }
 }
