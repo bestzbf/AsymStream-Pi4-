@@ -1,0 +1,38 @@
+{
+  "inference_seconds": 716.5145184621215,
+  "method": "row7a_latent_adapter_no_gcr",
+  "metrics": {
+    "ate_m": 13.552071337799594,
+    "rpe400_rot_deg": 5.568823649636129,
+    "rpe400_trans_m": 6.1026311028946205,
+    "rpe800_rot_deg": 9.044800498443465,
+    "rpe800_trans_m": 8.821963969265717,
+    "sim3_scale": 1.1567371925785817,
+    "valid_gt_frames": 3961
+  },
+  "num_chunks": 91,
+  "num_frames": 3961,
+  "peak_vram_gib": 5.601194858551025,
+  "pipeline_diag": {
+    "gcr_rejected_rpe_guard": 0,
+    "gcr_skipped_global_covis": 0,
+    "gcr_triggers": 0,
+    "loop_candidates_tried": 0,
+    "loop_edges_pcm_kept": 0,
+    "loop_skipped_radius": 0,
+    "num_loop_edges": 0,
+    "pg_final_cost": 0.0,
+    "pg_init_cost": 0.0
+  },
+  "provenance": {
+    "config_sha256": "e08ac762df5d3a10a23440a1cf4e5e022220d82a3ddc4e8d4a433e476cdbf8fa",
+    "latent_adapter_checkpoint_sha256": "8f34d75f60131d6d4d22b48cf0607289979ddb805e3322aa8b059c10949888a5"
+  },
+  "publication": {
+    "benchmark_scope": "local_oxford_diagnostic",
+    "host": "weidian-5090",
+    "source_collection": "gpu1_nas",
+    "source_receipt_sha256": "8ea6dc1c421ab7ca6592b7b4c9ada6152e4f5f3e09f8f4db4e9456494f37c4dc"
+  },
+  "scene": "christ-church-05"
+}
