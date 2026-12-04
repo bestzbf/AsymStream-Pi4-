@@ -19,7 +19,7 @@
       74834
     ]
   },
-  "receipt_sha256": "a59d1a8973ce217efdc4fabe0f539b15072a51d6136f2109c5341cf167c566ea",
+  "receipt_sha256": "8271792a086b71c14c3df5481de0063d66a5b33f3b05e1a9de0619fc78189c50",
   "routes": {
     "dense/bodleian-library-02": {
       "frames": 384,
@@ -321,6 +321,37 @@
         "vram_peak_reserved_gib": 9.3203125
       }
     },
+    "pose/bodleian-library-02": {
+      "frames": 4966,
+      "gpu": "NVIDIA B200",
+      "metrics": {
+        "ate_m": 12.272803748595623,
+        "rpe_rotation_deg": 0.16113267903317716,
+        "rpe_translation_m": 0.026388360782729308
+      },
+      "pipeline_diag": {
+        "gcr_rejected_rpe_guard": 0,
+        "gcr_skipped_global_covis": 99,
+        "gcr_triggers": 2,
+        "loop_candidates_tried": 47,
+        "loop_edges_pcm_kept": 0,
+        "loop_skipped_radius": 2648,
+        "num_loop_edges": 0,
+        "pg_final_cost": 0.0,
+        "pg_init_cost": 0.0
+      },
+      "receipt_sha256": "5aa1d9cc3ec918bfae641344768caa8418051d2ceef8dcd2459cdc5e96f76b4f",
+      "resources": {
+        "final_inference_seconds": 932.9625475560315,
+        "first_prediction_seconds": 12.713916298002005,
+        "inference_wall_elapsed_seconds": 1138.4025968550704,
+        "peak_rss_gib": 48.14255142211914,
+        "scoring_seconds": 7.785063735209405,
+        "seconds_through_prediction_save": 1130.6170608089305,
+        "vram_peak_allocated_gib": 5.6581573486328125,
+        "vram_peak_reserved_gib": 9.30078125
+      }
+    },
     "pose/christ-church-05": {
       "frames": 3961,
       "gpu": "NVIDIA B200",
@@ -354,7 +385,7 @@
     }
   },
   "runner_method_token": "row5i",
-  "scored": 11,
+  "scored": 12,
   "summaries": {
     "dense": {
       "all_ten": {
@@ -394,7 +425,7 @@
     "pose": {
       "all_ten": {
         "expected": 10,
-        "scored": 1
+        "scored": 2
       },
       "cc05_development": {
         "expected": 1,
@@ -410,7 +441,7 @@
       },
       "held_out_nine": {
         "expected": 9,
-        "scored": 0
+        "scored": 1
       }
     }
   }
