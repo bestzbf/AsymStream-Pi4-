@@ -160,6 +160,80 @@ epoch train_loss val_loss val_cross_scale val_cross_pose val_depth lr sec
     return {"publication": metadata(origin, digest, "training_diagnostic"), "epochs": history}
 
 
+def collect_trackeverything(output):
+    root = SHARED / "pstudio_external_trackeverything_20261204"
+    result = stable_json(root / "score.json", root)
+    if result is None:
+        return
+    score, digest = result
+    scope, scope_sha = stable_json(root / "minival_manifest.json", root)
+    prepared, prepared_sha = stable_json(root / "prepared/manifest.json", root)
+    predictions, predictions_sha = stable_json(root / "predictions/predictions.json", root)
+    ids = scope["sequences"]
+    protocol = score["protocol"]
+    if (scope_sha != "80adbdf28940fd5e06950160c0ae5f1cf70a2af29b083d463404594714f37176"
+            or score["schema"] != "released-tracking-scores-v1"
+            or score["benchmark"] != "tapvid3d" or score["input_condition"] != "rgb_only"
+            or score["coordinates"] != "per_frame_camera" or protocol["scaling"] != "median"
+            or protocol["metric_resolution_short_side"] != 256
+            or protocol["split"] != "minival" or protocol["subsets"] != ["pstudio"]
+            or score["sample_counts"] != {"pstudio": 50} or len(ids) != 50
+            or score["manifest_sha256"] != prepared_sha or score["predictions_sha256"] != predictions_sha
+            or not (score["checkpoint"] == predictions["checkpoint"])
+            or any(sorted(items) != sorted(ids) for items in (
+                score["sample_ids"], [row["id"] for row in score["per_case"]],
+                [row["id"] for row in prepared["cases"]],
+                [row["id"] for row in predictions["cases"]],
+            ))):
+        raise ValueError("TrackEverything scope or run fingerprints do not match")
+    expected_weights = {
+        "tracker": "4553975d372096f8c3d7c5fc35fd7025ef8a7611355e6ada8eb251ef1f5feac1",
+        "geometry": "c02da418b18bb01d0392598d3f6147366bcde1bb70fd08a5e3bf7925b0667934",
+        "constructor_initializer": "b938bf1bc15cd2ec0feacfe3a1bb553fe8ea9ca46a7e1d8d00217f29aef60cd9",
+    }
+    checkpoint = predictions["checkpoint"]
+    source = "dfb29b505cf2ea954f8697fb612c2429668dd3a0"
+    if (checkpoint["method"] != "VGGT-Omega-1B-512+TrackEverything"
+            or checkpoint["kind"] != "composed_rgb_only_baseline"
+            or score["official_sources"]["commit"] != "730cda1c730877cfedbe01bf87fb1cadb78a565d"
+            or any(checkpoint["components"][name]["sha256"] != weight
+                   or checkpoint["components"][name]["source_commit"] != source
+                   for name, weight in expected_weights.items())):
+        raise ValueError("TrackEverything or official score provenance differs")
+    keys = ("average_jaccard", "average_pts_within_thresh", "occlusion_accuracy")
+    metrics = scalars(score["metrics"]["pstudio"]["median"], keys)
+    per_case = {row["id"]: scalars(row["metrics"]["median"], keys) for row in score["per_case"]}
+    if (len(metrics) != 3 or any(len(values) != 3 for values in per_case.values())
+            or any(not math.isclose(metrics[key], sum(row[key] for row in per_case.values()) / 50,
+                                    rel_tol=1e-10, abs_tol=1e-12) for key in keys)):
+        raise ValueError("TrackEverything video scores do not match the official aggregate")
+    case_receipts = {}
+    for index, record in enumerate(predictions["cases"]):
+        stem = f"{index:06d}"
+        row, _ = stable_json(root / f"predictions/{stem}.receipt.json", root)
+        if (row["record"] != record or row["run_state_sha256"] != predictions["run_state_sha256"]
+                or record["file"] != f"{stem}.npz"
+                or not (root / "predictions" / record["file"]).is_file()
+                or not HEX64.fullmatch(record["sha256"])):
+            raise ValueError("TrackEverything archived predictions are incomplete")
+        case_receipts[record["id"]] = record["sha256"]
+    output["experiments_benchmark/results/pstudio_minival_external_20261204/trackeverything_rtx5090.json"] = {
+        "publication": metadata("pstudio_external_trackeverything_20261204", digest, "official_pstudio_minival"),
+        "canonical_manifest_sha256": scope_sha,
+        "manifest_sha256": prepared_sha,
+        "predictions_sha256": predictions_sha,
+        "official_sources": score["official_sources"],
+        "protocol": protocol,
+        "input_condition": "rgb_only",
+        "inference_source_commit": source,
+        "weights_sha256": expected_weights,
+        "sample_counts": score["sample_counts"],
+        "metrics": metrics,
+        "per_case": [{"id": name, "metrics": per_case[name], "prediction_sha256": case_receipts[name]}
+                     for name in ids],
+    }
+
+
 def main():
     mapped = {}
 
@@ -194,6 +268,10 @@ def main():
     root = SHARED / "route_b_latent_adapter_v1"
     add("diagnostics/route_b_training_history", root, root / "history.json",
         lambda payload, digest: take_history(payload, origin, digest))
+    try:
+        collect_trackeverything(mapped)
+    except (OSError, ValueError, TypeError, AttributeError, KeyError) as exc:
+        print(f"Skipping PStudio TrackEverything: {type(exc).__name__}", file=sys.stderr)
     json.dump(mapped, sys.stdout, allow_nan=False, sort_keys=True, separators=(",", ":"))
     print()
 

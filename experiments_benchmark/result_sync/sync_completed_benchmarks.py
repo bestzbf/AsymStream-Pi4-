@@ -17,6 +17,7 @@ B200_DIRECTORIES = (
     f"{RESULTS}vggt_long_b2/",
     f"{RESULTS}pstudio_minival_external_20261204/",
 )
+TRACK_EVERYTHING_DEST = f"{RESULTS}pstudio_minival_external_20261204/trackeverything_rtx5090.json"
 SSH_TARGETS = {
     "b200-work-ab29a95d": "collect_b200.py",
     "weidian-5090": "collect_5090.py",
@@ -36,12 +37,13 @@ def collect(host, helper):
     for path, receipt in raw.items():
         if helper == "collect_5090.py" and not path.startswith(RESULTS):
             path = RESULTS + path
-        if not path.startswith(prefixes) or not SAFE_PATH.fullmatch(path) or not isinstance(receipt, dict):
+        allowed = path.startswith(prefixes) or (helper == "collect_5090.py" and path == TRACK_EVERYTHING_DEST)
+        if not allowed or not SAFE_PATH.fullmatch(path) or not isinstance(receipt, dict):
             raise ValueError(f"Unexpected result path for {host}")
         records[path] = (json.dumps(receipt, indent=2, ensure_ascii=False, sort_keys=True,
                                     allow_nan=False) + "\n").encode()
     for line in proc.stderr.decode(errors="replace").splitlines():
-        if line.startswith(("B1 ", "B2 ", "PStudio: ", "[5090] ")):
+        if line.startswith(("B1 ", "B2 ", "PStudio: ", "[5090] ", "Skipping PStudio TrackEverything: ")):
             print(line, file=sys.stderr)
     return records
 
