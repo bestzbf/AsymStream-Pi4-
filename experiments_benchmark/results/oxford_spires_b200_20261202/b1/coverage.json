@@ -2,7 +2,7 @@
   "dense/lingbot-map-v2-causal": {
     "cuda_oom": 0,
     "expected": 10,
-    "scored": 8
+    "scored": 9
   },
   "dense/pi4-joint": {
     "cuda_oom": 0,
