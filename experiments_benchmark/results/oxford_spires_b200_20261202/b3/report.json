@@ -19,7 +19,7 @@
       74834
     ]
   },
-  "receipt_sha256": "d2aeb13b672b0f84937ce043823e768ef25d0562b6e3a5d49b7e101131e79ba0",
+  "receipt_sha256": "98c75d1289366f60393c89a070323f2475c9972f4c20782bde877c1aedf44cae",
   "routes": {
     "dense/bodleian-library-02": {
       "frames": 384,
@@ -352,6 +352,37 @@
         "vram_peak_reserved_gib": 9.30078125
       }
     },
+    "pose/christ-church-03": {
+      "frames": 6204,
+      "gpu": "NVIDIA B200",
+      "metrics": {
+        "ate_m": 2.5626627864459666,
+        "rpe_rotation_deg": 0.12453524072908163,
+        "rpe_translation_m": 0.016253371100623817
+      },
+      "pipeline_diag": {
+        "gcr_rejected_rpe_guard": 0,
+        "gcr_skipped_global_covis": 127,
+        "gcr_triggers": 1,
+        "loop_candidates_tried": 38,
+        "loop_edges_pcm_kept": 31,
+        "loop_skipped_radius": 363,
+        "num_loop_edges": 32,
+        "pg_final_cost": 0.0002538721875684559,
+        "pg_init_cost": 0.9508800789907279
+      },
+      "receipt_sha256": "f912c7d5f5d4a91fee6e5dc26de3082dbf85e7b2f218788d0f60df1f7b2036c3",
+      "resources": {
+        "final_inference_seconds": 1113.486657589674,
+        "first_prediction_seconds": 27.54450704390183,
+        "inference_wall_elapsed_seconds": 1377.2691509379074,
+        "peak_rss_gib": 59.127769470214844,
+        "scoring_seconds": 11.350518404040486,
+        "seconds_through_prediction_save": 1365.918238407001,
+        "vram_peak_allocated_gib": 5.770566463470459,
+        "vram_peak_reserved_gib": 10.392578125
+      }
+    },
     "pose/christ-church-05": {
       "frames": 3961,
       "gpu": "NVIDIA B200",
@@ -509,7 +540,7 @@
     }
   },
   "runner_method_token": "row5i",
-  "scored": 16,
+  "scored": 17,
   "summaries": {
     "dense": {
       "all_ten": {
@@ -549,7 +580,7 @@
     "pose": {
       "all_ten": {
         "expected": 10,
-        "scored": 6
+        "scored": 7
       },
       "cc05_development": {
         "expected": 1,
@@ -565,7 +596,7 @@
       },
       "held_out_nine": {
         "expected": 9,
-        "scored": 5
+        "scored": 6
       }
     }
   }
