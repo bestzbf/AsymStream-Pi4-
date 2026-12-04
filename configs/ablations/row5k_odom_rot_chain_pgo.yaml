@@ -17,10 +17,10 @@ sim3:
   loop_max_shift_path_ratio: 0.08
   enable_pcm_loop_filter: true
   pcm_min_clique_size: 2
-  pcm_max_rot_deg: 8.0
-  pcm_max_scale_log: 0.12
-  pcm_max_trans_ratio: 0.08
-  pcm_max_trans_floor: 1.5
+  pcm_max_rot_deg: 12.0
+  pcm_max_scale_log: 0.15
+  pcm_max_trans_ratio: 0.12
+  pcm_max_trans_floor: 2.0
   loop_subwindow_edge_weight: 2.0
 gcr:
   max_submap_span_frames: 0

@@ -644,7 +644,7 @@ class AsymStreamPi4Pipeline:
             sf = float(frame_scales[f_idx])
             return global_local_pts[f_idx] if abs(sf - 1.0) <= 1e-6 else (global_local_pts[f_idx] * sf)
 
-        if self.cfg.gcr.require_global_covis and len(recon_frames) >= 6:
+        if self.cfg.gcr.require_global_covis and len(recon_frames) >= 4:
             # Pre-GCR Global Long-Range Co-Visibility Gate (~1 ms CPU, BEFORE running frozen Pi4):
             # Bidirectional GCR helps compact/orbiting scenes where early & late thirds share 3D/visual
             # overlap, while hurting open linear outdoor corridors with zero endpoint co-visibility.
@@ -986,14 +986,12 @@ class AsymStreamPi4Pipeline:
 
             if self.cfg.gcr.verify_local_rpe_guard and len(accepted_frames) >= 3:
                 # Post-GCR Local Relative-Pose (RPE) Writeback Guard: reject proposals that bend/distort
-                # local inter-keyframe steps relative to the clean streaming odometry trajectory.
+                # inter-keyframe steps (including frontier bends) relative to clean streaming odometry.
                 rot_jumps: List[float] = []
                 step_log_errs: List[float] = []
                 for idx_j in range(len(accepted_frames) - 1):
                     fa_g = accepted_frames[idx_j]
                     fb_g = accepted_frames[idx_j + 1]
-                    if fb_g - fa_g > 80:
-                        continue
                     po_a = global_poses[fa_g].astype(np.float64)
                     po_b = global_poses[fb_g].astype(np.float64)
                     pn_a = accepted_targets[idx_j].astype(np.float64)
@@ -1010,13 +1008,16 @@ class AsymStreamPi4Pipeline:
                     if d_old > 0.05:
                         step_log_errs.append(abs(float(np.log((d_new + 0.05) / (d_old * s_mid + 0.05)))))
                 med_rot = float(np.median(rot_jumps)) if rot_jumps else 0.0
+                max_rot = float(np.max(rot_jumps)) if rot_jumps else 0.0
                 med_step_err = float(np.median(step_log_errs)) if step_log_errs else 0.0
-                if med_rot > 10.0 or med_step_err > 0.35:
+                max_step_err = float(np.max(step_log_errs)) if step_log_errs else 0.0
+                if med_rot > 8.0 or max_rot > 18.0 or med_step_err > 0.30 or max_step_err > 0.65:
                     return {
                         "applied": 0.0,
                         "accepted_kfs": float(len(accepted_frames)),
                         "rejected_rpe_guard": 1.0,
                         "med_rot_jump_deg": med_rot,
+                        "max_rot_jump_deg": max_rot,
                         "med_step_log_err": med_step_err,
                     }
 
