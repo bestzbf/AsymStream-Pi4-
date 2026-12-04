@@ -645,10 +645,36 @@ class AsymStreamPi4Pipeline:
             return global_local_pts[f_idx] if abs(sf - 1.0) <= 1e-6 else (global_local_pts[f_idx] * sf)
 
         if self.cfg.gcr.require_global_covis and len(recon_frames) >= 4:
-            # Pre-GCR Global Long-Range Co-Visibility Gate (~1 ms CPU, BEFORE running frozen Pi4):
-            # Bidirectional GCR helps compact/orbiting scenes where early & late thirds share 3D/visual
-            # overlap, while hurting open linear outdoor corridors with zero endpoint co-visibility.
-            third = max(2, len(recon_frames) // 3)
+            # Pre-GCR Dual-Regime Workspace Compactness & Co-Visibility Gate (~1 ms CPU, BEFORE Pi4):
+            # Bidirectional GCR excels in compact co-visible workspaces (indoor rooms, orbiting objects)
+            # where camera baselines stay bounded relative to scene depth, while large-scale multi-basin
+            # exploration (bbox_diag / med_depth > threshold) transitions cleanly to Arc-PCM Loop PGO.
+            if self.cfg.gcr.max_submap_diag_depth_ratio > 0.0:
+                sub_centers = global_poses[t_start:committed_end, :3, 3].astype(np.float64)
+                fin_c = np.isfinite(sub_centers).all(axis=1)
+                if int(fin_c.sum()) >= 4:
+                    c_ok = sub_centers[fin_c]
+                    bbox_diag = float(np.linalg.norm(c_ok.max(axis=0) - c_ok.min(axis=0)))
+                    z_pick = [
+                        recon_frames[i]
+                        for i in np.linspace(0, len(recon_frames) - 1, min(8, len(recon_frames)), dtype=int)
+                    ]
+                    z_vals = [
+                        float(np.nanmedian(_scaled_local(f)[..., 2]))
+                        for f in z_pick
+                        if np.isfinite(global_local_pts[f, ..., 2]).any()
+                    ]
+                    med_z_ws = max(float(np.median(z_vals)) if z_vals else 1.0, 0.5)
+                    diag_ratio = bbox_diag / med_z_ws
+                    if diag_ratio > float(self.cfg.gcr.max_submap_diag_depth_ratio):
+                        return {
+                            "applied": 0.0,
+                            "accepted_kfs": 0.0,
+                            "skipped_global_covis": 1.0,
+                            "bbox_diag_depth_ratio": float(diag_ratio),
+                        }
+            frac_div = 5 if self.cfg.gcr.max_submap_diag_depth_ratio > 0.0 else 3
+            third = max(2, len(recon_frames) // frac_div)
             early_kfs = recon_frames[:third]
             late_kfs = recon_frames[-third:]
             pick_e = [early_kfs[i] for i in np.linspace(0, len(early_kfs) - 1, min(4, len(early_kfs)), dtype=int)]
@@ -1302,11 +1328,9 @@ class AsymStreamPi4Pipeline:
                         intr_b,
                         tau_motion=self.cfg.sim3.tau_motion,
                     )
-                    if (
-                        n_cov >= min_cross_covis
-                        and np.isfinite(z_err)
-                        and z_err <= float(self.cfg.sim3.loop_subwindow_max_cross_z_err)
-                    ):
+                    max_z_thr = float(self.cfg.sim3.loop_subwindow_max_cross_z_err)
+                    z_ok = (max_z_thr <= 0.0) or (np.isfinite(z_err) and z_err <= max_z_thr)
+                    if n_cov >= min_cross_covis and z_ok:
                         best_cross_ok = True
                         break
                 if best_cross_ok:
@@ -1775,13 +1799,18 @@ class AsymStreamPi4Pipeline:
                         self.cfg.sim3.loop_spatial_radius_ratio > 0.0
                         or self.cfg.sim3.loop_max_odom_heading_deg > 0.0
                     )
-                    query_hits = max(max_cand_gpu * 8, 8) if use_geo_pregate else max_cand_gpu
+                    query_hits = (
+                        max(len(self.anchor_mgr.chunk_place_protos), max_cand_gpu * 8)
+                        if use_geo_pregate
+                        else max_cand_gpu
+                    )
                     loop_hits = self.anchor_mgr.retrieve_loop_chunks(
                         place_p,
                         current_chunk_idx=chunk_idx,
                         min_chunk_gap=int(self.cfg.sim3.loop_subwindow_min_chunk_gap),
                         cos_thresh=float(self.cfg.sim3.loop_subwindow_cos_thresh),
                         max_hits=query_hits,
+                        use_max_sim=bool(self.cfg.sim3.loop_use_max_proto_sim),
                     )
                     tried_this_chunk = 0
                     for src_c, _cos_s in loop_hits:
@@ -2322,6 +2351,8 @@ class AsymStreamPi4Pipeline:
                 max_trans_ratio=float(self.cfg.sim3.pcm_max_trans_ratio),
                 max_trans_floor=float(self.cfg.sim3.pcm_max_trans_floor),
                 chunk_centers=ch_centers,
+                rot_drift_deg_per_100m=float(self.cfg.sim3.pcm_rot_drift_per_100m),
+                scale_drift_per_100m=float(self.cfg.sim3.pcm_scale_drift_per_100m),
             )
             pcm_kept_edges = len(kept_loops)
             effective_loop_count = pcm_kept_edges

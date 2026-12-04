@@ -459,8 +459,9 @@ class AnchorManager:
         min_chunk_gap: int = 6,
         cos_thresh: float = 0.78,
         max_hits: int = 1,
+        use_max_sim: bool = False,
     ) -> List[Tuple[int, float]]:
-        """Sequence-consistent triplet retrieval over ALL historical chunks (not limited to k_static=4)."""
+        """Sequence-consistent retrieval over ALL historical chunks (not limited to k_static=4)."""
         valid_cur = []
         for p in cur_protos:
             if p is None:
@@ -480,11 +481,16 @@ class AnchorManager:
                 continue
             src_mat = np.stack(src_protos, axis=0)  # [M_src, C]
             sim_mat = np.clip(cur_mat @ src_mat.T, -1.0, 1.0)
-            best_per_cur = sim_mat.max(axis=1)
-            mean_sim = float(best_per_cur.mean())
-            min_sim = float(best_per_cur.min())
-            if mean_sim >= float(cos_thresh) and min_sim >= min_member_thresh:
-                hits.append((int(src_chunk), mean_sim))
+            if use_max_sim:
+                score = float(sim_mat.max())
+                if score >= float(cos_thresh):
+                    hits.append((int(src_chunk), score))
+            else:
+                best_per_cur = sim_mat.max(axis=1)
+                mean_sim = float(best_per_cur.mean())
+                min_sim = float(best_per_cur.min())
+                if mean_sim >= float(cos_thresh) and min_sim >= min_member_thresh:
+                    hits.append((int(src_chunk), mean_sim))
         hits.sort(key=lambda x: -x[1])
         return hits[: max(1, int(max_hits))]
 

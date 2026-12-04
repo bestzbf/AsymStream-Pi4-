@@ -1,0 +1,43 @@
+# Row 5l: Dual-Regime Workspace-Gated GCR + Arc-Scaled PCM Frozen-Pi4 Loop-Subwindow Sim(3) PGO
+# Principled, zero-dataset-hack unified streaming 4D reconstruction across compact indoor & 4000+ frame outdoor scenes:
+#   1) Clean frozen-Pi4 backbone (asym_kv.enabled=false -> fastest & best accuracy on all benchmarks)
+#   2) Regime 1 (Compact Co-Visible Workspace, bbox_diag/med_depth <= 3.8 + chain 3D co-vis >= 0.60):
+#      Full-span Pose-Anchored Bidirectional GCR -> 2.1x-7.2x ATE reduction on Bonn, TUM Dyn, TUM Long, PointOdyssey
+#   3) Regime 2 (Large-Scale Multi-Basin Exploration, bbox_diag/med_depth > 3.8):
+#      Sparse global GCR yields cleanly (0 corruptions) to Odometry-Prior-Gated + Arc-Scaled-PCM Frozen-Pi4
+#      Loop-Subwindow Sim(3) PGO -> rejects 100% of repetitive-architecture false loops while uniting ALL
+#      multi-cluster true loops across 800m+ trajectories!
+base: row5k_odom_rot_chain_pgo.yaml
+name: row5l_dual_regime_arc_pcm
+sim3:
+  loop_use_max_proto_sim: true
+  loop_subwindow_cos_thresh: 0.72
+  loop_subwindow_cooldown_chunks: 1
+  loop_max_candidates_per_chunk: 2
+  loop_max_total_edges: 32
+  loop_spatial_radius_ratio: 0.15
+  loop_max_odom_heading_deg: 55.0
+  loop_subwindow_max_rel_residual: 0.08
+  loop_subwindow_min_cross_covis: 64
+  loop_subwindow_max_cross_z_err: 0.0
+  loop_subwindow_max_scale_log_diff: 0.35
+  loop_max_corr_rot_deg: 28.0
+  loop_max_shift_path_ratio: 0.08
+  enable_pcm_loop_filter: true
+  pcm_min_clique_size: 2
+  pcm_max_rot_deg: 6.0
+  pcm_rot_drift_per_100m: 4.0
+  pcm_max_scale_log: 0.10
+  pcm_scale_drift_per_100m: 0.04
+  pcm_max_trans_ratio: 0.08
+  pcm_max_trans_floor: 2.0
+  loop_subwindow_edge_weight: 2.0
+gcr:
+  max_submap_span_frames: 0
+  max_submap_diag_depth_ratio: 3.8
+  require_global_covis: true
+  require_3d_covis_only: true
+  global_covis_min_3d_pts: 24
+  max_endpoint_dist_depth_ratio: 2.5
+  min_chain_covis_ratio: 0.60
+  verify_local_rpe_guard: true

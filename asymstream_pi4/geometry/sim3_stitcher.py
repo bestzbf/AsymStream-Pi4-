@@ -327,6 +327,8 @@ def filter_pcm_consistent_loop_edges(
     max_trans_ratio: float = 0.15,
     max_trans_floor: float = 2.5,
     chunk_centers: Optional[Sequence[np.ndarray]] = None,
+    rot_drift_deg_per_100m: float = 0.0,
+    scale_drift_per_100m: float = 0.0,
 ) -> Tuple[List[Sim3Edge], Dict[str, float]]:
     """Pairwise Consistent Measurement (PCM) max-clique filter on Sim(3) loop edges.
 
@@ -377,14 +379,16 @@ def filter_pcm_consistent_loop_edges(
             odom_dst = chunk_sim3_init[eb.dst].inverse().compose(ta_d)
             cycle = ea_inv.compose(odom_src).compose(eb.rel_sim3).compose(odom_dst)
 
-            rot_rad = float(np.linalg.norm(Rotation.from_matrix(_orth_rot(cycle.rotation)).as_rotvec()))
+            rot_deg_err = float(np.degrees(np.linalg.norm(Rotation.from_matrix(_orth_rot(cycle.rotation)).as_rotvec())))
             scale_err = abs(float(np.log(max(float(cycle.scale), 1e-6))))
             # Evaluate physical cycle translation displacement in world units at node ea.dst
             t_err_world = float(np.linalg.norm(cycle.translation)) * float(chunk_sim3_init[ea.dst].scale)
             local_arc = _arc_dist(ea.src, eb.src) + _arc_dist(ea.dst, eb.dst)
+            rot_tol_deg = float(max_rot_deg) + float(rot_drift_deg_per_100m) * (local_arc / 100.0)
+            scale_tol = float(max_scale_log) + float(scale_drift_per_100m) * (local_arc / 100.0)
             trans_tol = max(float(max_trans_floor), float(max_trans_ratio) * local_arc)
 
-            if rot_rad <= max_rot_rad and scale_err <= float(max_scale_log) and t_err_world <= trans_tol:
+            if rot_deg_err <= rot_tol_deg and scale_err <= scale_tol and t_err_world <= trans_tol:
                 adj[a].add(b)
                 adj[b].add(a)
 

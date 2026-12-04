@@ -564,3 +564,117 @@ def test_row5k_chain_covis_blocks_sparse_outdoor_loop_even_when_endpoints_revisi
     assert res["skipped_global_covis"] == 1.0
     assert res["chain_covis_ratio"] < cfg.gcr.min_chain_covis_ratio
     assert adapter.geo_calls == 0
+
+
+def test_row5l_arc_scaled_pcm_unites_distant_true_loop_clusters_and_rejects_outliers() -> None:
+    """Arc-Scaled PCM must unite two distant true loop clusters separated by 400m of real yaw drift
+    while rejecting all adversarial false loop closures."""
+    from scipy.spatial.transform import Rotation
+    from asymstream_pi4.config import load_config
+    from asymstream_pi4.geometry.sim3_stitcher import (
+        Sim3Edge,
+        Sim3Transform,
+        filter_pcm_consistent_loop_edges,
+    )
+
+    cfg = load_config(ROOT / "configs/ablations/row5l_dual_regime_arc_pcm.yaml")
+    assert cfg.sim3.pcm_rot_drift_per_100m > 0.0
+    assert cfg.sim3.loop_use_max_proto_sim is True
+    assert cfg.gcr.max_submap_diag_depth_ratio > 0.0
+
+    # Realistic 80-node double-loop trajectory (~10m/chunk, ~800m total) with smooth 0.20 deg/chunk yaw drift:
+    #   Loop 1 (small 130m loop): chunks 38..40 revisit chunks 51..53
+    #   Loop 2 (big 640m loop):   chunks 10..12 revisit chunks 74..76
+    n_nodes = 80
+    gt_nodes = []
+    init_nodes = []
+    cur_gt = np.zeros(3, dtype=np.float64)
+    cur_est = np.zeros(3, dtype=np.float64)
+    # Build smooth heading profile that closes both inner loop and outer loop
+    headings = np.zeros(n_nodes, dtype=np.float64)
+    for k in range(1, n_nodes):
+        headings[k] = headings[k - 1] + (2.0 * np.pi / 13.0 if 39 <= k <= 51 else 2.0 * np.pi / 51.0)
+    for k in range(n_nodes):
+        r_gt = Rotation.from_euler("y", headings[k]).as_matrix()
+        gt_nodes.append(Sim3Transform(1.0, r_gt, cur_gt.copy()))
+        cur_gt = cur_gt + r_gt @ np.array([0.0, 0.0, 10.0])
+
+        drift_deg = 0.20 * k
+        r_est = Rotation.from_euler("y", headings[k] + np.deg2rad(drift_deg)).as_matrix()
+        init_nodes.append(Sim3Transform(1.0, r_est, cur_est.copy()))
+        cur_est = cur_est + r_est @ np.array([0.0, 0.0, 10.0])
+
+    # Cluster A (inner revisit) & Cluster B (600m outer revisit) separated by ~400m arc (~10-15 deg real drift)
+    true_pairs = [(38, 51), (39, 52), (40, 53), (10, 74), (11, 75), (12, 76)]
+    edges = [
+        Sim3Edge(src=s, dst=d, rel_sim3=gt_nodes[s].inverse().compose(gt_nodes[d]), weight=2.0)
+        for s, d in true_pairs
+    ]
+    # Add 6 adversarial false Gothic-arch edges
+    rng = np.random.default_rng(123)
+    for s, d in [(5, 35), (6, 36), (14, 65), (20, 60), (22, 62), (30, 70)]:
+        r_bad = Rotation.from_euler("y", rng.uniform(0.6, 2.5)).as_matrix()
+        edges.append(Sim3Edge(src=s, dst=d, rel_sim3=Sim3Transform(1.0, r_bad, rng.normal(0, 15, 3)), weight=2.0))
+
+    centers = [n.translation for n in init_nodes]
+    kept, stats = filter_pcm_consistent_loop_edges(
+        init_nodes,
+        edges,
+        min_clique_size=2,
+        max_rot_deg=cfg.sim3.pcm_max_rot_deg,
+        max_scale_log=cfg.sim3.pcm_max_scale_log,
+        max_trans_ratio=cfg.sim3.pcm_max_trans_ratio,
+        max_trans_floor=cfg.sim3.pcm_max_trans_floor,
+        chunk_centers=centers,
+        rot_drift_deg_per_100m=cfg.sim3.pcm_rot_drift_per_100m,
+        scale_drift_per_100m=cfg.sim3.pcm_scale_drift_per_100m,
+    )
+    kept_pairs = {(e.src, e.dst) for e in kept}
+    assert kept_pairs == set(true_pairs), f"Expected all 6 true loops from both clusters, got {kept_pairs}"
+    assert stats["pcm_kept"] == 6.0
+
+
+def test_row5l_workspace_diag_gate_skips_large_outdoor_basin_before_pi4() -> None:
+    """When bbox_diag / med_depth > max_submap_diag_depth_ratio (large outdoor walk), GCR skips in <1ms."""
+    import torch
+    from asymstream_pi4.config import load_config
+    from asymstream_pi4.pipelines.streaming_pipeline import AsymStreamPi4Pipeline
+
+    class _NoCallAdapter:
+        def get_frame_dino_prototype(self, idx: int):
+            return np.ones(8, dtype=np.float32) / np.sqrt(8.0)
+
+        def run_geometry(self, *args, **kwargs):
+            raise AssertionError("Row 5l must skip GCR when workspace bbox_diag / depth > 3.8!")
+
+    cfg = load_config(ROOT / "configs/ablations/row5l_dual_regime_arc_pcm.yaml")
+    pipe = AsymStreamPi4Pipeline(_NoCallAdapter(), cfg)
+
+    t_len, h, w = 16, 24, 24
+    # 50m loop with 8m depth -> diag/depth = 6.25 > 3.8, even though endpoints coincide!
+    poses = np.repeat(np.eye(4, dtype=np.float32)[None], t_len, axis=0)
+    for i, th in enumerate(np.linspace(0.0, 2.0 * np.pi, t_len)):
+        poses[i, 0, 3] = float(25.0 * np.cos(th))
+        poses[i, 2, 3] = float(25.0 * np.sin(th))
+    poses[-1] = poses[0].copy()
+    local_pts = np.zeros((t_len, h, w, 3), dtype=np.float32)
+    local_pts[..., 2] = 8.0
+    res = pipe._run_bidirectional_gcr(
+        images_cpu=torch.zeros(t_len, 3, h, w),
+        recon_frames=list(range(t_len)),
+        committed_end=t_len,
+        global_poses=poses,
+        global_local_pts=local_pts,
+        global_world_pts=local_pts.copy(),
+        global_conf=np.ones((t_len, h, w), dtype=np.float32),
+        global_dyn=np.zeros((t_len, h, w), dtype=np.float32),
+        chunk_keyframes={0: 0},
+        out_3d=None,
+        ref_3d=None,
+        height=h,
+        width=w,
+        use_static_bank=False,
+    )
+    assert res["applied"] == 0.0
+    assert res["skipped_global_covis"] == 1.0
+    assert res["bbox_diag_depth_ratio"] > cfg.gcr.max_submap_diag_depth_ratio

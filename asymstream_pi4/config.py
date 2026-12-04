@@ -129,10 +129,13 @@ class Sim3Config:
     loop_spatial_radius_ratio: float = 0.0
     loop_max_odom_heading_deg: float = 0.0
     loop_max_corr_rot_deg: float = 0.0
+    loop_use_max_proto_sim: bool = False
     enable_pcm_loop_filter: bool = False
     pcm_min_clique_size: int = 2
     pcm_max_rot_deg: float = 12.0
+    pcm_rot_drift_per_100m: float = 0.0
     pcm_max_scale_log: float = 0.15
+    pcm_scale_drift_per_100m: float = 0.0
     pcm_max_trans_ratio: float = 0.15
     pcm_max_trans_floor: float = 2.5
     pose_graph_huber_delta: float = 0.05
@@ -237,6 +240,7 @@ class GCRConfig:
     global_covis_cos_thresh: float = 0.72
     global_covis_min_3d_pts: int = 24
     max_endpoint_dist_depth_ratio: float = 0.0
+    max_submap_diag_depth_ratio: float = 0.0
     min_chain_covis_ratio: float = 0.0
     verify_local_rpe_guard: bool = False
 
