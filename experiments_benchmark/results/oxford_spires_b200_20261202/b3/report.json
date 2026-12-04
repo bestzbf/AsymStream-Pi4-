@@ -19,7 +19,7 @@
       74834
     ]
   },
-  "receipt_sha256": "851c9adec59036a0fa4ac146f74d1841c430adb420e4a090ba2b4838f7bb1422",
+  "receipt_sha256": "a59d1a8973ce217efdc4fabe0f539b15072a51d6136f2109c5341cf167c566ea",
   "routes": {
     "dense/bodleian-library-02": {
       "frames": 384,
@@ -320,10 +320,41 @@
         "vram_peak_allocated_gib": 5.594219207763672,
         "vram_peak_reserved_gib": 9.3203125
       }
+    },
+    "pose/christ-church-05": {
+      "frames": 3961,
+      "gpu": "NVIDIA B200",
+      "metrics": {
+        "ate_m": 1.5431385644059246,
+        "rpe_rotation_deg": 0.1648834333977413,
+        "rpe_translation_m": 0.01768919421405804
+      },
+      "pipeline_diag": {
+        "gcr_rejected_rpe_guard": 0,
+        "gcr_skipped_global_covis": 82,
+        "gcr_triggers": 0,
+        "loop_candidates_tried": 91,
+        "loop_edges_pcm_kept": 11,
+        "loop_skipped_radius": 888,
+        "num_loop_edges": 12,
+        "pg_final_cost": 0.00010962144369721594,
+        "pg_init_cost": 0.21647906688339447
+      },
+      "receipt_sha256": "6fdd0c61d9861b43b13c04bf06be40f3849dccfe33b0ccdecd3e5c7a770cf3f4",
+      "resources": {
+        "final_inference_seconds": 970.7429051748477,
+        "first_prediction_seconds": 11.902313111815602,
+        "inference_wall_elapsed_seconds": 1133.9561582347378,
+        "peak_rss_gib": 40.82142639160156,
+        "scoring_seconds": 5.1803393959999084,
+        "seconds_through_prediction_save": 1128.7754650847055,
+        "vram_peak_allocated_gib": 5.617884159088135,
+        "vram_peak_reserved_gib": 10.392578125
+      }
     }
   },
   "runner_method_token": "row5i",
-  "scored": 10,
+  "scored": 11,
   "summaries": {
     "dense": {
       "all_ten": {
@@ -363,11 +394,19 @@
     "pose": {
       "all_ten": {
         "expected": 10,
-        "scored": 0
+        "scored": 1
       },
       "cc05_development": {
         "expected": 1,
-        "scored": 0
+        "peak_allocated_gib": 5.617884159088135,
+        "peak_reserved_gib": 10.392578125,
+        "route_mean": {
+          "ate_m": 1.5431385644059246,
+          "rpe_rotation_deg": 0.1648834333977413,
+          "rpe_translation_m": 0.01768919421405804
+        },
+        "scored": 1,
+        "through_save_seconds": 1128.7754650847055
       },
       "held_out_nine": {
         "expected": 9,
