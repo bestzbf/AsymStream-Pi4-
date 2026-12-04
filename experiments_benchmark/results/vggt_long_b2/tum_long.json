@@ -1,0 +1,128 @@
+{
+  "config_sha256": "e9b27956d3ecb0387c83eecd27d74c8e86d7f1287d03b31136238b93186bd8a4",
+  "dataset": "tum_long",
+  "device_vram_peak_gib_sampled": 24.126953125,
+  "gpu": "NVIDIA B200",
+  "manifest_sha256": "5a9328a648e58c194dd465e5afac2f982c226215555c8687e9c9dc3cb0bd186c",
+  "means": {
+    "abs_rel": 0.13842893596698266,
+    "ate_rmse": 0.33887497669894406,
+    "delta_125": 0.8387388997595798,
+    "delta_125_2": 0.9658045637640708,
+    "delta_125_3": 0.9861816448942871,
+    "depth_scale": 2.419169927004739,
+    "fps": 1.1356369570956932,
+    "peak_vram_gib": 19.8839750289917,
+    "rpe_rot_deg": 0.3274956360592715,
+    "rpe_trans": 0.01402318712611419,
+    "sim3_scale": 2.2228200421667332
+  },
+  "method": "vggt-long",
+  "model": {
+    "adapter_sha256": "fc95001c140bf37dffed9ed7d7dc8f800890422b21546e8303b31bad6a3f6a56",
+    "chunk_overlap": 30,
+    "chunk_size": 60,
+    "depth_frame_owner": "last_covering_chunk",
+    "effective_config_sha256": "173d06a12d18616566fc354b46f5d3aecbd5a1cb15c8cdd841bbea68bb3b1840",
+    "loop_solver": "official_python",
+    "method": "vggt-long",
+    "offline_final_global_sim3": true,
+    "original_config_sha256": "bce34d470d7dd2899af0eedbd29bc908d33bd2e1eae71cbde2bf03618c36c32c",
+    "revision": "52711e462568f7d6410bf21400977869d6629226",
+    "weights_sha256": {
+      "dino_salad.ckpt": "6b3f1720954293e83da6966c5cfcfc6713200d7fefadcca76fc51aeb80b3cada",
+      "dinov2_vitb14_pretrain.pth": "0b8b82f85de91b424aded121c7e1dcc2b7bc6d0adeea651bf73a13307fad8c73",
+      "model.pt": "d15bf50a8615c8225ed48b51ea5cac673d82442ec0309036df555a053253afe0"
+    }
+  },
+  "num_oom": 0,
+  "num_scored": 2,
+  "num_sequences": 2,
+  "per_sequence": [
+    {
+      "T": 2334,
+      "abs_rel": 0.08669915693086887,
+      "ate_rmse": 0.20487176893901698,
+      "delta_125": 0.9548376120551242,
+      "delta_125_2": 0.9781771630778023,
+      "delta_125_3": 0.988995022772408,
+      "depth_scale": 1.9367505174837265,
+      "fps": 1.088221274188569,
+      "gt_sha256": "7b3d11b8034443d5e7794a2e6e8826f6c6216624c3cdf04d237ed18d3adab9a6",
+      "input_hw": [
+        384,
+        512
+      ],
+      "input_sha256": "5f681afa309da4c6c85fcda93cf7841c0203901cc6a18db362a5121003651811",
+      "num_chunks": 1,
+      "oom": false,
+      "peak_vram_gib": 19.8839750289917,
+      "rpe_rot_deg": 0.35355650964352153,
+      "rpe_trans": 0.015225119350970236,
+      "seconds": 2144.7843883959576,
+      "seq": "rgbd_dataset_freiburg2_desk",
+      "sim3_scale": 1.931519705824566
+    },
+    {
+      "T": 2584,
+      "abs_rel": 0.19015871500309647,
+      "ate_rmse": 0.47287818445887114,
+      "delta_125": 0.7226401874640355,
+      "delta_125_2": 0.9534319644503392,
+      "delta_125_3": 0.9833682670161661,
+      "depth_scale": 2.9015893365257517,
+      "fps": 1.1830526400028174,
+      "gt_sha256": "6ac66548669a27406897acc5bb34bf7a670cffd0bbcdf1cb9b489dadb86c5962",
+      "input_hw": [
+        384,
+        512
+      ],
+      "input_sha256": "28e3e56c7e376139e6d052e4428fa3cd9e467b7d3006bd9af1d074c39e19b4fe",
+      "num_chunks": 1,
+      "oom": false,
+      "peak_vram_gib": 19.8839750289917,
+      "rpe_rot_deg": 0.3014347624750215,
+      "rpe_trans": 0.012821254901258143,
+      "seconds": 2184.1800716440193,
+      "seq": "rgbd_dataset_freiburg3_long_office_household",
+      "sim3_scale": 2.5141203785089004
+    }
+  ],
+  "protocol": {
+    "all_frames": true,
+    "depth_alignment": "scale_only_seq",
+    "pose_alignment": "sim3_full_seq",
+    "rgb_long_edge": 512,
+    "tapvid_alignment": "median",
+    "tapvid_coordinate_frame": "camera",
+    "tapvid_query_mode": "query_first"
+  },
+  "receipt_sha256": "8cb24bacc64788b89e73fd9a388fa101ca345ff8174eb6d59bf2037b0fcaa629",
+  "schema": "asymstream-full-scene-eval-v1",
+  "source_revision": "62eadd517a26965098c380413d63806ff9dbb386",
+  "source_scope": {
+    "dataset": "tum_long",
+    "num_sequences": 2,
+    "sequences": [
+      "rgbd_dataset_freiburg2_desk",
+      "rgbd_dataset_freiburg3_long_office_household"
+    ],
+    "sources": [
+      {
+        "bytes": 1893351095,
+        "name": "rgbd_dataset_freiburg2_desk.tgz",
+        "sha256": "1a0756d72510a26e26e2a02bf0b6c69c2796619fca531e176fc2e5110173807c"
+      },
+      {
+        "bytes": 1483556251,
+        "name": "rgbd_dataset_freiburg3_long_office_household.tgz",
+        "sha256": "c7cd8e1afb87c80e5744a356214819b110fa09b4744fa4ba0cc2382f9ba59e9c"
+      }
+    ],
+    "split": "test"
+  },
+  "split": "test",
+  "status": "scored",
+  "torch": "2.11.0+cu128",
+  "total_frames": 4918
+}
