@@ -208,12 +208,15 @@ def collect_trackeverything(output):
                                     rel_tol=1e-10, abs_tol=1e-12) for key in keys)):
         raise ValueError("TrackEverything video scores do not match the official aggregate")
     case_receipts = {}
+    inference_settings = {"views": 1, "frames": 150, "num_iters": 3,
+                          "geometry_chunk_observations": 60, "geometry_overlap_observations": 30}
     for index, record in enumerate(predictions["cases"]):
         stem = f"{index:06d}"
         row, _ = stable_json(root / f"predictions/{stem}.receipt.json", root)
         if (row["record"] != record or row["run_state_sha256"] != predictions["run_state_sha256"]
                 or record["file"] != f"{stem}.npz"
                 or not (root / "predictions" / record["file"]).is_file()
+                or any(record.get(key) != expected for key, expected in inference_settings.items())
                 or not HEX64.fullmatch(record["sha256"])):
             raise ValueError("TrackEverything archived predictions are incomplete")
         case_receipts[record["id"]] = record["sha256"]
@@ -226,6 +229,9 @@ def collect_trackeverything(output):
         "protocol": protocol,
         "input_condition": "rgb_only",
         "inference_source_commit": source,
+        "inference_adapter_sha256": "f9552726a83ae3786086647fa698fac9f2aee0f48c4bb2af077e9c6f25ec533d",
+        "inference_settings": inference_settings,
+        "run_state_sha256": predictions["run_state_sha256"],
         "weights_sha256": expected_weights,
         "sample_counts": score["sample_counts"],
         "metrics": metrics,
