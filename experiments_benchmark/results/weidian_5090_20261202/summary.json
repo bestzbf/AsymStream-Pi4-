@@ -1,10 +1,10 @@
 {
-  "updated_utc": "2026-12-04T03:13:15Z",
+  "updated_utc": "2026-12-04T03:33:26Z",
   "live_5090": {
     "reachable": true,
     "gpus": [
-      "0, 2703 MiB, 32607 MiB, 0 %, 12.40 W",
-      "1, 7749 MiB, 32607 MiB, 97 %, 569.21 W"
+      "0, 5855 MiB, 32607 MiB, 0 %, 219.49 W",
+      "1, 7417 MiB, 32607 MiB, 100 %, 444.99 W"
     ],
     "project_local_nvme_gib": 14.06,
     "local_nvme_breakdown_gib": {
@@ -455,11 +455,27 @@
         "dataset": "oxford_cc05"
       },
       {
+        "file": "row7a_latent_adapter_no_gcr_cc05_results.json",
+        "run_name": "row7a_latent_adapter_no_gcr_cc05_results",
+        "num_sequences": 0,
+        "metrics": {},
+        "sha256": "8ea6dc1c421ab7ca",
+        "dataset": "oxford_cc05"
+      },
+      {
         "file": "row7a_route_b_only_cc05_results.json",
         "run_name": "row7a_route_b_only_cc05_results",
         "num_sequences": 0,
         "metrics": {},
         "sha256": "8ea6dc1c421ab7ca",
+        "dataset": "oxford_cc05"
+      },
+      {
+        "file": "row7b_route_b_plus_row5k_cc05_results.json",
+        "run_name": "row7b_route_b_plus_row5k_cc05_results",
+        "num_sequences": 0,
+        "metrics": {},
+        "sha256": "aeec63de0927e0bb",
         "dataset": "oxford_cc05"
       },
       {
