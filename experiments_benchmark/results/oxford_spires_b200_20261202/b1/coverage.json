@@ -1,0 +1,42 @@
+{
+  "dense/lingbot-map-v2-causal": {
+    "cuda_oom": 0,
+    "expected": 10,
+    "scored": 6
+  },
+  "dense/pi4-joint": {
+    "cuda_oom": 0,
+    "expected": 1,
+    "scored": 1
+  },
+  "dense/stable3r-bounded": {
+    "cuda_oom": 0,
+    "expected": 10,
+    "scored": 5
+  },
+  "pose/lingbot-map-v2-causal": {
+    "cuda_oom": 0,
+    "expected": 10,
+    "scored": 10,
+    "sequence_mean": {
+      "ate_m": 3.4449380414978195,
+      "rpe_rotation_deg": 0.9197603983817615,
+      "rpe_translation_m": 0.17232916022132408
+    }
+  },
+  "pose/pi4-joint": {
+    "cuda_oom": 1,
+    "expected": 1,
+    "scored": 0
+  },
+  "pose/stable3r-bounded": {
+    "cuda_oom": 0,
+    "expected": 10,
+    "scored": 10,
+    "sequence_mean": {
+      "ate_m": 34.16125888731248,
+      "rpe_rotation_deg": 9.917897482038448,
+      "rpe_translation_m": 1.9060513868160545
+    }
+  }
+}

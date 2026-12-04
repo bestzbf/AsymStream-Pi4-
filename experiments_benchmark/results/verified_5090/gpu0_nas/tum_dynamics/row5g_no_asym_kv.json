@@ -1,0 +1,112 @@
+{
+  "coverage": {
+    "expected": 4,
+    "oom": 0,
+    "scored": 4,
+    "terminal": 4
+  },
+  "per_sequence": {
+    "rgbd_dataset_freiburg3_walking_halfsphere": {
+      "T": 1065,
+      "abs_rel": 0.06750676309685084,
+      "ate_rmse": 0.019185955444962106,
+      "delta_125": 0.9376312979741511,
+      "delta_125_2": 0.9785412951868396,
+      "delta_125_3": 0.9852492585624281,
+      "depth_scale": 1.3225116323653814,
+      "fps": 3.265996829105132,
+      "num_chunks": 25,
+      "oom": false,
+      "peak_vram_gib": 5.555870056152344,
+      "rpe_rot_deg": 0.3186455393571892,
+      "rpe_trans": 0.007462420708905282,
+      "seq": "rgbd_dataset_freiburg3_walking_halfsphere",
+      "sim3_scale": 1.2841117314540536
+    },
+    "rgbd_dataset_freiburg3_walking_rpy": {
+      "T": 907,
+      "abs_rel": 0.0822255421549287,
+      "ate_rmse": 0.03032443807718957,
+      "delta_125": 0.9234342930075146,
+      "delta_125_2": 0.9570531482649189,
+      "delta_125_3": 0.9772991323636051,
+      "depth_scale": 1.2813437599581563,
+      "fps": 3.5570905180146566,
+      "num_chunks": 21,
+      "oom": false,
+      "peak_vram_gib": 5.565905570983887,
+      "rpe_rot_deg": 0.3283677580451197,
+      "rpe_trans": 0.009036383087874716,
+      "seq": "rgbd_dataset_freiburg3_walking_rpy",
+      "sim3_scale": 1.1648479343904463
+    },
+    "rgbd_dataset_freiburg3_walking_static": {
+      "T": 741,
+      "abs_rel": 0.048314263902491536,
+      "ate_rmse": 0.005653150182378277,
+      "delta_125": 0.9764890629046091,
+      "delta_125_2": 0.9902922645666736,
+      "delta_125_3": 0.9938821109923617,
+      "depth_scale": 0.9968892765532857,
+      "fps": 3.352841208745673,
+      "num_chunks": 17,
+      "oom": false,
+      "peak_vram_gib": 5.566009998321533,
+      "rpe_rot_deg": 0.14714670357919674,
+      "rpe_trans": 0.0038882345545488846,
+      "seq": "rgbd_dataset_freiburg3_walking_static",
+      "sim3_scale": 0.9541989658027324
+    },
+    "rgbd_dataset_freiburg3_walking_xyz": {
+      "T": 858,
+      "abs_rel": 0.052859391730156656,
+      "ate_rmse": 0.01549319303710333,
+      "delta_125": 0.9634535936101405,
+      "delta_125_2": 0.9829474365069735,
+      "delta_125_3": 0.9899403740553108,
+      "depth_scale": 1.0637485486990483,
+      "fps": 3.1882306141027046,
+      "num_chunks": 20,
+      "oom": false,
+      "peak_vram_gib": 5.573455333709717,
+      "rpe_rot_deg": 0.35406482978103626,
+      "rpe_trans": 0.008342637622458083,
+      "seq": "rgbd_dataset_freiburg3_walking_xyz",
+      "sim3_scale": 1.1042283025983468
+    }
+  },
+  "publication": {
+    "benchmark_scope": "benchmark",
+    "host": "weidian-5090",
+    "source_collection": "gpu0_nas",
+    "source_receipt_sha256": "1a63cc845b4d3c41e83b718fe3aa33f640bf1f66bbbae5f82914f664b5d8c084"
+  },
+  "run_name": "row5g_no_asym_kv_tum_dynamics_test",
+  "summary": [
+    {
+      "T": 892.75,
+      "abs_rel": 0.06272649022110693,
+      "ate_rmse": 0.01766418418540832,
+      "config_sha256": "e15047c308393960f11f9edbb1f1d95a511112428676c2764da4f83a7e368354",
+      "dataset": "tum_dynamics",
+      "delta_125": 0.9502520618741038,
+      "delta_125_2": 0.9772085361313514,
+      "delta_125_3": 0.9865927189934265,
+      "depth_scale": 1.1661233043939678,
+      "fps": 3.341039792492041,
+      "max_frames_succeeded": 1065,
+      "max_peak_vram_gib": 5.573455333709717,
+      "mean_fps": 3.341039792492041,
+      "mean_peak_vram_gib": 5.56531023979187,
+      "method": "row5g_no_asym_kv",
+      "num_chunks": 20.75,
+      "oom": 0.0,
+      "oom_rate": 0.0,
+      "peak_vram_gib": 5.56531023979187,
+      "rpe_rot_deg": 0.28705620769063545,
+      "rpe_trans": 0.007182418993446741,
+      "sim3_scale": 1.1268467335613948,
+      "split": "test"
+    }
+  ]
+}

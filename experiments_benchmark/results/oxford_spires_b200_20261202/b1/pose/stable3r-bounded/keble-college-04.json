@@ -1,0 +1,181 @@
+{
+  "adapter_sha256": "a6b78109ca63a9f7dfed78646cd0fef10bf1577b734a93519feae0e8467c3c7e",
+  "device_vram_peak_gib_sampled": 18.46875,
+  "device_vram_sample_interval_ms": 200,
+  "device_vram_samples": 16489,
+  "final_inference_seconds": 2751.507176325191,
+  "first_prediction_scope": "first frame poses and points available",
+  "first_prediction_seconds": 9.460664895363152,
+  "frame_count": 13518,
+  "geometry_output": "pose",
+  "gpu": "NVIDIA B200",
+  "gpu_memory_before_mib": 4,
+  "gpu_total_mib": 183359,
+  "inference_wall_elapsed_seconds": 3296.060416625347,
+  "input_scope": "full_stream",
+  "input_sha256": "a13924083042be27f8ef3288aa68ecf450bd5f8abbdf342afa46a7afc75e0e82",
+  "input_wh": [
+    512,
+    384
+  ],
+  "method": "stable3r-bounded",
+  "metrics": {
+    "ate_m": 35.946094686344765,
+    "auc_15_pct": 10.35587628472241,
+    "auc_30_pct": 17.000097951648137,
+    "auc_3_pct": 1.1158950058301245,
+    "auc_5_pct": 2.6779971844346564,
+    "auc_statistics": {
+      "histograms": {
+        "15": [
+          71832,
+          734365,
+          1374266,
+          1563114,
+          1687633,
+          1669088,
+          1612778,
+          1537032,
+          1411690,
+          1250190,
+          1127689,
+          995512,
+          871408,
+          774384,
+          705136
+        ],
+        "3": [
+          71832,
+          734365,
+          1374266
+        ],
+        "30": [
+          71832,
+          734365,
+          1374266,
+          1563114,
+          1687633,
+          1669088,
+          1612778,
+          1537032,
+          1411690,
+          1250190,
+          1127689,
+          995512,
+          871408,
+          774384,
+          705136,
+          659233,
+          623867,
+          588690,
+          558483,
+          530164,
+          507493,
+          480367,
+          454415,
+          439979,
+          424955,
+          404670,
+          388368,
+          373607,
+          358116,
+          348763
+        ],
+        "5": [
+          71832,
+          734365,
+          1374266,
+          1563114,
+          1687633
+        ]
+      },
+      "num_pairs": 91361403
+    },
+    "dropped_gt_indices": [],
+    "input_frames": 13518,
+    "relative_accuracy_pct": {
+      "15": [
+        28.94166916416553,
+        32.13741693524562
+      ],
+      "3": [
+        8.212099150885413,
+        7.474867696591743
+      ],
+      "30": [
+        35.088771568011055,
+        48.45753299125671
+      ],
+      "5": [
+        14.040142312613128,
+        13.652102080787879
+      ]
+    },
+    "rpe_rotation_deg": 11.09212582044989,
+    "rpe_translation_m": 1.807816842209191,
+    "sim3": {
+      "rotation": [
+        [
+          -0.6485775371087901,
+          -0.3920298811484817,
+          0.6524260499432893
+        ],
+        [
+          -0.7559854969803798,
+          0.23211531185747944,
+          -0.612052620578193
+        ],
+        [
+          0.0885048400553556,
+          -0.8901882128449087,
+          -0.4469136818209566
+        ]
+      ],
+      "scale": 26.911652938520103,
+      "translation": [
+        -24.882645347570875,
+        -9.855946039240362,
+        -1.9586698087877221
+      ]
+    },
+    "valid_gt_frames": 13518
+  },
+  "model": {
+    "anchor_gap_G": 50,
+    "backend": "reference",
+    "input_padding_bottom": 8,
+    "input_padding_right": 6,
+    "memory_mode": "FERM",
+    "mid_mem": 16,
+    "retained_outputs": "disk-backed host with native GPU pose cache and per-frame transfer",
+    "revision": "fade467df4ec7af6294b17e1100658fdf1ba8e08",
+    "sparse_mem": 4,
+    "weights_files": {
+      "config.json": "06ac058a0fef14e0ef23aecde79d862e079b9515825d51f8e22380960248fac7",
+      "pytorch_model.bin": "47a5afa5c1fa61c89ab5843261a453259d676f932bf60b616f80d2000ac47567",
+      "stable3r_checkpoint.json": "d9f97a3e2fcf89c857fb8bb1aa007771b008f0ac62818e8f133ec1ac743ee0b2"
+    }
+  },
+  "official_scorer_revision": "6d38be3d17a5ed926d6e1f9edc2eb23e9e7d94cf",
+  "peak_rss_gib": 37.96542739868164,
+  "plan_id": "2126f412ab303a27ce9ec1e95b5c58cfa0b09b4764f4d9af7af90c019758556f",
+  "prediction_receipts": {
+    "poses_c2w.npy": "0c0ac488627eb91e986bf55225f3ff4768ea659a63755bc2b874f06c9d174886"
+  },
+  "protocol": "oxford_trajectory",
+  "raw_ids_sha256": "9138944d4108998a622a87980cfab53e490f499851bcfc73d5cf9ade9baf8fb2",
+  "receipt_sha256": "f415660a3846e215c71c07a409b95b36f204e06f0e0c5f4b8cb74e88e4ae8e62",
+  "scene": "keble-college-04",
+  "scorer_versions": {
+    "numpy": "1.26.4",
+    "scipy": "1.13.1"
+  },
+  "scoring_device": "cpu",
+  "scoring_seconds": 48.9899995517917,
+  "seconds_through_prediction_save": 3296.0568453511223,
+  "status": "scored",
+  "timing_scope": "cold scene; model load and staging included in through-prediction-save, excluded from first/final inference; H2D transfers and streamed prediction copies are timed; final output conversion, hashing and official scoring are measured separately",
+  "torch": "2.11.0+cu128",
+  "vram_peak_allocated_gib": 15.85409164428711,
+  "vram_peak_reserved_gib": 17.39453125
+}
