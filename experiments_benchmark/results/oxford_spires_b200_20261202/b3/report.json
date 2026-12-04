@@ -19,7 +19,7 @@
       74834
     ]
   },
-  "receipt_sha256": "8271792a086b71c14c3df5481de0063d66a5b33f3b05e1a9de0619fc78189c50",
+  "receipt_sha256": "eabcab53e4407160c2c0ab5fd14b3cef6cf4b6f7f3a663daf84890130c84df9c",
   "routes": {
     "dense/bodleian-library-02": {
       "frames": 384,
@@ -382,10 +382,41 @@
         "vram_peak_allocated_gib": 5.617884159088135,
         "vram_peak_reserved_gib": 10.392578125
       }
+    },
+    "pose/observatory-quarter-02": {
+      "frames": 5469,
+      "gpu": "NVIDIA B200",
+      "metrics": {
+        "ate_m": 1.6031303489593758,
+        "rpe_rotation_deg": 0.14911189018185175,
+        "rpe_translation_m": 0.016969260131045515
+      },
+      "pipeline_diag": {
+        "gcr_rejected_rpe_guard": 0,
+        "gcr_skipped_global_covis": 105,
+        "gcr_triggers": 4,
+        "loop_candidates_tried": 63,
+        "loop_edges_pcm_kept": 7,
+        "loop_skipped_radius": 2915,
+        "num_loop_edges": 9,
+        "pg_final_cost": 0.0004301942687111227,
+        "pg_init_cost": 1.0284183473416244
+      },
+      "receipt_sha256": "6f798054b45d314a5105d9ed5e32941bb661f0038dc33dc69172c2e8afc166ca",
+      "resources": {
+        "final_inference_seconds": 1094.414761257358,
+        "first_prediction_seconds": 12.268526431173086,
+        "inference_wall_elapsed_seconds": 1330.9661757908762,
+        "peak_rss_gib": 53.194271087646484,
+        "scoring_seconds": 9.145531254820526,
+        "seconds_through_prediction_save": 1321.8201947710477,
+        "vram_peak_allocated_gib": 5.802685260772705,
+        "vram_peak_reserved_gib": 9.3125
+      }
     }
   },
   "runner_method_token": "row5i",
-  "scored": 12,
+  "scored": 13,
   "summaries": {
     "dense": {
       "all_ten": {
@@ -425,7 +456,7 @@
     "pose": {
       "all_ten": {
         "expected": 10,
-        "scored": 2
+        "scored": 3
       },
       "cc05_development": {
         "expected": 1,
@@ -441,7 +472,7 @@
       },
       "held_out_nine": {
         "expected": 9,
-        "scored": 1
+        "scored": 2
       }
     }
   }
