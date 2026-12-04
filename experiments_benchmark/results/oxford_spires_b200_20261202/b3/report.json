@@ -19,7 +19,7 @@
       74834
     ]
   },
-  "receipt_sha256": "f7d9638dd3d2a669f68be128561b12794c01a6b25dab6778c1ba791c916d6f2b",
+  "receipt_sha256": "fc72bc507eb49589203ec10e1a764fc2ec4e1259faeeafae52642a8ae45d151d",
   "routes": {
     "dense/bodleian-library-02": {
       "frames": 384,
@@ -507,6 +507,37 @@
         "vram_peak_reserved_gib": 10.5625
       }
     },
+    "pose/keble-college-04": {
+      "frames": 13518,
+      "gpu": "NVIDIA B200",
+      "metrics": {
+        "ate_m": 7.629419016437001,
+        "rpe_rotation_deg": 0.12025797884687334,
+        "rpe_translation_m": 0.019159919352302986
+      },
+      "pipeline_diag": {
+        "gcr_rejected_rpe_guard": 0,
+        "gcr_skipped_global_covis": 271,
+        "gcr_triggers": 5,
+        "loop_candidates_tried": 32,
+        "loop_edges_pcm_kept": 26,
+        "loop_skipped_radius": 5895,
+        "num_loop_edges": 32,
+        "pg_final_cost": 6.53920293957024e-05,
+        "pg_init_cost": 2.35659152974402
+      },
+      "receipt_sha256": "d060b1e8126dad8b1bbb4c809d952688bacfa3ddf4d94078f36f0e0d41f9210e",
+      "resources": {
+        "final_inference_seconds": 2372.1494375048205,
+        "first_prediction_seconds": 22.30428436305374,
+        "inference_wall_elapsed_seconds": 2988.359666451812,
+        "peak_rss_gib": 91.22640609741211,
+        "scoring_seconds": 51.33067387295887,
+        "seconds_through_prediction_save": 2937.0284176319838,
+        "vram_peak_allocated_gib": 5.742032051086426,
+        "vram_peak_reserved_gib": 10.3515625
+      }
+    },
     "pose/keble-college-05": {
       "frames": 11544,
       "gpu": "NVIDIA B200",
@@ -602,7 +633,7 @@
     }
   },
   "runner_method_token": "row5i",
-  "scored": 19,
+  "scored": 20,
   "summaries": {
     "dense": {
       "all_ten": {
@@ -642,7 +673,15 @@
     "pose": {
       "all_ten": {
         "expected": 10,
-        "scored": 9
+        "peak_allocated_gib": 5.808723449707031,
+        "peak_reserved_gib": 11.5,
+        "route_mean": {
+          "ate_m": 7.404396585353106,
+          "rpe_rotation_deg": 0.1392960349061354,
+          "rpe_translation_m": 0.019047164710782903
+        },
+        "scored": 10,
+        "through_save_seconds": 17877.37647034414
       },
       "cc05_development": {
         "expected": 1,
@@ -658,7 +697,15 @@
       },
       "held_out_nine": {
         "expected": 9,
-        "scored": 8
+        "peak_allocated_gib": 5.808723449707031,
+        "peak_reserved_gib": 11.5,
+        "route_mean": {
+          "ate_m": 8.05564747656946,
+          "rpe_rotation_deg": 0.1364529906292903,
+          "rpe_translation_m": 0.01919805032153011
+        },
+        "scored": 9,
+        "through_save_seconds": 16748.601005259436
       }
     }
   }
