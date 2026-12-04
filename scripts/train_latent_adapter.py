@@ -385,6 +385,8 @@ def main() -> None:
 
     history: List[Dict[str, float]] = []
     rng = random.Random(args.seed + start_epoch * 997)
+    train_cache: Dict[int, object] = {}
+    val_cache: Dict[int, object] = {}
 
     for epoch in range(start_epoch, args.epochs):
         t0 = time.perf_counter()
@@ -395,7 +397,10 @@ def main() -> None:
 
         for step in range(args.steps_per_epoch):
             seq_idx = rng.choice(train_indices)
-            sample = train_ds[seq_idx]
+            sample = train_cache.get(seq_idx)
+            if sample is None:
+                sample = train_ds[seq_idx]
+                train_cache[seq_idx] = sample
             if sample.gt_poses_c2w is None or sample.rgb_tensor.shape[0] < args.overlap + args.chunk_new:
                 continue
             chunks = _sample_clip_chunks(
@@ -431,6 +436,15 @@ def main() -> None:
                 optimizer.step()
                 scheduler.step()
                 optimizer.zero_grad(set_to_none=True)
+            if (step + 1) % 16 == 0 or (step + 1) == args.steps_per_epoch:
+                print(
+                    f"[Ep {epoch:02d} step {step + 1:02d}/{args.steps_per_epoch}] "
+                    f"loss={tr_sums.get('loss', 0.0)/max(1, tr_cnt):.4f} "
+                    f"cross_scale={tr_sums.get('cross_scale', 0.0)/max(1, tr_cnt):.4f} "
+                    f"cross_pose={tr_sums.get('cross_pose', 0.0)/max(1, tr_cnt):.4f} "
+                    f"cached={len(train_cache)}/{len(train_indices)} ({time.perf_counter()-t0:.1f}s)",
+                    flush=True,
+                )
 
         # Validation on held-out PointOdyssey val split
         latent_adapter.eval()
@@ -438,7 +452,10 @@ def main() -> None:
         val_cnt = 0
         with torch.no_grad():
             for v_idx in val_indices:
-                sample = val_ds[v_idx]
+                sample = val_cache.get(v_idx)
+                if sample is None:
+                    sample = val_ds[v_idx]
+                    val_cache[v_idx] = sample
                 if sample.gt_poses_c2w is None or sample.rgb_tensor.shape[0] < args.overlap + args.chunk_new:
                     continue
                 chunks = _sample_clip_chunks(

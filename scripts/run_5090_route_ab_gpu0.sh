@@ -107,7 +107,7 @@ if [[ ! -f "${RB_DIR}/best.pt" ]]; then
     --steps-per-epoch 64 \
     --val-clips 12 \
     --num-chunks 3 \
-    --chunk-new 32 \
+    --chunk-new 24 \
     --overlap 8 \
     --depth-samples-per-chunk 4 \
     --max-size 384 \
