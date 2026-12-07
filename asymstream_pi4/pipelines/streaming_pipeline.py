@@ -1353,6 +1353,8 @@ class AsymStreamPi4Pipeline:
         global_dyn: np.ndarray,
         chunk_sim3_init: List[Sim3Transform],
         frame_scales: Optional[np.ndarray] = None,
+        shadow_corr_src: Optional[Sim3Transform] = None,
+        shadow_corr_dst: Optional[Sim3Transform] = None,
     ) -> Optional[Sim3Edge]:
         """Run one O(1)-VRAM frozen-Pi4 pass on [src_frames + dst_frames] (<=64) to verify a Sim(3) loop edge."""
         half_k = max(4, min(28, int(self.cfg.sim3.loop_subwindow_half_frames)))
@@ -1483,12 +1485,19 @@ class AsymStreamPi4Pipeline:
 
         # Exact relative Sim(3) loop constraint: T_dst_target = (S_a o S_b^{-1}) o T_dst_cur
         corr_dst = sim3_a.compose(sim3_b.inverse())
+        corr_shadow: Optional[Sim3Transform] = None
+        if shadow_corr_src is not None and shadow_corr_dst is not None:
+            corr_shadow = shadow_corr_src.compose(corr_dst).compose(shadow_corr_dst.inverse())
 
         # Odometry-prior rotation consistency guard: reject 90/180-deg symmetric architectural aliasing
         if self.cfg.sim3.loop_max_corr_rot_deg > 0.0:
             tr_c = float(np.clip((np.trace(corr_dst.rotation) - 1.0) * 0.5, -1.0, 1.0))
             corr_rot_deg = float(np.degrees(np.arccos(tr_c)))
-            if corr_rot_deg > float(self.cfg.sim3.loop_max_corr_rot_deg):
+            rot_ok = corr_rot_deg <= float(self.cfg.sim3.loop_max_corr_rot_deg)
+            if not rot_ok and corr_shadow is not None:
+                tr_cs = float(np.clip((np.trace(corr_shadow.rotation) - 1.0) * 0.5, -1.0, 1.0))
+                rot_ok = float(np.degrees(np.arccos(tr_cs))) <= float(self.cfg.sim3.loop_max_corr_rot_deg)
+            if not rot_ok:
                 return None
 
         # Path-length plausibility guard: prevent impossible teleports from perceptual aliasing
@@ -1509,7 +1518,12 @@ class AsymStreamPi4Pipeline:
                 else:
                     shift_floor = 2.0
                 max_shift = max(float(self.cfg.sim3.loop_max_shift_path_ratio) * path_len, shift_floor)
-                if shift_norm > max_shift:
+                shift_ok = shift_norm <= max_shift
+                if not shift_ok and corr_shadow is not None and shadow_corr_dst is not None:
+                    c_dst_sh = shadow_corr_dst.apply_points(c_dst[None, :])[0]
+                    c_dst_sh_new = corr_shadow.apply_points(c_dst_sh[None, :])[0]
+                    shift_ok = float(np.linalg.norm(c_dst_sh_new - c_dst_sh)) <= max_shift
+                if not shift_ok:
                     return None
 
         t_dst_target = corr_dst.compose(chunk_sim3_init[dst_chunk])
@@ -1599,6 +1613,7 @@ class AsymStreamPi4Pipeline:
         last_online_pgo_chunk = -999
         last_online_pgo_loops = 0
         last_online_pgo_kept = 0
+        shadow_deltas: List[Sim3Transform] = []
         twopass_count = 0
         surprise_ema = 0.0
         latent_state: Optional[torch.Tensor] = None
@@ -2570,33 +2585,44 @@ class AsymStreamPi4Pipeline:
                     if use_geo_pregate and src_flist and dst_flist:
                         sf_m = src_flist[len(src_flist) // 2]
                         df_m = dst_flist[len(dst_flist) // 2]
+                        sh_src = shadow_deltas[src_c] if (shadow_deltas and 0 <= src_c < len(shadow_deltas)) else None
+                        sh_dst = shadow_deltas[-1] if shadow_deltas else None
                         if self.cfg.sim3.loop_max_odom_heading_deg > 0.0:
                             r_src = global_poses[sf_m, :3, :3].astype(np.float64)
                             r_dst = global_poses[df_m, :3, :3].astype(np.float64)
                             tr_h = float(np.clip((np.trace(r_src.T @ r_dst) - 1.0) * 0.5, -1.0, 1.0))
-                            head_deg = float(np.degrees(np.arccos(tr_h)))
-                            if head_deg > float(self.cfg.sim3.loop_max_odom_heading_deg):
+                            head_ok = float(np.degrees(np.arccos(tr_h))) <= float(self.cfg.sim3.loop_max_odom_heading_deg)
+                            if not head_ok and sh_src is not None and sh_dst is not None:
+                                r_s_sh = sh_src.rotation @ r_src
+                                r_d_sh = sh_dst.rotation @ r_dst
+                                tr_hs = float(np.clip((np.trace(r_s_sh.T @ r_d_sh) - 1.0) * 0.5, -1.0, 1.0))
+                                head_ok = float(np.degrees(np.arccos(tr_hs))) <= float(self.cfg.sim3.loop_max_odom_heading_deg)
+                            if not head_ok:
                                 loop_skipped_radius += 1
                                 continue
                         if self.cfg.sim3.loop_spatial_radius_ratio > 0.0:
                             lo_f, hi_f = min(sf_m, df_m), max(sf_m, df_m)
                             c_path = global_poses[lo_f : hi_f + 1, :3, 3].astype(np.float64)
                             path_l = float(np.linalg.norm(np.diff(c_path, axis=0), axis=1).sum()) if len(c_path) > 1 else 0.0
-                            d_cur = float(
-                                np.linalg.norm(
-                                    global_poses[df_m, :3, 3].astype(np.float64)
-                                    - global_poses[sf_m, :3, 3].astype(np.float64)
-                                )
-                            )
+                            p_src_raw = global_poses[sf_m, :3, 3].astype(np.float64)
+                            p_dst_raw = global_poses[df_m, :3, 3].astype(np.float64)
+                            d_cur = float(np.linalg.norm(p_dst_raw - p_src_raw))
                             rad_floor = (
                                 0.5 * med_c_step_online if self.cfg.sim3.pcm_scale_invariant_arc else 4.0
                             )
                             max_rad = max(float(self.cfg.sim3.loop_spatial_radius_ratio) * path_l, rad_floor)
-                            if d_cur > max_rad:
+                            rad_ok = d_cur <= max_rad
+                            if not rad_ok and sh_src is not None and sh_dst is not None:
+                                p_src_sh = sh_src.apply_points(p_src_raw[None, :])[0]
+                                p_dst_sh = sh_dst.apply_points(p_dst_raw[None, :])[0]
+                                rad_ok = float(np.linalg.norm(p_dst_sh - p_src_sh)) <= max_rad
+                            if not rad_ok:
                                 loop_skipped_radius += 1
                                 continue
                     tried_this_chunk += 1
                     loop_candidates_tried += 1
+                    sh_src_v = shadow_deltas[src_c] if (shadow_deltas and 0 <= src_c < len(shadow_deltas)) else None
+                    sh_dst_v = shadow_deltas[-1] if shadow_deltas else None
                     loop_edge = self._verify_loop_closure_subwindow(
                         images_cpu=images_cpu,
                         src_chunk=src_c,
@@ -2609,14 +2635,17 @@ class AsymStreamPi4Pipeline:
                         global_dyn=global_dyn,
                         chunk_sim3_init=chunk_sim3_init,
                         frame_scales=frame_scales,
+                        shadow_corr_src=sh_src_v,
+                        shadow_corr_dst=sh_dst_v,
                     )
                     if loop_edge is not None:
                         pose_graph_edges.append(loop_edge)
                         num_loop_edges += 1
                         last_loop_chunk = chunk_idx
 
-                # Online Incremental Arc-PCM PGO: prevent unbounded open-loop drift on 10k+ frame walks
-                # while preserving immutable odometry priors (exact telescoping Sim(3) gauge invariance).
+                # Read-Only Shadow Arc-PCM PGO: maintains a drift-corrected shadow trajectory purely
+                # for long-horizon loop pre-gating on 10k+ frame walks — NEVER mutating global_poses,
+                # chunk_sim3_init, seq_edges, or Level-1 Basin GCR so the final Arc-PCM PGO is 100% uncorrupted!
                 if (
                     self.cfg.sim3.enable_online_incremental_pgo
                     and self.cfg.sim3.enable_pcm_loop_filter
@@ -2654,69 +2683,19 @@ class AsymStreamPi4Pipeline:
                             normalize_translation=bool(self.cfg.sim3.pose_graph_normalize_trans),
                         )
                         opt_on, _ = pg_opt_on.optimize(chunk_sim3_init, seq_e_on + kept_on)
-                        pg_kfs_on: List[int] = []
-                        pg_tgts_on: List[np.ndarray] = []
-                        pg_scales_on: List[float] = []
-                        max_rot_on = 0.0
-                        max_log_s_on = 0.0
-                        for k in range(n_now):
-                            kf = chunk_keyframes.get(k)
-                            if kf is None or not (0 <= kf < prev_end):
-                                continue
-                            dk = opt_on[k].compose(chunk_sim3_init[k].inverse())
-                            tr_dk = float(np.clip((np.trace(dk.rotation) - 1.0) * 0.5, -1.0, 1.0))
-                            max_rot_on = max(max_rot_on, float(np.degrees(np.arccos(tr_dk))))
-                            max_log_s_on = max(max_log_s_on, abs(float(np.log(max(float(dk.scale), 1e-6)))))
-                            pg_kfs_on.append(int(kf))
-                            pg_tgts_on.append(dk.apply_camera_poses(global_poses[kf]))
-                            pg_scales_on.append(float(dk.scale))
+                        cand_deltas = [opt_on[k].compose(chunk_sim3_init[k].inverse()) for k in range(n_now)]
+                        max_rot_on = max(
+                            float(np.degrees(np.arccos(float(np.clip((np.trace(dk.rotation) - 1.0) * 0.5, -1.0, 1.0)))))
+                            for dk in cand_deltas
+                        )
+                        max_log_s_on = max(abs(float(np.log(max(float(dk.scale), 1e-6)))) for dk in cand_deltas)
                         rot_cap_on = (
                             max(float(self.cfg.sim3.loop_max_corr_rot_deg) * 1.25, 15.0)
                             if self.cfg.sim3.loop_max_corr_rot_deg > 0.0
                             else 45.0
                         )
-                        if len(pg_kfs_on) >= 2 and max_rot_on <= rot_cap_on and max_log_s_on <= 0.45:
-                            new_p_on, sc_pf_on, dt_pf_on = warp_trajectory_to_keyframe_poses(
-                                global_poses[:prev_end], pg_kfs_on, np.stack(pg_tgts_on, axis=0), pg_scales_on
-                            )
-                            global_poses[:prev_end] = new_p_on.astype(np.float32)
-                            ov_keep_on = max(
-                                int(self.cfg.window.overlap),
-                                int(self.cfg.gcr.basin_overlap_frames) if self.cfg.gcr.enable_hierarchical_basins else 0,
-                            )
-                            active_w_on = (
-                                set(chunk_keyframes.values())
-                                | set(self.anchor_mgr.static_anchors)
-                                | set(range(max(0, prev_end - ov_keep_on), prev_end))
-                            )
-                            for t_on in range(prev_end):
-                                dt_on = dt_pf_on[t_on]
-                                if frame_scales is not None:
-                                    frame_scales[t_on] *= float(sc_pf_on[t_on])
-                                else:
-                                    global_local_pts[t_on] = (global_local_pts[t_on] * float(sc_pf_on[t_on])).astype(np.float32)
-                                if t_on in active_w_on:
-                                    global_world_pts[t_on] = dt_on.apply_points(global_world_pts[t_on]).astype(np.float32)
-                                if out_3d is not None:
-                                    fin = np.isfinite(out_3d[:, t_on]).all(axis=-1)
-                                    if np.any(fin):
-                                        out_3d[fin, t_on] = dt_on.apply_points(out_3d[fin, t_on]).astype(np.float32)
-                                if ref_3d is not None:
-                                    rfin = np.isfinite(ref_3d[:, t_on]).all(axis=-1)
-                                    if np.any(rfin):
-                                        ref_3d[rfin, t_on] = dt_on.apply_points(ref_3d[rfin, t_on]).astype(np.float32)
-                                if origin_3d is not None:
-                                    ofin = np.isfinite(origin_3d[:, t_on]).all(axis=-1)
-                                    if np.any(ofin):
-                                        origin_3d[ofin, t_on] = dt_on.apply_points(origin_3d[ofin, t_on]).astype(np.float32)
-                            for sa in list(self.anchor_mgr.static_anchors):
-                                if 0 <= sa < prev_end:
-                                    self.anchor_mgr.static_poses[sa] = global_poses[sa].astype(np.float64)
-                                    samp = _sample_static_world_points(global_world_pts[sa], global_dyn[sa], global_conf[sa])
-                                    if samp is not None:
-                                        self.anchor_mgr.static_world_samples[sa] = samp
-                            for k in range(n_now):
-                                chunk_sim3_init[k] = opt_on[k]
+                        if max_rot_on <= rot_cap_on and max_log_s_on <= 0.45:
+                            shadow_deltas = cand_deltas
                             online_pgo_triggers += 1
                             last_online_pgo_chunk = chunk_idx
                             last_online_pgo_loops = num_loop_edges
