@@ -12,21 +12,24 @@ name: row5m_hierarchical_basin_arc_pcm
 sim3:
   loop_max_odom_heading_deg: 85.0
   loop_max_total_edges: 256
-  loop_subwindow_cooldown_chunks: 4
+  loop_subwindow_cooldown_chunks: 1
+  loop_max_candidates_per_chunk: 2
   loop_spatial_radius_ratio: 0.18
-  loop_max_shift_path_ratio: 0.12
+  loop_max_shift_path_ratio: 0.10
+  loop_subwindow_max_cross_z_err: 0.12
   enable_online_incremental_pgo: true
   online_pgo_min_new_loops: 6
   online_pgo_min_chunk_gap: 20
 gcr:
   enable_hierarchical_basins: true
+  verify_local_rpe_guard: true
   basin_min_chunks: 3
   basin_max_chunks: 8
   basin_overlap_frames: 12
-  basin_collar_max_rel_residual: 0.08
-  basin_collar_max_rot_deg: 2.0
+  basin_collar_max_rel_residual: 0.04
+  basin_collar_max_rot_deg: 1.0
   basin_max_med_rot_jump_deg: 4.0
-  basin_max_med_step_log_err: 0.10
+  basin_max_med_step_log_err: 0.04
   basin_preserve_arc_scale: true
   basin_intra_edge_weight: 2.0
   basin_exit_confirm_chunks: 2
