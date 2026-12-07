@@ -5,11 +5,13 @@ from .latent_adapter import (
     LatentStateReadBlock,
 )
 from .ssm_refiner import (
+    BidirectionalDiagonalSSMBlock,
     CrossChunkDualStateSSMRefiner,
     GatedDeltaNetBlock,
     SelectiveDiagonalSSMBlock,
     Spatial3DNeighborhoodCoupler,
     Tier2RefinerLoss,
+    build_scale_invariant_tier2_features,
     build_tier2_refiner_features,
     compute_propagated_zbuffer_depth_diff,
     compute_zbuffer_depth_diff,
@@ -17,6 +19,7 @@ from .ssm_refiner import (
 )
 
 __all__ = [
+    "BidirectionalDiagonalSSMBlock",
     "CrossChunkDualStateSSMRefiner",
     "GatedDeltaNetBlock",
     "LatentRecurrentCrossChunkAdapter",
@@ -24,6 +27,7 @@ __all__ = [
     "SelectiveDiagonalSSMBlock",
     "Spatial3DNeighborhoodCoupler",
     "Tier2RefinerLoss",
+    "build_scale_invariant_tier2_features",
     "build_tier2_refiner_features",
     "compute_propagated_zbuffer_depth_diff",
     "compute_zbuffer_depth_diff",

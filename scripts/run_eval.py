@@ -115,9 +115,30 @@ def load_tier2_refiner_strict(cfg: ExperimentConfig, device: str = "cuda") -> Cr
             f"Tier-2 SSM checkpoint not found: {ckpt_path}. "
             "Refusing to silently fall back to random initialization."
         )
+    state = torch.load(ckpt_path, map_location=device, weights_only=False)
+    if isinstance(state, dict) and isinstance(state.get("ssm_refiner_cfg"), dict):
+        saved_cfg = state["ssm_refiner_cfg"]
+        for attr in (
+            "hidden_dim",
+            "num_layers",
+            "state_dim",
+            "use_spatial_n2n",
+            "n2n_k_neighbors",
+            "num_virtual_tracks",
+            "causal",
+            "use_propagated_zbuf",
+            "scale_invariant_v2",
+            "bidirectional",
+            "stream_overlap",
+            "vis_res_max",
+            "delta_res_max",
+            "zbuf_rel_tau",
+        ):
+            if attr in saved_cfg:
+                setattr(cfg.ssm_refiner, attr, saved_cfg[attr])
     ssm_refiner = CrossChunkDualStateSSMRefiner(cfg.ssm_refiner).to(device).eval()
-    state = torch.load(ckpt_path, map_location=device, weights_only=True)
-    ssm_refiner.load_state_dict(state["model"] if isinstance(state, dict) and "model" in state else state)
+    sd = state["model"] if isinstance(state, dict) and "model" in state else state
+    ssm_refiner.load_state_dict(sd, strict=True)
     return ssm_refiner
 
 
@@ -136,9 +157,23 @@ def load_latent_adapter_strict(
             f"LatentAdapter checkpoint not found: {ckpt_path}. "
             "Refusing to silently fall back to random initialization."
         )
+    state = torch.load(ckpt_path, map_location=device, weights_only=False)
+    if isinstance(state, dict) and isinstance(state.get("latent_adapter_cfg"), dict):
+        saved_cfg = state["latent_adapter_cfg"]
+        for attr in (
+            "num_slots",
+            "mem_dim",
+            "num_heads",
+            "start_loop",
+            "end_loop",
+            "spatial_grid_pool",
+            "residual_scale_max",
+        ):
+            if attr in saved_cfg:
+                setattr(cfg.latent_adapter, attr, saved_cfg[attr])
     la = LatentRecurrentCrossChunkAdapter(cfg.latent_adapter).to(device).eval()
-    state = torch.load(ckpt_path, map_location=device, weights_only=True)
-    la.load_state_dict(state["model"] if isinstance(state, dict) and "model" in state else state)
+    sd = state["model"] if isinstance(state, dict) and "model" in state else state
+    la.load_state_dict(sd, strict=True)
     return la
 
 

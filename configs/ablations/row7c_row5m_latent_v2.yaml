@@ -1,0 +1,26 @@
+# Row 7c: Row 5m+ (Hierarchical Co-Visibility Basin Factor Graph + Online Incremental Arc-PCM PGO)
+#       + Phase 2 Multi-Domain Basin-Conditioned O(1) LatentAdapter v2
+#
+# Architecture unification:
+#   - Level 0 (intra-basin chunks): Frozen Pi4 + Basin-Conditioned O(1) LatentAdapter v2 (32 KB state,
+#       2x2 static-weighted spatial quadrant memory, zero-init gates, frozen chunk-0 anchor,
+#       clean reset at Level-1 basin boundaries so recurrent memory NEVER leaves its trained 1..8-chunk regime!)
+#   - Level 1 (basin geometry): Online Co-Visibility Basin Partitioning + Arc-Scale-Preserving Bidirectional GCR
+#   - Level 2 (kilometer-scale): Basin-Stiffness Weighted Online Incremental + Final Arc-PCM Sim(3) PGO
+base: row5m_hierarchical_basin_arc_pcm.yaml
+name: row7c_row5m_latent_v2
+latent_adapter:
+  enabled: true
+  checkpoint: null
+  num_slots: 64
+  mem_dim: 256
+  num_heads: 8
+  start_loop: 10
+  end_loop: 15
+  dropout: 0.0
+  update_static_gamma: 2.0
+  residual_scale_max: 0.25
+  spatial_grid_pool: 2
+  skip_first_chunk: true
+  reset_on_basin_close: true
+  basin_reset_blend: 1.0

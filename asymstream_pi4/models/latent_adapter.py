@@ -128,6 +128,10 @@ class LatentRecurrentCrossChunkAdapter(nn.Module):
         self.start_loop = int(cfg.start_loop)
         self.end_loop = int(cfg.end_loop)
         self.update_static_gamma = float(cfg.update_static_gamma)
+        self.spatial_grid_pool = max(1, int(getattr(cfg, "spatial_grid_pool", 1)))
+        self.skip_first_chunk = bool(getattr(cfg, "skip_first_chunk", False))
+        self.reset_on_basin_close = bool(getattr(cfg, "reset_on_basin_close", False))
+        self.basin_reset_blend = float(getattr(cfg, "basin_reset_blend", 1.0))
 
         if self.end_loop < self.start_loop:
             raise ValueError(f"end_loop ({self.end_loop}) must be >= start_loop ({self.start_loop})")
@@ -149,14 +153,31 @@ class LatentRecurrentCrossChunkAdapter(nn.Module):
             }
         )
 
-        # Static-gated per-frame summary writer: [reg_mean, static_patch_mean] -> U_k in R^{B x T x mem_dim}
+        # Static-gated per-frame summary writer:
+        # spatial_grid_pool == 1 (v1): [reg_mean, static_patch_mean] -> U_k in R^{B x T x mem_dim}
+        # spatial_grid_pool >= 2 (v2): register + GxG static-weighted spatial quadrant tokens -> R^{B x T*(1+G^2) x mem_dim}
         self.reg_norm = nn.LayerNorm(self.hidden_dim)
         self.patch_norm = nn.LayerNorm(self.hidden_dim)
-        self.frame_summarizer = nn.Sequential(
-            nn.Linear(2 * self.hidden_dim, self.mem_dim),
-            nn.SiLU(),
-            nn.Linear(self.mem_dim, self.mem_dim),
-        )
+        if self.spatial_grid_pool <= 1:
+            self.frame_summarizer = nn.Sequential(
+                nn.Linear(2 * self.hidden_dim, self.mem_dim),
+                nn.SiLU(),
+                nn.Linear(self.mem_dim, self.mem_dim),
+            )
+            self.reg_proj = None
+            self.quad_proj = None
+            self.quad_pos_embed = None
+            self.write_summary_mlp = None
+        else:
+            self.frame_summarizer = None
+            self.reg_proj = nn.Linear(self.hidden_dim, self.mem_dim)
+            self.quad_proj = nn.Linear(self.hidden_dim, self.mem_dim)
+            n_cells = self.spatial_grid_pool * self.spatial_grid_pool
+            self.quad_pos_embed = nn.Parameter(torch.randn(1, 1, n_cells, self.mem_dim) * 0.02)
+            self.write_summary_mlp = nn.Sequential(
+                nn.SiLU(),
+                nn.Linear(self.mem_dim, self.mem_dim),
+            )
 
         # Gated Cross-Attention Delta State Update: S_{k-1} + U_k -> S_k
         self.write_s_norm = nn.LayerNorm(self.mem_dim)
@@ -190,6 +211,33 @@ class LatentRecurrentCrossChunkAdapter(nn.Module):
             state = state.to(device=device or state.device, dtype=dtype or state.dtype)
         return state
 
+    def reset_state(
+        self,
+        cur_state: torch.Tensor,
+        blend: float = 1.0,
+    ) -> torch.Tensor:
+        """Reset or smoothly decay scene state S_k toward learned init_state at basin boundaries."""
+        b = float(max(0.0, min(1.0, blend)))
+        fresh = self.init_scene_state(
+            batch_size=cur_state.shape[0],
+            device=cur_state.device,
+            dtype=cur_state.dtype,
+        )
+        if b >= 0.999:
+            return fresh
+        if b <= 1e-6:
+            return cur_state
+        return ((1.0 - b) * cur_state + b * fresh).to(dtype=cur_state.dtype)
+
+    def gate_summary(self) -> dict[str, tuple[float, float]]:
+        """Return effective (scale_reg, scale_patch) per injected GeometryDecoder loop."""
+        summary: dict[str, tuple[float, float]] = {}
+        for k, blk in self.read_blocks.items():
+            s_reg = float(blk.residual_scale_max * torch.tanh(blk.gate_reg.detach()).item())
+            s_patch = float(blk.residual_scale_max * torch.tanh(blk.gate_patch.detach()).item())
+            summary[k] = (s_reg, s_patch)
+        return summary
+
     def should_inject(self, loop_index: int) -> bool:
         return str(int(loop_index)) in self.read_blocks
 
@@ -220,6 +268,7 @@ class LatentRecurrentCrossChunkAdapter(nn.Module):
         chunk_geometry: torch.Tensor,
         static_patch_weights: Optional[torch.Tensor] = None,
         num_registers: int = 5,
+        grid_hw: Optional[Tuple[int, int]] = None,
     ) -> torch.Tensor:
         """Asymmetric static-gated update of persistent global state S_{k-1} -> S_k.
 
@@ -228,6 +277,7 @@ class LatentRecurrentCrossChunkAdapter(nn.Module):
             chunk_geometry: [B, T, token_count, 1024] (or [T, token_count, 1024] for B=1)
             static_patch_weights: optional [B, T, N_patch] non-negative static confidence weights
                 computed from (1 - dyn_prob)^gamma * geo_conf.
+            grid_hw: optional (grid_h, grid_w) patch grid dimensions for spatial_grid_pool >= 2.
         Returns:
             next_state: [B, M, mem_dim]
         """
@@ -256,20 +306,85 @@ class LatentRecurrentCrossChunkAdapter(nn.Module):
             if w.ndim == 2:
                 w = w.unsqueeze(0)
             w = w.clamp_min(0.0)
-            w_sum = w.sum(dim=-1, keepdim=True)
-            uniform = torch.full_like(w, 1.0 / max(1, n_patch))
-            w_norm = torch.where(w_sum > 1e-4, w / w_sum.clamp_min(1e-6), uniform).to(patches.dtype)
-            patch_mean = (patches * w_norm.unsqueeze(-1)).sum(dim=2)
         else:
-            patch_mean = patches.mean(dim=2)
+            w = None
 
-        frame_cat = torch.cat((self.reg_norm(reg_mean), self.patch_norm(patch_mean)), dim=-1)
-        u_tokens = self.frame_summarizer(frame_cat)  # [B, T, mem_dim]
+        if self.spatial_grid_pool <= 1:
+            assert self.frame_summarizer is not None
+            if w is not None:
+                w_sum = w.sum(dim=-1, keepdim=True)
+                uniform = torch.full_like(w, 1.0 / max(1, n_patch))
+                w_norm = torch.where(w_sum > 1e-4, w / w_sum.clamp_min(1e-6), uniform).to(patches.dtype)
+                patch_mean = (patches * w_norm.unsqueeze(-1)).sum(dim=2)
+            else:
+                patch_mean = patches.mean(dim=2)
+            frame_cat = torch.cat((self.reg_norm(reg_mean), self.patch_norm(patch_mean)), dim=-1)
+            u_tokens = self.frame_summarizer(frame_cat)  # [B, T, mem_dim]
+        else:
+            assert self.reg_proj is not None and self.quad_proj is not None
+            assert self.quad_pos_embed is not None and self.write_summary_mlp is not None
+            g = self.spatial_grid_pool
+            n_cells = g * g
+            cell_means = []
+            use_2d = (
+                grid_hw is not None
+                and int(grid_hw[0]) * int(grid_hw[1]) == n_patch
+                and int(grid_hw[0]) >= g
+                and int(grid_hw[1]) >= g
+            )
+            if not use_2d:
+                side = int(round(n_patch ** 0.5))
+                if side * side == n_patch and side >= g:
+                    grid_hw = (side, side)
+                    use_2d = True
+            if use_2d and grid_hw is not None:
+                gh, gw = int(grid_hw[0]), int(grid_hw[1])
+                p2d = patches.view(bsz, t_len, gh, gw, dim)
+                w2d = w.view(bsz, t_len, gh, gw) if w is not None else None
+                h_edges = [int(round(i * gh / g)) for i in range(g + 1)]
+                w_edges = [int(round(j * gw / g)) for j in range(g + 1)]
+                for ri in range(g):
+                    for cj in range(g):
+                        sub_p = p2d[:, :, h_edges[ri] : h_edges[ri + 1], w_edges[cj] : w_edges[cj + 1], :].reshape(
+                            bsz, t_len, -1, dim
+                        )
+                        if w2d is not None:
+                            sub_w = w2d[:, :, h_edges[ri] : h_edges[ri + 1], w_edges[cj] : w_edges[cj + 1]].reshape(
+                                bsz, t_len, -1
+                            )
+                            sw_sum = sub_w.sum(dim=-1, keepdim=True)
+                            uni = torch.full_like(sub_w, 1.0 / max(1, sub_p.shape[2]))
+                            sw_norm = torch.where(sw_sum > 1e-4, sub_w / sw_sum.clamp_min(1e-6), uni).to(patches.dtype)
+                            cell_means.append((sub_p * sw_norm.unsqueeze(-1)).sum(dim=2))
+                        else:
+                            cell_means.append(sub_p.mean(dim=2))
+            else:
+                edges = [int(round(i * n_patch / n_cells)) for i in range(n_cells + 1)]
+                for ci in range(n_cells):
+                    lo, hi = edges[ci], max(edges[ci] + 1, edges[ci + 1])
+                    sub_p = patches[:, :, lo:hi, :]
+                    if w is not None:
+                        sub_w = w[:, :, lo:hi]
+                        sw_sum = sub_w.sum(dim=-1, keepdim=True)
+                        uni = torch.full_like(sub_w, 1.0 / max(1, sub_p.shape[2]))
+                        sw_norm = torch.where(sw_sum > 1e-4, sub_w / sw_sum.clamp_min(1e-6), uni).to(patches.dtype)
+                        cell_means.append((sub_p * sw_norm.unsqueeze(-1)).sum(dim=2))
+                    else:
+                        cell_means.append(sub_p.mean(dim=2))
 
+            quad_feats = torch.stack(cell_means, dim=2)  # [B, T, G*G, 1024]
+            reg_tok = self.reg_proj(self.reg_norm(reg_mean)).unsqueeze(2)  # [B, T, 1, mem_dim]
+            quad_tok = self.quad_proj(self.patch_norm(quad_feats)) + self.quad_pos_embed.to(
+                device=geom.device, dtype=target_dtype
+            )
+            u_all = torch.cat((reg_tok, quad_tok), dim=2)  # [B, T, 1+G*G, mem_dim]
+            u_tokens = (u_all + self.write_summary_mlp(u_all)).reshape(bsz, t_len * (1 + n_cells), self.mem_dim)
+
+        n_write_tok = u_tokens.shape[1]
         s_norm = self.write_s_norm(state)
         u_norm = self.write_u_norm(u_tokens)
         q = self.write_q(s_norm).view(bsz, self.num_slots, self.num_heads, self.head_dim).transpose(1, 2)
-        kv = self.write_kv(u_norm).view(bsz, t_len, 2, self.num_heads, self.head_dim)
+        kv = self.write_kv(u_norm).view(bsz, n_write_tok, 2, self.num_heads, self.head_dim)
         k, v = kv.permute(2, 0, 3, 1, 4).unbind(0)
         q = self.write_q_norm(q).to(v.dtype)
         k = self.write_k_norm(k).to(v.dtype)

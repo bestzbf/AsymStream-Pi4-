@@ -202,6 +202,14 @@ class SSMRefinerConfig:
     deltanet_head_dim: int = 16
     enable_ego_allo_decoupling: bool = False
     use_propagated_zbuf: bool = False
+    # Phase 3 (Tier-2 v2): strictly dimensionless scale-invariant bidirectional 4D refiner
+    scale_invariant_v2: bool = False
+    bidirectional: bool = False
+    stream_overlap: int = 64
+    vis_res_max: float = 3.0
+    delta_res_max: float = 0.25
+    zbuf_rel_tau: float = 0.04
+    reapp_loss_weight: float = 2.5
 
 
 @dataclass
@@ -265,7 +273,7 @@ class GCRConfig:
 
 @dataclass
 class LatentAdapterConfig:
-    """Route B: Trainable O(1)-VRAM Latent Recurrent Cross-Chunk State Adapter for frozen Pi4."""
+    """Route B / Phase 2: Trainable O(1)-VRAM Basin-Conditioned Latent Recurrent Cross-Chunk Adapter."""
 
     enabled: bool = False
     checkpoint: Optional[str] = None
@@ -277,6 +285,10 @@ class LatentAdapterConfig:
     dropout: float = 0.0
     update_static_gamma: float = 2.0
     residual_scale_max: float = 0.5
+    spatial_grid_pool: int = 1  # 1 = global patch mean; 2 = 2x2 static-weighted spatial quadrants + register
+    skip_first_chunk: bool = False  # True in v2: chunk 0 (and post-reset chunk 0) is untouched frozen Pi4
+    reset_on_basin_close: bool = False  # True in v2: reset/decay latent state on Level-1 basin boundary exit
+    basin_reset_blend: float = 1.0  # 1.0 = full clean reset to init_state; <1.0 = convex blend toward init_state
 
 
 @dataclass

@@ -702,18 +702,22 @@ class FrozenPi4Adapter:
     def run_geometry_trainable_chunk(
         self,
         normalized_images: torch.Tensor,
-        latent_adapter: torch.nn.Module,
-        latent_state: torch.Tensor,
+        latent_adapter: Optional[torch.nn.Module],
+        latent_state: Optional[torch.Tensor],
         frame_indices: Optional[Sequence[int]] = None,
         depth_sample_indices: Optional[Sequence[int]] = None,
         use_checkpointing: bool = True,
         patch_positions_fn=None,
     ) -> Dict[str, torch.Tensor]:
-        """Differentiable GeometryDecoder chunk pass for Route B LatentAdapter TBPTT training.
+        """Differentiable GeometryDecoder chunk pass for Route B / Phase 2 LatentAdapter TBPTT training.
 
-        Runs frozen encoder + loops 0..start_loop under torch.no_grad(), then injects the trainable
+        When `latent_adapter is None` or `latent_state is None` (e.g., Chunk 0 frozen reference anchor
+        under `skip_first_chunk=True`), runs the entire frozen GeometryDecoder + heads under `torch.no_grad()`
+        with zero activation overhead and exact inference parity.
+
+        Otherwise runs frozen encoder + loops 0..start_loop under torch.no_grad(), then injects the trainable
         O(1) LatentRecurrentCrossChunkAdapter at loops start_loop..end_loop with optional gradient
-        checkpointing on frozen blocks so 99% of Pi4 stays frozen and VRAM stays <= 14 GiB.
+        checkpointing on frozen blocks so 99% of Pi4 stays frozen.
         """
         if patch_positions_fn is None:
             from pi4.models.layers import patch_positions as patch_positions_fn
@@ -723,7 +727,7 @@ class FrozenPi4Adapter:
         grid_hw = (height // 16, width // 16)
         positions = patch_positions_fn(bsz * frames, grid_hw[0], grid_hw[1], device)
         dec = self.model.geometry_decoder
-        start_loop = int(getattr(latent_adapter, "start_loop", 12))
+        start_loop = int(getattr(latent_adapter, "start_loop", 12)) if latent_adapter is not None else 16
         num_loops = int(getattr(dec.frame_gates, "encoding", torch.empty(16, 1)).shape[0])
 
         amp_ctx = (
@@ -736,6 +740,52 @@ class FrozenPi4Adapter:
             if device.type == "cuda"
             else nullcontext()
         )
+
+        # Fast frozen anchor path (Chunk 0 / post-reset chunk 0 when skip_first_chunk=True)
+        if latent_adapter is None or latent_state is None:
+            with torch.no_grad(), amp_ctx:
+                if frame_indices is not None and self.asym_cfg.cache_dino_tokens and bsz == 1:
+                    tokens = self.encode_frames_cached(normalized_images, frame_indices)
+                else:
+                    tokens = self.model.encoder(normalized_images.flatten(0, 1))
+                reg = dec.register_tokens.expand(bsz, frames, -1, -1).reshape(bsz * frames, 5, -1)
+                features = torch.cat((reg, tokens), dim=1)
+                token_count = features.shape[1]
+                hidden_dim = features.shape[-1]
+                for index in range(num_loops):
+                    features = dec.frame_block(
+                        features.reshape(bsz * frames, token_count, hidden_dim),
+                        positions,
+                        gates=dec.frame_gates(index, bsz * frames),
+                    )
+                    features = dec.global_block(
+                        features.reshape(bsz, frames * token_count, hidden_dim),
+                        gates=dec.global_gates(index, bsz),
+                    )
+                geometry = dec.readout(features.reshape(bsz * frames, token_count, hidden_dim), positions)
+            with torch.no_grad(), fp32_ctx:
+                cameras = self.model.camera_head(geometry, positions).reshape(bsz, frames, 4, 4)
+                sampled_local_points: Optional[torch.Tensor] = None
+                sampled_conf: Optional[torch.Tensor] = None
+                if depth_sample_indices is not None and len(depth_sample_indices) > 0:
+                    idx_t = torch.as_tensor(list(depth_sample_indices), device=device, dtype=torch.long)
+                    sub_tokens = geometry.reshape(bsz, frames, token_count, hidden_dim)[:, idx_t, 5:, :]
+                    sub_flat = sub_tokens.reshape(bsz * len(depth_sample_indices), token_count - 5, hidden_dim)
+                    rays, log_depth, confidence, feat = self.model.point_head(sub_flat, height, width)
+                    coarse_depth = log_depth.exp().clamp_min(1e-6).log()
+                    pts = self.model.depth_refiner(rays, coarse_depth, feat)
+                    sampled_local_points = pts.reshape(bsz, len(depth_sample_indices), height, width, 3)
+                    sampled_conf = confidence.reshape(bsz, len(depth_sample_indices), height, width).sigmoid()
+            out_frozen: Dict[str, torch.Tensor] = {
+                "geometry": geometry.reshape(bsz, frames, token_count, hidden_dim),
+                "camera_poses": cameras,
+                "delta_reg_loss": torch.zeros((), device=device, dtype=torch.float32),
+            }
+            if sampled_local_points is not None:
+                out_frozen["sampled_local_points"] = sampled_local_points
+            if sampled_conf is not None:
+                out_frozen["sampled_confidence"] = sampled_conf
+            return out_frozen
 
         # Prefix: frozen encoder + loops up to start_loop's frame/global blocks under no_grad()
         with torch.no_grad(), amp_ctx:

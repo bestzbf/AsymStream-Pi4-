@@ -110,13 +110,15 @@ def compute_propagated_zbuffer_depth_diff(
     metric_scale: float = 1.0,
     vis_update_thresh: float = 0.65,
     conf_update_thresh: float = 0.50,
+    scale_invariant: bool = False,
 ) -> torch.Tensor:
     """Compute non-self-referential Z-buffer residual by projecting each track's prior 3D candidate.
 
     Avoids the self-referential collapse where tracks lifted from D_recon(u, v) always yield dz ~= 0
     when snapped onto an occluder. Instead, propagates each point's last reliable world 3D state
     (with damped velocity) forward to frame t, projects into camera t, and compares z_prop - D_recon.
-    Out-of-frame projections cleanly return 0.0 instead of spurious border-clamped occlusions.
+    When `scale_invariant=True`, clamps velocity relative to local camera-ray depth so scaling all
+    3D geometry by `c > 0` scales the returned `zdiff` by exact `c` (and `zdiff / z_scale` is strictly invariant).
     """
     t_len, height, width, _ = local_points.shape
     n_q = tracks_3d.shape[0]
@@ -129,6 +131,7 @@ def compute_propagated_zbuffer_depth_diff(
     conf = torch.nan_to_num(mot_conf.float(), nan=0.0)
     fin3d = torch.isfinite(t3d).all(dim=-1)
     reliable = fin3d & (vis >= vis_update_thresh) & (conf >= conf_update_thresh)
+    cam_centers = camera_poses[:, :3, 3].float() * float(metric_scale)
 
     # Causal candidate propagation: candidate at frame t depends ONLY on reliable states at <= t-1
     prop_3d = torch.zeros_like(t3d)
@@ -152,9 +155,13 @@ def compute_propagated_zbuffer_depth_diff(
             if had_prev.any():
                 dt_u = (t - last_t[upd][had_prev]).float().clamp(min=1.0).unsqueeze(-1)
                 raw_v = (cur_p[had_prev] - last_p[upd][had_prev]) / dt_u
-                # Clamp extreme velocity jumps so sudden tracker snaps cannot launch candidates to infinity
                 v_norm = raw_v.norm(dim=-1, keepdim=True).clamp(min=1e-6)
-                raw_v = raw_v * (v_norm.clamp(max=0.35) / v_norm)
+                if scale_invariant:
+                    dist_cam = (cur_p[had_prev] - cam_centers[t : t + 1]).norm(dim=-1, keepdim=True).clamp(min=1e-4)
+                    v_cap = 0.15 * dist_cam
+                    raw_v = raw_v * (torch.minimum(v_norm, v_cap) / v_norm)
+                else:
+                    raw_v = raw_v * (v_norm.clamp(max=0.35) / v_norm)
                 new_v[had_prev] = 0.5 * last_v[upd][had_prev] + 0.5 * raw_v
             last_p[upd] = cur_p
             last_v[upd] = new_v
@@ -169,11 +176,12 @@ def compute_propagated_zbuffer_depth_diff(
     xs = torch.arange(0, width, step, device=device, dtype=torch.float32)
     vv, uu = torch.meshgrid(ys, xs, indexing="ij")
     z_sub = lp_sub[..., 2]
-    fin_s = torch.isfinite(lp_sub).all(dim=-1) & (z_sub > 0.1)
+    fin_s = torch.isfinite(lp_sub).all(dim=-1) & (z_sub > (1e-4 if scale_invariant else 0.1))
     f_def = float(max(height, width))
+    z_floor = 1e-4 if scale_invariant else 0.1
 
     fx_val = f_def
-    mx = fin_s & ((lp_sub[..., 0] / z_sub.clamp(min=0.1)).abs() > 0.05) & ((uu[None] - cx).abs() > 2.0)
+    mx = fin_s & ((lp_sub[..., 0] / z_sub.clamp(min=z_floor)).abs() > 0.05) & ((uu[None] - cx).abs() > 2.0)
     if int(mx.sum()) >= 16:
         cfx = (uu[None].expand_as(z_sub)[mx] - cx) / (lp_sub[..., 0][mx] / z_sub[mx])
         cfx = cfx[torch.isfinite(cfx) & (cfx > 0.25 * f_def) & (cfx < 4.0 * f_def)]
@@ -181,7 +189,7 @@ def compute_propagated_zbuffer_depth_diff(
             fx_val = float(torch.median(cfx).item())
 
     fy_val = fx_val
-    my = fin_s & ((lp_sub[..., 1] / z_sub.clamp(min=0.1)).abs() > 0.05) & ((vv[None] - cy).abs() > 2.0)
+    my = fin_s & ((lp_sub[..., 1] / z_sub.clamp(min=z_floor)).abs() > 0.05) & ((vv[None] - cy).abs() > 2.0)
     if int(my.sum()) >= 16:
         cfy = (vv[None].expand_as(z_sub)[my] - cy) / (lp_sub[..., 1][my] / z_sub[my])
         cfy = cfy[torch.isfinite(cfy) & (cfy > 0.25 * f_def) & (cfy < 4.0 * f_def)]
@@ -193,12 +201,13 @@ def compute_propagated_zbuffer_depth_diff(
     trans = w2c[:, :3, 3] * float(metric_scale)
     p_cam = torch.einsum("tij,ntj->nti", rot, prop_3d) + trans[:, None, :].transpose(0, 1)
     z_prop = p_cam[..., 2]
-    u_proj = fx_val * (p_cam[..., 0] / z_prop.clamp(min=0.05)) + cx
-    v_proj = fy_val * (p_cam[..., 1] / z_prop.clamp(min=0.05)) + cy
+    z_min_p = 1e-4 if scale_invariant else 0.05
+    u_proj = fx_val * (p_cam[..., 0] / z_prop.clamp(min=z_min_p)) + cx
+    v_proj = fy_val * (p_cam[..., 1] / z_prop.clamp(min=z_min_p)) + cy
     in_bounds = (
         has_prop
         & torch.isfinite(z_prop)
-        & (z_prop > 0.05)
+        & (z_prop > z_min_p)
         & (u_proj >= 0.0)
         & (u_proj <= width - 1.0)
         & (v_proj >= 0.0)
@@ -213,7 +222,7 @@ def compute_propagated_zbuffer_depth_diff(
     z_recon = sampled_z[:, 0, :, 0].transpose(0, 1)
 
     return torch.where(
-        in_bounds & torch.isfinite(z_recon) & (z_recon > 0.05),
+        in_bounds & torch.isfinite(z_recon) & (z_recon > z_min_p),
         z_prop - z_recon,
         torch.zeros((n_q, t_len), device=device, dtype=torch.float32),
     )
@@ -313,6 +322,126 @@ def build_tier2_refiner_features(
         ),
         dim=-1,
     )
+
+
+def build_scale_invariant_tier2_features(
+    tracks_2d: torch.Tensor,
+    tracks_3d: torch.Tensor,
+    camera_poses: torch.Tensor,
+    local_points: torch.Tensor,
+    mot_conf: torch.Tensor,
+    geo_conf_map: torch.Tensor,
+    vis_prior: torch.Tensor,
+    seam_flags: torch.Tensor,
+    query_frames: Optional[torch.Tensor] = None,
+    refresh_tracks_3d: Optional[torch.Tensor] = None,
+    dino_cos_origin: Optional[torch.Tensor] = None,
+    dino_cos_refresh: Optional[torch.Tensor] = None,
+    metric_scale: float = 1.0,
+    use_propagated_zbuf: bool = True,
+) -> torch.Tensor:
+    """Assemble 100% dimensionless, scale-invariant 16-dim feature tensor [N_q, T, 16] for Tier-2 v2.
+
+    Scaling ALL 3D quantities (tracks_3d, refresh_tracks_3d, camera_poses translation, local_points)
+    by ANY positive constant c > 0 leaves ALL 16 feature channels mathematically invariant!
+
+    Layout (16 dims):
+        [0..2]   rel_xyz_norm = tanh((t3d - origin_xyz) / (2 * s_track))
+        [3]      zbuf_rel     = clamp(zdiff / s_{n,t}, -2.0, 2.0)
+        [4]      mot_conf     in [0, 1]
+        [5]      geo_conf     in [0, 1]
+        [6]      dino_origin  in [0, 1]
+        [7]      dino_refresh in [0, 1]
+        [8]      seam_flag    in {0, 1}
+        [9..11]  anchor_delta_norm = tanh((r3d - t3d) / (0.5 * s_{n,t}))
+        [12]     vis_prior    in [0, 1] (calibrated Tier-1 visibility)
+        [13..15] vel_xyz_norm = tanh((t3d[t] - t3d[t-1]) / (0.25 * s_{n,t}))
+    """
+    n_q, t_len, _ = tracks_3d.shape
+    device = tracks_3d.device
+    t2d = torch.nan_to_num(tracks_2d.float(), nan=0.0)
+    t3d = torch.nan_to_num(tracks_3d.float(), nan=0.0)
+    poses_f = camera_poses.float()
+    cam_centers = poses_f[:, :3, 3] * float(metric_scale)  # [T, 3]
+
+    # Local camera-ray distance s_{n,t} = ||p_{n,t} - c_t|| (strictly proportional to scene scale c!)
+    ray_dist = (t3d - cam_centers[None, :, :]).norm(dim=-1)  # [N_q, T]
+    valid_d = torch.isfinite(ray_dist) & (ray_dist > 1e-4)
+    fallback_s = float(torch.median(ray_dist[valid_d]).item()) if valid_d.any() else 1.0
+    fallback_s = max(fallback_s, 1e-3)
+    s_nt = torch.where(valid_d, ray_dist, torch.full_like(ray_dist, fallback_s)).clamp(min=1e-4)
+    # Per-track median depth scale s_n [N_q, 1, 1]
+    s_track = torch.median(s_nt, dim=1, keepdim=True).values.clamp(min=1e-4).unsqueeze(-1)
+    s_nt_3 = s_nt.unsqueeze(-1)
+
+    if use_propagated_zbuf:
+        zdiff = compute_propagated_zbuffer_depth_diff(
+            tracks_3d=tracks_3d,
+            camera_poses=poses_f,
+            local_points=local_points.float(),
+            vis_prior=vis_prior,
+            mot_conf=mot_conf,
+            metric_scale=metric_scale,
+            scale_invariant=True,
+        )
+    else:
+        zdiff = compute_zbuffer_depth_diff(
+            t2d, t3d, poses_f, local_points.float(), metric_scale=metric_scale
+        )
+    zbuf_rel = (zdiff / s_nt).clamp(-2.0, 2.0)
+
+    if query_frames is not None and len(query_frames) == n_q:
+        qf = query_frames.long().clamp(0, t_len - 1)
+        origin_xyz = t3d[torch.arange(n_q, device=device), qf].unsqueeze(1)
+    else:
+        origin_xyz = t3d[:, :1, :]
+    rel_xyz_norm = torch.tanh((t3d - origin_xyz) / (2.0 * s_track))
+
+    vel = torch.zeros_like(t3d)
+    if t_len >= 2:
+        vel[:, 1:] = t3d[:, 1:] - t3d[:, :-1]
+    vel_xyz_norm = torch.tanh(vel / (0.25 * s_nt_3))
+
+    mc, gconf_pts, dino_o, dino_r, seam, anchor_delta = tracking_visibility_channels(
+        t2d, t3d, mot_conf, geo_conf_map, vis_prior, seam_flags, refresh_tracks_3d,
+        dino_cos_origin, dino_cos_refresh,
+    )
+    anchor_delta_norm = torch.tanh(anchor_delta / (0.5 * s_nt_3))
+    vp = torch.nan_to_num(vis_prior.float(), nan=0.0).clamp(0.0, 1.0)
+
+    return torch.cat(
+        (
+            rel_xyz_norm,
+            zbuf_rel.unsqueeze(-1),
+            mc.clamp(0.0, 1.0).unsqueeze(-1),
+            gconf_pts.clamp(0.0, 1.0).unsqueeze(-1),
+            dino_o.clamp(0.0, 1.0).unsqueeze(-1),
+            dino_r.clamp(0.0, 1.0).unsqueeze(-1),
+            seam.clamp(0.0, 1.0).unsqueeze(-1),
+            anchor_delta_norm,
+            vp.unsqueeze(-1),
+            vel_xyz_norm,
+        ),
+        dim=-1,
+    )
+
+
+class BidirectionalDiagonalSSMBlock(nn.Module):
+    """Bidirectional parallel-scan selective diagonal SSM block (eliminates post-occlusion inertia)."""
+
+    def __init__(self, hidden_dim: int, state_dim: int = 32, dropout: float = 0.1):
+        super().__init__()
+        self.hidden_dim = hidden_dim
+        self.fwd = SelectiveDiagonalSSMBlock(hidden_dim, state_dim=state_dim, dropout=dropout, causal=True)
+        self.bwd = SelectiveDiagonalSSMBlock(hidden_dim, state_dim=state_dim, dropout=dropout, causal=True)
+        self.fuse_norm = nn.LayerNorm(hidden_dim * 2)
+        self.fuse_proj = nn.Linear(hidden_dim * 2, hidden_dim)
+        self.drop = nn.Dropout(dropout)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        y_f = self.fwd(x)
+        y_b = torch.flip(self.bwd(torch.flip(x, dims=(1,))), dims=(1,))
+        return x + self.drop(self.fuse_proj(self.fuse_norm(torch.cat((y_f - x, y_b - x), dim=-1))))
 
 
 class SelectiveDiagonalSSMBlock(nn.Module):
@@ -676,12 +805,14 @@ class Spatial3DNeighborhoodCoupler(nn.Module):
         num_virtual: int = 16,
         num_heads: int = 4,
         dropout: float = 0.1,
+        scale_invariant: bool = False,
     ):
         super().__init__()
         self.hidden_dim = hidden_dim
         self.k_neighbors = k_neighbors
         self.num_virtual = num_virtual
         self.num_heads = num_heads
+        self.scale_invariant = bool(scale_invariant)
         self.head_dim = hidden_dim // num_heads
         if hidden_dim % num_heads != 0:
             raise ValueError(f"hidden_dim={hidden_dim} must be divisible by num_heads={num_heads}")
@@ -732,6 +863,12 @@ class Spatial3DNeighborhoodCoupler(nn.Module):
 
         rel_xyz = xyz_nbr - xyz_bt.unsqueeze(2)
         rel_norm = torch.linalg.norm(rel_xyz, dim=-1, keepdim=True)
+        if self.scale_invariant:
+            # Strictly invariant to both scene scale c > 0 and world translation!
+            spread = torch.linalg.norm(xyz_bt - xyz_bt.mean(dim=1, keepdim=True), dim=-1).mean(dim=1)
+            f_scale = spread.clamp(min=1e-4).view(bt, 1, 1, 1)
+            rel_xyz = torch.tanh(rel_xyz / f_scale)
+            rel_norm = torch.tanh(rel_norm / f_scale)
         edge_feat = self.edge_mlp(torch.cat((rel_xyz, rel_norm, vis_nbr), dim=-1))
 
         k_h = (k_nbr + edge_feat).view(bt, n_pts, k_eff, self.num_heads, self.head_dim)
@@ -783,19 +920,24 @@ class Spatial3DNeighborhoodCoupler(nn.Module):
 
 
 class CrossChunkDualStateSSMRefiner(nn.Module):
-    """Lightweight O(1)-state cross-chunk 3D trajectory, N2N spatial, & visibility refiner (~5-8M params)."""
+    """Lightweight O(1)-VRAM cross-chunk 3D trajectory, N2N spatial, & visibility refiner.
 
-    # Feature layout per frame:
-    #   [rel_xyz (3), zbuf_diff (1), mot_conf (1), geo_conf (1),
-    #    dino_cos_origin (1), dino_cos_refresh (1), seam_flag (1), anchor_delta_xyz (3)] = 12
+    Supports both legacy v1 (12-dim causal) and Phase 3 v2 (`scale_invariant_v2=True`, 16-dim
+    dimensionless features + Bidirectional Parallel-Scan SSM + exact zero-init residual gates).
+    """
+
     INPUT_DIM = 12
+    INPUT_DIM_V2 = 16
 
     def __init__(self, cfg: SSMRefinerConfig):
         super().__init__()
         self.cfg = cfg
+        self.scale_invariant_v2 = bool(getattr(cfg, "scale_invariant_v2", False))
+        self.bidirectional = bool(getattr(cfg, "bidirectional", False))
+        self.in_dim = self.INPUT_DIM_V2 if self.scale_invariant_v2 else self.INPUT_DIM
         d = cfg.hidden_dim
         self.in_embed = nn.Sequential(
-            nn.Linear(self.INPUT_DIM, d),
+            nn.Linear(self.in_dim, d),
             nn.GELU(),
             nn.Linear(d, d),
         )
@@ -804,7 +946,10 @@ class CrossChunkDualStateSSMRefiner(nn.Module):
         self.spatial_couplers = nn.ModuleList() if cfg.use_spatial_n2n else None
 
         for _ in range(cfg.num_layers):
-            if getattr(cfg, "use_gated_deltanet", False):
+            if self.bidirectional:
+                self.traj_blocks.append(BidirectionalDiagonalSSMBlock(d, cfg.state_dim, cfg.dropout))
+                self.vis_blocks.append(BidirectionalDiagonalSSMBlock(d, cfg.state_dim, cfg.dropout))
+            elif getattr(cfg, "use_gated_deltanet", False):
                 self.traj_blocks.append(
                     GatedDeltaNetBlock(
                         d,
@@ -841,6 +986,7 @@ class CrossChunkDualStateSSMRefiner(nn.Module):
                         num_virtual=cfg.num_virtual_tracks,
                         num_heads=4,
                         dropout=cfg.dropout,
+                        scale_invariant=self.scale_invariant_v2,
                     )
                 )
 
@@ -860,14 +1006,32 @@ class CrossChunkDualStateSSMRefiner(nn.Module):
             nn.init.zeros_(self.ego_logz_head.weight)
             nn.init.zeros_(self.ego_logz_head.bias)
 
-        nn.init.zeros_(self.delta_head.weight)
-        nn.init.zeros_(self.delta_head.bias)
-        nn.init.zeros_(self.res_gate_head.weight)
-        nn.init.constant_(self.res_gate_head.bias, -2.0)
-        nn.init.zeros_(self.anchor_gate_head.weight)
-        nn.init.constant_(self.anchor_gate_head.bias, -3.0)
-        nn.init.zeros_(self.vis_head.weight)
-        nn.init.zeros_(self.vis_head.bias)
+        if self.scale_invariant_v2:
+            # Small non-zero head weights + strictly zero scalar gates => exact identity at step 0
+            # (refined_3d == raw_3d AND visibility == vis_prior) with immediate non-zero step-1 grads!
+            nn.init.normal_(self.delta_head.weight, mean=0.0, std=0.02)
+            nn.init.zeros_(self.delta_head.bias)
+            nn.init.normal_(self.vis_head.weight, mean=0.0, std=0.02)
+            nn.init.zeros_(self.vis_head.bias)
+            nn.init.zeros_(self.res_gate_head.weight)
+            nn.init.constant_(self.res_gate_head.bias, 0.0)
+            nn.init.zeros_(self.anchor_gate_head.weight)
+            nn.init.constant_(self.anchor_gate_head.bias, 0.0)
+            self.vis_res_gate = nn.Parameter(torch.zeros(1))
+            self.delta_res_gate = nn.Parameter(torch.zeros(1))
+            self.anchor_res_gate = nn.Parameter(torch.zeros(1))
+        else:
+            nn.init.zeros_(self.delta_head.weight)
+            nn.init.zeros_(self.delta_head.bias)
+            nn.init.zeros_(self.res_gate_head.weight)
+            nn.init.constant_(self.res_gate_head.bias, -2.0)
+            nn.init.zeros_(self.anchor_gate_head.weight)
+            nn.init.constant_(self.anchor_gate_head.bias, -3.0)
+            nn.init.zeros_(self.vis_head.weight)
+            nn.init.zeros_(self.vis_head.bias)
+            self.vis_res_gate = None
+            self.delta_res_gate = None
+            self.anchor_res_gate = None
 
     def _decode_outputs(
         self,
@@ -880,6 +1044,48 @@ class CrossChunkDualStateSSMRefiner(nn.Module):
     ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         bsz, n_pts, t_len, _ = feats_4d.shape
         fused = self.cross_fuse(torch.cat((h_traj, h_vis), dim=-1))
+
+        if self.scale_invariant_v2:
+            assert (
+                self.vis_res_gate is not None
+                and self.delta_res_gate is not None
+                and self.anchor_res_gate is not None
+            )
+            mot_c = feats_4d[..., 4:5].clamp(0.0, 1.0)
+            geo_c = feats_4d[..., 5:6].clamp(0.0, 1.0)
+            dino_c = feats_4d[..., 6:7].clamp(0.0, 1.0)
+            tau_rel = max(float(getattr(self.cfg, "zbuf_rel_tau", 0.04)), 1e-3)
+            z_surf = torch.exp(-feats_4d[..., 3:4].abs() / (2.0 * tau_rel))
+            seam_f = feats_4d[..., 8:9].clamp(0.0, 1.0)
+            clear_conf = (mot_c * geo_c * dino_c * z_surf * (1.0 - 0.85 * seam_f)).clamp(0.0, 1.0)
+
+            res_gate = torch.sigmoid(self.res_gate_head(fused)).view(bsz, n_pts, t_len, 1)
+            eff_gate = res_gate * (1.0 - 0.60 * clear_conf)
+            # Strictly scale-equivariant radial depth scale (no hardcoded meters!)
+            raw_scale = raw_4d.norm(dim=-1, keepdim=True).clamp(min=1e-4).detach()
+            d_scale = float(getattr(self.cfg, "delta_res_max", 0.25)) * torch.tanh(self.delta_res_gate)
+            delta_xyz = eff_gate * raw_scale * d_scale * torch.tanh(
+                self.delta_head(fused).view(bsz, n_pts, t_len, 3)
+            )
+            a_scale = torch.tanh(self.anchor_res_gate).clamp(0.0, 1.0)
+            alpha = a_scale * torch.sigmoid(self.anchor_gate_head(fused)).view(bsz, n_pts, t_len, 1)
+
+            # Exact zero-init residual on calibrated Tier-1 visibility logit!
+            base_vis_prob = (
+                vis_prior_4d.float()
+                if vis_prior_4d is not None
+                else feats_4d[..., 12].float()
+            ).clamp(1e-3, 1.0 - 1e-3)
+            base_vis_logit = torch.logit(base_vis_prob)
+            v_scale = float(getattr(self.cfg, "vis_res_max", 3.0)) * torch.tanh(self.vis_res_gate)
+            vis_logit = base_vis_logit + v_scale * torch.tanh(
+                self.vis_head(h_vis).view(bsz, n_pts, t_len).float()
+            )
+
+            blended = ((1.0 - alpha) * raw_4d + alpha * ref_4d) if ref_4d is not None else raw_4d
+            refined_3d = blended + delta_xyz
+            return refined_3d, delta_xyz, alpha, vis_logit
+
         mot_c = feats_4d[..., 4:5].clamp(0.0, 1.0)
         geo_c = feats_4d[..., 5:6].clamp(0.0, 1.0)
         dino_c = feats_4d[..., 6:7].clamp(0.0, 1.0)
@@ -951,10 +1157,10 @@ class CrossChunkDualStateSSMRefiner(nn.Module):
         bsz, n_pts, t_len, _ = feats_4d.shape
         d = self.cfg.hidden_dim
 
-        h = self.in_embed(feats_4d.reshape(bsz * n_pts, t_len, self.INPUT_DIM))
+        h = self.in_embed(feats_4d.reshape(bsz * n_pts, t_len, self.in_dim))
         h_traj = h
         h_vis = h
-        spatial_vis = feats_4d[..., 6]  # [B, N, T] matches training distribution
+        spatial_vis = feats_4d[..., 12] if self.scale_invariant_v2 else feats_4d[..., 6]
 
         for l_idx, (tb, vb) in enumerate(zip(self.traj_blocks, self.vis_blocks)):
             h_traj = tb(h_traj)
@@ -992,13 +1198,109 @@ class CrossChunkDualStateSSMRefiner(nn.Module):
         chunk_size: int = 256,
         device: Optional[torch.device] = None,
     ) -> Dict[str, torch.Tensor]:
-        """O(1)-VRAM causal chunked streaming inference mathematically equivalent to `forward`."""
+        """O(1)-VRAM streaming inference: exact causal chunk scan OR bidirectional Hann-blended windows."""
+        target_dev = device if device is not None else next(self.parameters()).device
+
+        # Bidirectional O(1)-VRAM overlapping-window streaming (for long 4,000+ frame videos)
+        if self.bidirectional:
+            squeeze_batch = features.ndim == 3
+            if squeeze_batch:
+                feats_4d = features.unsqueeze(0)
+                raw_4d = raw_tracks_3d.unsqueeze(0)
+                ref_4d = refresh_tracks_3d.unsqueeze(0) if refresh_tracks_3d is not None else None
+                vp_4d = vis_prior.unsqueeze(0) if (vis_prior is not None and vis_prior.ndim == 2) else vis_prior
+            elif features.ndim == 4:
+                feats_4d = features
+                raw_4d = raw_tracks_3d
+                ref_4d = refresh_tracks_3d
+                vp_4d = vis_prior.unsqueeze(0) if (vis_prior is not None and vis_prior.ndim == 2) else vis_prior
+            else:
+                raise ValueError(f"Expected 3D or 4D features tensor, got shape {tuple(features.shape)}")
+
+            bsz, n_pts, t_len, _ = feats_4d.shape
+            win = max(16, int(chunk_size))
+            if t_len <= win:
+                out_full = self.forward(
+                    feats_4d.to(target_dev),
+                    raw_4d.to(target_dev),
+                    refresh_tracks_3d=(ref_4d.to(target_dev) if ref_4d is not None else None),
+                    vis_prior=(vp_4d.to(target_dev) if vp_4d is not None else None),
+                )
+                out_dev = raw_4d.device
+                res = {k: v.to(out_dev) for k, v in out_full.items()}
+                if squeeze_batch:
+                    res = {k: v.squeeze(0) for k, v in res.items()}
+                return res
+
+            ov = min(win // 2, max(8, int(getattr(self.cfg, "stream_overlap", 64))))
+            stride = max(1, win - ov)
+            out_dev = raw_4d.device
+            out_dtype = raw_4d.dtype
+
+            acc_3d = torch.zeros((bsz, n_pts, t_len, 3), dtype=torch.float32, device=out_dev)
+            acc_delta = torch.zeros((bsz, n_pts, t_len, 3), dtype=torch.float32, device=out_dev)
+            acc_alpha = torch.zeros((bsz, n_pts, t_len), dtype=torch.float32, device=out_dev)
+            acc_vlog = torch.zeros((bsz, n_pts, t_len), dtype=torch.float32, device=out_dev)
+            acc_w = torch.zeros((1, 1, t_len), dtype=torch.float32, device=out_dev)
+
+            starts = list(range(0, max(1, t_len - win + 1), stride))
+            if starts[-1] + win < t_len:
+                starts.append(max(0, t_len - win))
+
+            for wi, t0 in enumerate(starts):
+                t1 = min(t_len, t0 + win)
+                tc = t1 - t0
+                pred_w = self.forward(
+                    feats_4d[:, :, t0:t1].to(target_dev),
+                    raw_4d[:, :, t0:t1].to(target_dev),
+                    refresh_tracks_3d=(ref_4d[:, :, t0:t1].to(target_dev) if ref_4d is not None else None),
+                    vis_prior=(vp_4d[:, :, t0:t1].to(target_dev) if vp_4d is not None else None),
+                )
+                # Raised-cosine taper on interior overlap edges (flat 1.0 on sequence boundaries)
+                w_win = torch.ones((tc,), dtype=torch.float32, device=out_dev)
+                if wi > 0 and ov > 1:
+                    ramp_l = min(ov, tc)
+                    w_win[:ramp_l] *= 0.5 * (
+                        1.0 - torch.cos(torch.linspace(0.0, 3.141592653589793, ramp_l, device=out_dev))
+                    )
+                if wi < len(starts) - 1 and ov > 1:
+                    ramp_r = min(ov, tc)
+                    w_win[-ramp_r:] *= 0.5 * (
+                        1.0 + torch.cos(torch.linspace(0.0, 3.141592653589793, ramp_r, device=out_dev))
+                    )
+                w_win = w_win.clamp_min(1e-3).view(1, 1, tc)
+
+                acc_3d[:, :, t0:t1] += pred_w["refined_tracks_3d"].float().to(out_dev) * w_win.unsqueeze(-1)
+                acc_delta[:, :, t0:t1] += pred_w["delta_xyz"].float().to(out_dev) * w_win.unsqueeze(-1)
+                acc_alpha[:, :, t0:t1] += pred_w["anchor_alpha"].float().to(out_dev) * w_win
+                acc_vlog[:, :, t0:t1] += pred_w["vis_logit"].float().to(out_dev) * w_win
+                acc_w[:, :, t0:t1] += w_win
+
+            w_inv = 1.0 / acc_w.clamp_min(1e-6)
+            out_3d = (acc_3d * w_inv.unsqueeze(-1)).to(dtype=out_dtype)
+            out_delta = (acc_delta * w_inv.unsqueeze(-1)).to(dtype=out_dtype)
+            out_alpha = (acc_alpha * w_inv).to(dtype=out_dtype)
+            out_vis_logit = acc_vlog * w_inv
+            out_vis = torch.sigmoid(out_vis_logit)
+            if squeeze_batch:
+                out_3d = out_3d.squeeze(0)
+                out_delta = out_delta.squeeze(0)
+                out_alpha = out_alpha.squeeze(0)
+                out_vis_logit = out_vis_logit.squeeze(0)
+                out_vis = out_vis.squeeze(0)
+            return {
+                "refined_tracks_3d": out_3d,
+                "delta_xyz": out_delta,
+                "anchor_alpha": out_alpha,
+                "vis_logit": out_vis_logit,
+                "visibility": out_vis,
+            }
+
         can_stream = (
             self.cfg.causal
             and all(hasattr(tb, "forward_chunk") for tb in self.traj_blocks)
             and all(hasattr(vb, "forward_chunk") for vb in self.vis_blocks)
         )
-        target_dev = device if device is not None else next(self.parameters()).device
         if not can_stream:
             return self.forward(
                 features.to(target_dev),
@@ -1044,10 +1346,10 @@ class CrossChunkDualStateSSMRefiner(nn.Module):
             rf_c = ref_4d[:, :, t0:t1].to(target_dev, non_blocking=True) if ref_4d is not None else None
             vp_c = vp_4d[:, :, t0:t1].to(target_dev, non_blocking=True) if vp_4d is not None else None
 
-            h = self.in_embed(f_c.reshape(bsz * n_pts, tc, self.INPUT_DIM))
+            h = self.in_embed(f_c.reshape(bsz * n_pts, tc, self.in_dim))
             h_traj = h
             h_vis = h
-            spatial_vis_c = f_c[..., 6]
+            spatial_vis_c = f_c[..., 12] if self.scale_invariant_v2 else f_c[..., 6]
 
             for l_idx, (tb, vb) in enumerate(zip(self.traj_blocks, self.vis_blocks)):
                 h_traj, traj_states[l_idx] = tb.forward_chunk(h_traj, traj_states[l_idx])
@@ -1129,8 +1431,20 @@ class Tier2RefinerLoss(nn.Module):
             else:
                 w_flat = sw.reshape(-1, t_len)
 
+        is_v2 = bool(getattr(self.cfg, "scale_invariant_v2", False))
+        # Optional reappearance / occlusion-transition boost weighting (directly lifts AJ_3D_reapp & OA_reapp!)
+        reapp_boost = float(getattr(self.cfg, "reapp_loss_weight", 1.0)) if is_v2 else 1.0
+        if is_v2 and reapp_boost > 1.0 and t_len >= 4:
+            gvis_b = gvis > 0.5
+            trans = torch.zeros_like(gvis)
+            trans[:, 1:] = (gvis_b[:, 1:] != gvis_b[:, :-1]).float()
+            # Dilate transition mask by +/- 4 frames so pre-occlusion & post-reappearance frames are emphasized
+            trans_dil = F.max_pool1d(trans.unsqueeze(1), kernel_size=9, stride=1, padding=4)[:, 0]
+            reapp_w = 1.0 + (reapp_boost - 1.0) * trans_dil
+            w_flat = reapp_w if w_flat is None else (w_flat * reapp_w)
+
         if vis_valid.any():
-            depth_norm = g3d.norm(dim=-1, keepdim=True).clamp(min=0.5).detach()
+            depth_norm = g3d.norm(dim=-1, keepdim=True).clamp(min=(1e-4 if is_v2 else 0.5)).detach()
             p3d_norm = p3d[vis_valid] / depth_norm[vis_valid]
             g3d_norm = g3d[vis_valid] / depth_norm[vis_valid]
             if w_flat is None:
@@ -1145,7 +1459,7 @@ class Tier2RefinerLoss(nn.Module):
         loss_reg = p3d.sum() * 0.0
         if "delta_xyz" in pred and valid.any():
             d_flat = pred["delta_xyz"].reshape(-1, t_len, 3)
-            d_norm = d_flat[valid] / g3d.norm(dim=-1, keepdim=True).clamp(min=0.5).detach()[valid]
+            d_norm = d_flat[valid] / g3d.norm(dim=-1, keepdim=True).clamp(min=(1e-4 if is_v2 else 0.5)).detach()[valid]
             if w_flat is None:
                 loss_reg = 0.02 * d_norm.pow(2).mean()
             else:
@@ -1212,6 +1526,9 @@ class Tier2RefinerLoss(nn.Module):
         loss_seam = p3d.sum() * 0.0
         if t_len >= 3:
             accel = p3d[:, 2:] - 2.0 * p3d[:, 1:-1] + p3d[:, :-2]
+            if is_v2:
+                d_mid = g3d[:, 1:-1].norm(dim=-1, keepdim=True).clamp(min=1e-4).detach()
+                accel = accel / d_mid
             accel_valid = valid[:, 2:] & valid[:, 1:-1] & valid[:, :-2]
             if seam_mask is not None:
                 sm = seam_mask.reshape(-1, t_len)
@@ -1227,7 +1544,7 @@ class Tier2RefinerLoss(nn.Module):
         if zbuf_diff is not None and valid.any():
             zdiff = zbuf_diff.reshape(-1, t_len).float()
             fin_z = torch.isfinite(zdiff)
-            tau = float(self.cfg.zbuffer_tau)
+            tau = float(getattr(self.cfg, "zbuf_rel_tau", 0.04)) if is_v2 else float(self.cfg.zbuffer_tau)
             occ_phys = valid & fin_z & (zdiff > 2.0 * tau)
             surf_phys = valid & fin_z & (zdiff.abs() < 0.5 * tau) & (gvis > 0.75)
             parts = []

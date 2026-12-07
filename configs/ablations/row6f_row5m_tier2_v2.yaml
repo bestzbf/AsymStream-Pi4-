@@ -1,0 +1,38 @@
+# Row 6f: Row 5m+ (Hierarchical Co-Visibility Basin Factor Graph + Online Incremental Arc-PCM PGO)
+#       + Phase 3 Scale-Invariant Bidirectional 4D Track & Occlusion Refiner (Tier-2 v2)
+#
+# Key guarantees:
+#   1. 100% dimensionless scale-invariant 16-dim features (exact invariance under arbitrary scene scaling c > 0)
+#   2. Bidirectional parallel-scan Dual-State SSM with O(1)-VRAM Hann-blended overlapping windows (zero post-occlusion lag!)
+#   3. Exact zero-init residual gates built strictly ON TOP of Row 5m's calibrated Tier-1 (`po_static_visibility` + `raw_3d`)
+base: row5m_hierarchical_basin_arc_pcm.yaml
+name: row6f_row5m_tier2_v2
+ssm_refiner:
+  enabled: true
+  checkpoint: null
+  hidden_dim: 128
+  num_layers: 3
+  state_dim: 32
+  dropout: 0.1
+  use_mamba_if_available: false
+  use_spatial_n2n: true
+  n2n_k_neighbors: 8
+  num_virtual_tracks: 16
+  causal: false
+  use_propagated_zbuf: true
+  scale_invariant_v2: true
+  bidirectional: true
+  stream_overlap: 64
+  vis_res_max: 3.0
+  delta_res_max: 0.25
+  zbuf_rel_tau: 0.04
+  reapp_loss_weight: 2.5
+  loss_w_3d: 1.0
+  loss_w_2d: 0.2
+  loss_w_vis: 1.0
+  loss_w_seam: 0.15
+  loss_w_zbuf: 0.10
+  lr: 3e-4
+  weight_decay: 1e-4
+  epochs: 30
+  batch_size: 8

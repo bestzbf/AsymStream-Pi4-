@@ -36,6 +36,7 @@ from ..models.latent_adapter import LatentRecurrentCrossChunkAdapter
 from ..models.po_static_visibility import po_static_visibility_from_channels
 from ..models.ssm_refiner import (
     CrossChunkDualStateSSMRefiner,
+    build_scale_invariant_tier2_features,
     build_tier2_refiner_features,
     tracking_visibility_channels,
 )
@@ -1601,6 +1602,8 @@ class AsymStreamPi4Pipeline:
         twopass_count = 0
         surprise_ema = 0.0
         latent_state: Optional[torch.Tensor] = None
+        latent_has_memory = False
+        latent_basin_resets = 0
         if self.latent_adapter is not None:
             state_dtype = torch.bfloat16 if self.device.type == "cuda" else torch.float32
             latent_state = self.latent_adapter.init_scene_state(
@@ -1806,9 +1809,14 @@ class AsymStreamPi4Pipeline:
             norm_imgs = self.adapter.normalize_images(imgs_chunk)
 
             # 1. Geometry Branch (DINOv3 cache + Asymmetric Per-Head KV Routing + PAGE4D Soft Bias + StaticBank)
+            use_latent_read = (
+                self.latent_adapter is not None
+                and latent_state is not None
+                and (latent_has_memory or not self.cfg.latent_adapter.skip_first_chunk)
+            )
             geo_extra_kwargs: Dict[str, Any] = (
                 {"latent_adapter": self.latent_adapter, "latent_state": latent_state}
-                if self.latent_adapter is not None
+                if use_latent_read
                 else {}
             )
             chunk_geo = self.adapter.run_geometry(
@@ -1909,7 +1917,9 @@ class AsymStreamPi4Pipeline:
                             latent_state,
                             geom_new,
                             static_patch_weights=static_w,
+                            grid_hw=(h // 16, w // 16),
                         ).detach()
+                        latent_has_memory = True
 
             # 3. Dynamic-Masked Dual-Anchor Sim(3) Alignment + Optional Pose-Graph Edges
             sim3 = Sim3Transform.identity()
@@ -2505,6 +2515,16 @@ class AsymStreamPi4Pipeline:
                     basin_collar_end = close_end
                     basin_start_frame = max(0, close_end - int(self.cfg.gcr.basin_overlap_frames))
                     basin_start_chunk = close_chunk
+                    if (
+                        self.latent_adapter is not None
+                        and latent_state is not None
+                        and self.cfg.latent_adapter.reset_on_basin_close
+                    ):
+                        blend = float(self.cfg.latent_adapter.basin_reset_blend)
+                        latent_state = self.latent_adapter.reset_state(latent_state, blend=blend).detach()
+                        if blend >= 0.999:
+                            latent_has_memory = False
+                        latent_basin_resets += 1
 
             # Level 2: Inter-Basin Frozen-Pi4 Loop-Closure Subwindow verification (runs AFTER Level 1 basin closure)
             allow_online_loop = (
@@ -3096,6 +3116,7 @@ class AsymStreamPi4Pipeline:
             "num_basins": num_basins,
             "basin_gcr_applied": basin_gcr_applied,
             "intra_basin_stiff_edges": len(reconsolidated_intra_edges),
+            "latent_basin_resets": latent_basin_resets,
             "twopass_triggers": twopass_count,
             "final_surprise": surprise_ema,
             "seam_flags": seam_flags.copy(),
@@ -3183,9 +3204,17 @@ class AsymStreamPi4Pipeline:
             visibility = po_static_visibility_from_channels(
                 out_vis, raw3d_clean, *(channel.numpy() for channel in channels)
             )
-            return out_3d, visibility
+            if self.ssm_refiner is None or not self.cfg.ssm_refiner.scale_invariant_v2:
+                return out_3d, visibility
+            # Phase 3 (Tier-2 v2): build strictly on top of calibrated Tier-1 po_static_visibility!
+            vis_cpu = torch.from_numpy(visibility.astype(np.float32))
 
-        feats_cpu = build_tier2_refiner_features(
+        feat_fn = (
+            build_scale_invariant_tier2_features
+            if self.cfg.ssm_refiner.scale_invariant_v2
+            else build_tier2_refiner_features
+        )
+        feats_cpu = feat_fn(
             tracks_2d=t2d_cpu,
             tracks_3d=t3d_cpu,
             camera_poses=torch.from_numpy(global_poses),
