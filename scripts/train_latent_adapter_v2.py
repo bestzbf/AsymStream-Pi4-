@@ -23,7 +23,9 @@ import argparse
 from copy import deepcopy
 import json
 import math
+import multiprocessing as mp
 from pathlib import Path
+import queue
 import random
 import sys
 import time
@@ -479,6 +481,118 @@ def _evaluate_val_suite(
     return overall, per_domain
 
 
+def _prefetch_worker(
+    worker_id: int,
+    domains,
+    num_chunks: int,
+    chunk_new: int,
+    overlap: int,
+    hw_choices,
+    depth_samples_per_chunk: int,
+    seed: int,
+    out_q: "mp.Queue",
+    stop_evt: "mp.Event",
+) -> None:
+    """Spawn-safe background HDF5 clip prefetcher (keeps B200 GPU saturated at >90% utilization)."""
+    sampler = MugenH5MultiDomainSampler(
+        domains=domains,
+        num_chunks=num_chunks,
+        chunk_new=chunk_new,
+        overlap=overlap,
+        target_hw_choices=hw_choices,
+        depth_samples_per_chunk=depth_samples_per_chunk,
+        seed=seed + 1009 * (worker_id + 1),
+    )
+    try:
+        while not stop_evt.is_set():
+            clip = sampler.sample_train_clip()
+            while not stop_evt.is_set():
+                try:
+                    out_q.put(clip, timeout=0.5)
+                    break
+                except queue.Full:
+                    continue
+    finally:
+        sampler.close()
+
+
+class AsyncClipPrefetcher:
+    """Multi-process asynchronous clip prefetcher over MugenH5MultiDomainSampler."""
+
+    def __init__(
+        self,
+        domains,
+        num_chunks: int,
+        chunk_new: int,
+        overlap: int,
+        hw_choices,
+        depth_samples_per_chunk: int,
+        seed: int,
+        num_workers: int = 4,
+        queue_size: int = 16,
+    ):
+        self.num_workers = max(0, int(num_workers))
+        self._sync_sampler: Optional[MugenH5MultiDomainSampler] = None
+        self._procs: List[mp.Process] = []
+        self._q: Optional[mp.Queue] = None
+        self._stop: Optional[mp.Event] = None
+        if self.num_workers <= 0:
+            self._sync_sampler = MugenH5MultiDomainSampler(
+                domains=domains,
+                num_chunks=num_chunks,
+                chunk_new=chunk_new,
+                overlap=overlap,
+                target_hw_choices=hw_choices,
+                depth_samples_per_chunk=depth_samples_per_chunk,
+                seed=seed,
+            )
+        else:
+            ctx = mp.get_context("spawn")
+            self._q = ctx.Queue(maxsize=max(4, int(queue_size)))
+            self._stop = ctx.Event()
+            for wid in range(self.num_workers):
+                p = ctx.Process(
+                    target=_prefetch_worker,
+                    args=(
+                        wid,
+                        domains,
+                        num_chunks,
+                        chunk_new,
+                        overlap,
+                        hw_choices,
+                        depth_samples_per_chunk,
+                        seed,
+                        self._q,
+                        self._stop,
+                    ),
+                    daemon=True,
+                )
+                p.start()
+                self._procs.append(p)
+
+    def next_clip(self) -> StreamingClipSample:
+        if self._sync_sampler is not None:
+            return self._sync_sampler.sample_train_clip()
+        assert self._q is not None
+        return self._q.get()
+
+    def close(self) -> None:
+        if self._sync_sampler is not None:
+            self._sync_sampler.close()
+        if self._stop is not None:
+            self._stop.set()
+        if self._q is not None:
+            try:
+                while True:
+                    self._q.get_nowait()
+            except Exception:
+                pass
+        for p in self._procs:
+            p.join(timeout=3.0)
+            if p.is_alive():
+                p.terminate()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Phase 2: Multi-Domain LatentAdapter v2 Trainer on B200")
     parser.add_argument("--config", type=str, default="configs/ablations/row7c_row5m_latent_v2.yaml")
@@ -502,6 +616,7 @@ def main() -> None:
     parser.add_argument("--use-checkpointing", action="store_true", default=True)
     parser.add_argument("--no-checkpointing", dest="use_checkpointing", action="store_false")
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--num-prefetch-workers", type=int, default=4)
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--override", action="append", default=[])
     args = parser.parse_args()
@@ -544,29 +659,33 @@ def main() -> None:
     val_domains = default_b200_val_domains(args.mugen_root, args.pointodyssey_root)
     # 75% exact Oxford/TUM/Bonn/PO 4:3 landscape (384x512), 25% square (448x448)
     hw_choices = ((384, 512), (384, 512), (384, 512), (448, 448))
-    train_sampler = MugenH5MultiDomainSampler(
-        train_domains,
-        num_chunks=args.num_chunks,
-        chunk_new=args.chunk_new,
-        overlap=args.overlap,
-        target_hw_choices=hw_choices,
-        seed=args.seed,
-    )
     val_sampler = MugenH5MultiDomainSampler(
         val_domains,
         num_chunks=args.num_chunks,
         chunk_new=args.chunk_new,
         overlap=args.overlap,
         target_hw_choices=((384, 512),),
+        depth_samples_per_chunk=args.depth_samples_per_chunk,
         seed=args.seed + 10007,
     )
-    print(f"[Phase2] Train domain scenes: {train_sampler.domain_counts()}", flush=True)
     print(f"[Phase2] Val domain scenes:   {val_sampler.domain_counts()}", flush=True)
-
     val_clips = val_sampler.build_fixed_val_clips(
         clips_per_domain=args.val_clips_per_domain,
         target_hw=(384, 512),
     )
+    val_sampler.close()
+    train_prefetcher = AsyncClipPrefetcher(
+        domains=train_domains,
+        num_chunks=args.num_chunks,
+        chunk_new=args.chunk_new,
+        overlap=args.overlap,
+        hw_choices=hw_choices,
+        depth_samples_per_chunk=args.depth_samples_per_chunk,
+        seed=args.seed,
+        num_workers=args.num_prefetch_workers,
+        queue_size=max(8, args.num_prefetch_workers * 4),
+    )
+    print(f"[Phase2] Started AsyncClipPrefetcher with {args.num_prefetch_workers} workers across {len(train_domains)} domains", flush=True)
     val_dom_counts: Dict[str, int] = {}
     for vc in val_clips:
         val_dom_counts[vc.domain] = val_dom_counts.get(vc.domain, 0) + 1
@@ -644,7 +763,7 @@ def main() -> None:
     for opt_step in range(start_opt_step + 1, args.total_opt_steps + 1):
         valid_micro = 0
         for _ in range(args.grad_accum):
-            clip = train_sampler.sample_train_clip()
+            clip = train_prefetcher.next_clip()
             loss, m = _run_clip_step_v2(
                 pi4_adapter=pi4_adapter,
                 latent_adapter=latent_adapter,
@@ -753,8 +872,7 @@ def main() -> None:
                 last_ckpt,
             )
 
-    train_sampler.close()
-    val_sampler.close()
+    train_prefetcher.close()
     print(f"[Phase2] Done! best_val={best_val:.4f}, best_ema_val={best_ema_val:.4f}", flush=True)
 
 

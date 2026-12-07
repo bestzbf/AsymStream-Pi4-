@@ -217,11 +217,16 @@ def test_mugen_h5_waymo_stride5_w2c_inversion_and_rot_filter(tmp_path: Path):
         sc.create_dataset("extrinsics", data=w2c)
 
     spec = DomainSpec(name="waymo", kind="mugen_h5", path=str(h5_path), split="train", cam_stride=5, temp_strides=(1,))
-    sampler = MugenH5MultiDomainSampler([spec], num_chunks=3, chunk_new=16, overlap=4, target_hw_choices=((48, 64),))
+    sampler = MugenH5MultiDomainSampler(
+        [spec], num_chunks=3, chunk_new=16, overlap=4, target_hw_choices=((48, 64),), depth_samples_per_chunk=4
+    )
     clip = sampler.sample_train_clip()
     assert clip.rgb_tensor.shape == (52, 3, 48, 64)
     assert clip.gt_depths is not None and clip.gt_depths.shape == (52, 48, 64)
-    assert np.allclose(clip.gt_depths, 5.0)
+    # Selective depth read populates every supervised frame (chunk endpoints + interior + overlap midpoints)
+    nz_frames = (clip.gt_depths.mean(axis=(1, 2)) > 0.0).sum()
+    assert nz_frames >= 8
+    assert np.allclose(clip.gt_depths[clip.gt_depths > 0.0], 5.0)
     assert len(clip.chunks) == 3
     sampler.close()
 

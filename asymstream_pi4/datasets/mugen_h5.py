@@ -74,7 +74,7 @@ def default_b200_train_domains(
             split="train",
             weight=0.35,
             cam_stride=1,
-            temp_strides=(1, 2),
+            temp_strides=(1,),
             max_rot_deg=25.0,
             max_depth=120.0,
         ),
@@ -96,7 +96,7 @@ def default_b200_train_domains(
             split="train",
             weight=0.12,
             cam_stride=1,
-            temp_strides=(2, 3, 4),
+            temp_strides=(2,),
             max_rot_deg=20.0,
             max_depth=25.0,
         ),
@@ -107,7 +107,7 @@ def default_b200_train_domains(
             split="train",
             weight=0.08,
             cam_stride=1,
-            temp_strides=(1, 2),
+            temp_strides=(1,),
             max_rot_deg=22.0,
             max_depth=25.0,
         ),
@@ -118,7 +118,7 @@ def default_b200_train_domains(
             split="train",
             weight=0.12,
             cam_stride=1,
-            temp_strides=(1, 2),
+            temp_strides=(1,),
             max_rot_deg=20.0,
             max_depth=25.0,
         ),
@@ -129,7 +129,7 @@ def default_b200_train_domains(
             split="train",
             weight=0.06,
             cam_stride=1,
-            temp_strides=(1, 2),
+            temp_strides=(1,),
             max_rot_deg=20.0,
             max_depth=150.0,
         ),
@@ -346,6 +346,7 @@ class MugenH5MultiDomainSampler:
         chunk_new: int = 32,
         overlap: int = 8,
         target_hw_choices: Sequence[Tuple[int, int]] = ((384, 512),),
+        depth_samples_per_chunk: int = 4,
         seed: int = 42,
     ):
         if not domains:
@@ -356,6 +357,7 @@ class MugenH5MultiDomainSampler:
         self.overlap = int(overlap)
         self.clip_len = self.overlap + self.num_chunks * self.chunk_new
         self.target_hw_choices = list(target_hw_choices)
+        self.depth_samples_per_chunk = int(depth_samples_per_chunk)
         self.rng = random.Random(seed)
 
         self._h5_handles: Dict[str, "h5py.File"] = {}
@@ -441,8 +443,30 @@ class MugenH5MultiDomainSampler:
         if c2w is None:
             return None
 
+        chunks = build_streaming_chunk_indices(len(c2w), self.num_chunks, self.chunk_new, self.overlap)
+        if len(chunks) < 2:
+            return None
+
         imgs = np.asarray(grp["images"][sl], dtype=np.uint8)
-        depths = np.asarray(grp["depths"][sl], dtype=np.float32) if "depths" in grp else None
+        # Selective HDF5 depth read: fetch ONLY the ~20 supervised frames instead of all 136 float32 frames (6x less I/O!)
+        depths: Optional[np.ndarray] = None
+        if "depths" in grp and self.depth_samples_per_chunk > 0:
+            needed_local: set[int] = set()
+            for g_idx in chunks:
+                w_len = len(g_idx)
+                base_i = np.linspace(0, w_len - 1, min(self.depth_samples_per_chunk, w_len)).round().astype(int).tolist()
+                for li in base_i:
+                    needed_local.add(g_idx[li])
+                tail_ov = max(0, w_len - max(1, self.overlap // 2))
+                needed_local.add(g_idx[tail_ov])
+            loc_sorted = sorted(needed_local)
+            raw_ids = [raw_start + li * raw_step for li in loc_sorted]
+            d_sub = np.asarray(grp["depths"][raw_ids], dtype=np.float32)
+            depths = np.zeros((len(c2w), d_sub.shape[1], d_sub.shape[2]), dtype=np.float32)
+            depths[loc_sorted] = d_sub
+        elif "depths" in grp:
+            depths = np.asarray(grp["depths"][sl], dtype=np.float32)
+
         rgb_t, depth_np = crop_and_resize_rgbd(
             imgs,
             depths,
@@ -450,9 +474,6 @@ class MugenH5MultiDomainSampler:
             rng=(None if deterministic else rng),
             max_depth=spec.max_depth,
         )
-        chunks = build_streaming_chunk_indices(len(c2w), self.num_chunks, self.chunk_new, self.overlap)
-        if len(chunks) < 2:
-            return None
         return StreamingClipSample(
             domain=spec.name,
             scene_id=f"{scene_id}@c{cam_offset}_s{t_stride}_f{start_cam}",
