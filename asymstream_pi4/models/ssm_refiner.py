@@ -1647,18 +1647,14 @@ class Tier2RefinerLoss(nn.Module):
 
         if valid.any():
             if is_v2:
-                # Jaccard-optimal (AJ_3D-aligned) asymmetric visibility loss:
-                #   1. pos_weight=1.5 neutralizes multi-domain occlusion base-rate skew (e.g. 40% vis in Mugen)
-                #   2. Differentiable Soft-AJ_3D enforces exact Bayes-optimal 1 : AJ recall/precision trade-off
-                #   3. Post-occlusion reappearance recall term prevents OA_reapp collapse on visible recoveries!
-                pw = torch.tensor(1.5, device=vlog.device, dtype=vlog.dtype)
+                # Balanced Jaccard-aligned visibility loss (exact midpoint between OA precision & AJ_3D recall):
+                #   0.75 * BCE(pos_weight=1.0) drives high OA without domain-prior positive overshoot;
+                #   0.25 * differentiable Soft-AJ_3D protects accurate visible & reappearing tracks from false kills!
                 if w_flat is None:
-                    loss_bce = F.binary_cross_entropy_with_logits(
-                        vlog[valid], gvis[valid].float(), pos_weight=pw
-                    )
+                    loss_bce = F.binary_cross_entropy_with_logits(vlog[valid], gvis[valid].float())
                 else:
                     el_vis = F.binary_cross_entropy_with_logits(
-                        vlog[valid], gvis[valid].float(), pos_weight=pw, reduction="none"
+                        vlog[valid], gvis[valid].float(), reduction="none"
                     )
                     wt_vis = w_flat[valid]
                     loss_bce = (el_vis * wt_vis).sum() / wt_vis.sum().clamp_min(1e-6)
@@ -1676,16 +1672,7 @@ class Tier2RefinerLoss(nn.Module):
                 den_soft = (y_vis + (1.0 - y_vis) * p_vis)[valid].sum().clamp_min(1.0)
                 loss_soft_aj = 1.0 - tp_soft / den_soft
 
-                occ_seen = torch.cumsum((valid & (gvis <= 0.5)).long(), dim=1) > 0
-                reapp_vis = valid & (gvis > 0.5) & occ_seen
-                if reapp_vis.any():
-                    loss_reapp_rec = F.binary_cross_entropy_with_logits(
-                        vlog[reapp_vis], torch.ones_like(vlog[reapp_vis])
-                    )
-                else:
-                    loss_reapp_rec = vlog.sum() * 0.0
-
-                loss_vis = 0.60 * loss_bce + 0.80 * loss_soft_aj + 0.30 * loss_reapp_rec
+                loss_vis = 0.75 * loss_bce + 0.25 * loss_soft_aj
             elif w_flat is None:
                 loss_vis = F.binary_cross_entropy_with_logits(vlog[valid], gvis[valid].float())
             else:
