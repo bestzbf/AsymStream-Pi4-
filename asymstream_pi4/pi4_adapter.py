@@ -872,16 +872,36 @@ class FrozenPi4Adapter:
                 geometry = dec.readout(r_in, positions)
 
         with fp32_ctx:
-            cameras = self.model.camera_head(geometry, positions).reshape(bsz, frames, 4, 4)
+            if use_checkpointing and geometry.requires_grad:
+                cameras = torch.utils.checkpoint.checkpoint(
+                    lambda g, p: self.model.camera_head(g, p),
+                    geometry,
+                    positions,
+                    use_reentrant=False,
+                ).reshape(bsz, frames, 4, 4)
+            else:
+                cameras = self.model.camera_head(geometry, positions).reshape(bsz, frames, 4, 4)
             sampled_local_points: Optional[torch.Tensor] = None
             sampled_conf: Optional[torch.Tensor] = None
             if depth_sample_indices is not None and len(depth_sample_indices) > 0:
                 idx_t = torch.as_tensor(list(depth_sample_indices), device=device, dtype=torch.long)
                 sub_tokens = geometry.reshape(bsz, frames, token_count, hidden_dim)[:, idx_t, 5:, :]
                 sub_flat = sub_tokens.reshape(bsz * len(depth_sample_indices), token_count - 5, hidden_dim)
-                rays, log_depth, confidence, feat = self.model.point_head(sub_flat, height, width)
-                coarse_depth = log_depth.exp().clamp_min(1e-6).log()
-                pts = self.model.depth_refiner(rays, coarse_depth, feat)
+
+                def _point_and_refine(sf: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
+                    rays, log_depth, confidence, feat = self.model.point_head(sf, height, width)
+                    coarse_depth = log_depth.exp().clamp_min(1e-6).log()
+                    pts_out = self.model.depth_refiner(rays, coarse_depth, feat)
+                    return pts_out, confidence
+
+                if use_checkpointing and sub_flat.requires_grad:
+                    pts, confidence = torch.utils.checkpoint.checkpoint(
+                        _point_and_refine,
+                        sub_flat,
+                        use_reentrant=False,
+                    )
+                else:
+                    pts, confidence = _point_and_refine(sub_flat)
                 sampled_local_points = pts.reshape(bsz, len(depth_sample_indices), height, width, 3)
                 sampled_conf = confidence.reshape(bsz, len(depth_sample_indices), height, width).sigmoid()
 

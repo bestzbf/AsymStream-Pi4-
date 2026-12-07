@@ -592,6 +592,7 @@ def _evaluate_val_suite(
     overlap: int,
     depth_samples_per_chunk: int,
     device: torch.device,
+    val_batch_size: int = 4,
 ) -> Tuple[Dict[str, float], Dict[str, Dict[str, float]]]:
     was_training = latent_adapter.training
     latent_adapter.eval()
@@ -600,25 +601,145 @@ def _evaluate_val_suite(
     per_dom_cnts: Dict[str, int] = {}
     cnt = 0
 
+    bsz_val = max(1, int(val_batch_size))
+    # Group compatible val clips (same shape & chunk structure) for fast batched GPU inference
+    idx_groups: Dict[Tuple[int, int, int, Tuple[Tuple[int, ...], ...]], List[StreamingClipSample]] = {}
     for clip in val_clips:
-        _, vm = _run_clip_step_v2(
-            pi4_adapter=pi4_adapter,
-            latent_adapter=latent_adapter,
-            clip=clip,
-            overlap=overlap,
-            depth_samples_per_chunk=depth_samples_per_chunk,
-            device=device,
-            use_checkpointing=False,
-            basin_reset_prob=0.0,
-            rng=None,
+        key = (
+            int(clip.rgb_tensor.shape[2]),
+            int(clip.rgb_tensor.shape[3]),
+            len(clip.chunks),
+            tuple(tuple(ch) for ch in clip.chunks),
         )
-        for km, v in vm.items():
-            totals[km] = totals.get(km, 0.0) + v
-        d_bucket = per_dom_sums.setdefault(clip.domain, {})
-        for km, v in vm.items():
-            d_bucket[km] = d_bucket.get(km, 0.0) + v
-        per_dom_cnts[clip.domain] = per_dom_cnts.get(clip.domain, 0) + 1
-        cnt += 1
+        idx_groups.setdefault(key, []).append(clip)
+
+    for group_clips in idx_groups.values():
+        for start in range(0, len(group_clips), bsz_val):
+            batch = group_clips[start : start + bsz_val]
+            if len(batch) == 1:
+                _, vm = _run_clip_step_v2(
+                    pi4_adapter=pi4_adapter,
+                    latent_adapter=latent_adapter,
+                    clip=batch[0],
+                    overlap=overlap,
+                    depth_samples_per_chunk=depth_samples_per_chunk,
+                    device=device,
+                    use_checkpointing=False,
+                    basin_reset_prob=0.0,
+                    rng=None,
+                )
+                per_clip_metrics = [vm]
+            else:
+                # Run batched forward pass once across all clips in `batch`, then score each clip cleanly
+                pi4_adapter.reset_caches()
+                state_dtype = torch.bfloat16 if device.type == "cuda" else torch.float32
+                b_len = len(batch)
+                state = latent_adapter.init_scene_state(batch_size=b_len, device=device, dtype=state_dtype)
+                has_memory = False
+                skip_first = bool(latent_adapter.skip_first_chunk)
+                chunks = batch[0].chunks
+                n_k = len(chunks)
+                _, _, h, w = batch[0].rgb_tensor.shape
+                grid_hw = (h // 16, w // 16)
+
+                per_b_poses: List[List[torch.Tensor]] = [[] for _ in range(b_len)]
+                per_b_gt_poses: List[List[torch.Tensor]] = [[] for _ in range(b_len)]
+                per_b_pred_d: List[List[Optional[torch.Tensor]]] = [[] for _ in range(b_len)]
+                per_b_gt_d: List[List[Optional[torch.Tensor]]] = [[] for _ in range(b_len)]
+                per_b_ov_prev: List[List[Optional[torch.Tensor]]] = [[None] * n_k for _ in range(b_len)]
+                per_b_ov_cur: List[List[Optional[torch.Tensor]]] = [[None] * n_k for _ in range(b_len)]
+                delta_regs: List[torch.Tensor] = []
+                active_mask: List[bool] = []
+                prev_tail_ov_depth: Optional[torch.Tensor] = None
+                prev_tail_ov_gidx: Optional[int] = None
+
+                for k, g_idx in enumerate(chunks):
+                    imgs = torch.stack([c.rgb_tensor[g_idx] for c in batch], dim=0).to(device=device, non_blocking=True)
+                    norm_imgs = pi4_adapter.normalize_images(imgs)
+                    w_len = len(g_idx)
+                    d_idx_set: set[int] = set()
+                    if depth_samples_per_chunk > 0:
+                        base_idx = np.linspace(0, w_len - 1, min(depth_samples_per_chunk, w_len)).round().astype(int).tolist()
+                        d_idx_set.update(base_idx)
+                    tail_ov_local = max(0, w_len - max(1, overlap // 2))
+                    d_idx_set.add(tail_ov_local)
+                    head_ov_local: Optional[int] = None
+                    if k > 0 and prev_tail_ov_gidx is not None and prev_tail_ov_gidx in g_idx:
+                        head_ov_local = g_idx.index(prev_tail_ov_gidx)
+                        d_idx_set.add(head_ov_local)
+                    d_idx = sorted(d_idx_set)
+
+                    use_read = has_memory or (not skip_first)
+                    out = pi4_adapter.run_geometry_trainable_chunk(
+                        norm_imgs,
+                        latent_adapter=(latent_adapter if use_read else None),
+                        latent_state=(state if use_read else None),
+                        frame_indices=None,
+                        depth_sample_indices=d_idx,
+                        use_checkpointing=False,
+                    )
+                    delta_regs.append(out["delta_reg_loss"])
+                    active_mask.append(use_read)
+
+                    pred_z_batch = out["sampled_local_points"][:, :, :, :, 2] if "sampled_local_points" in out else None
+                    g_idx_d = [g_idx[i] for i in d_idx]
+                    for bi, clip in enumerate(batch):
+                        per_b_poses[bi].append(out["camera_poses"][bi])
+                        per_b_gt_poses[bi].append(torch.from_numpy(clip.gt_poses_c2w[g_idx]).to(device=device, dtype=torch.float32))
+                        if pred_z_batch is not None and clip.gt_depths is not None:
+                            per_b_pred_d[bi].append(pred_z_batch[bi])
+                            per_b_gt_d[bi].append(torch.from_numpy(clip.gt_depths[g_idx_d]))
+                        else:
+                            per_b_pred_d[bi].append(None)
+                            per_b_gt_d[bi].append(None)
+                        if (
+                            pred_z_batch is not None
+                            and head_ov_local is not None
+                            and prev_tail_ov_depth is not None
+                            and head_ov_local in d_idx
+                        ):
+                            pos_cur = d_idx.index(head_ov_local)
+                            per_b_ov_prev[bi][k] = prev_tail_ov_depth[bi]
+                            per_b_ov_cur[bi][k] = pred_z_batch[bi, pos_cur]
+
+                    if pred_z_batch is not None:
+                        pos_tail = d_idx.index(tail_ov_local)
+                        prev_tail_ov_depth = pred_z_batch[:, pos_tail]
+                        prev_tail_ov_gidx = g_idx[tail_ov_local]
+                    else:
+                        prev_tail_ov_depth = None
+                        prev_tail_ov_gidx = None
+
+                    new_slice = slice(0, w_len) if k == 0 else slice(min(overlap, w_len - 1), w_len)
+                    state = latent_adapter.update_state(
+                        state, out["geometry"][:, new_slice, :, :], static_patch_weights=None, grid_hw=grid_hw
+                    )
+                    has_memory = True
+
+                per_clip_metrics = []
+                for bi in range(b_len):
+                    _, m_b = compute_streaming_adapter_v2_loss(
+                        chunk_poses=per_b_poses[bi],
+                        chunk_gt_poses=per_b_gt_poses[bi],
+                        chunk_overlap_len=overlap,
+                        chunk_pred_depths=per_b_pred_d[bi],
+                        chunk_gt_depths=per_b_gt_d[bi],
+                        chunk_ov_pred_depths_prev=per_b_ov_prev[bi],
+                        chunk_ov_pred_depths_cur=per_b_ov_cur[bi],
+                        delta_reg_losses=delta_regs,
+                        active_chunk_mask=active_mask,
+                        basin_reset_before=[False] * n_k,
+                    )
+                    per_clip_metrics.append(m_b)
+
+            for clip, vm in zip(batch, per_clip_metrics):
+                for km, v in vm.items():
+                    totals[km] = totals.get(km, 0.0) + v
+                d_bucket = per_dom_sums.setdefault(clip.domain, {})
+                for km, v in vm.items():
+                    d_bucket[km] = d_bucket.get(km, 0.0) + v
+                per_dom_cnts[clip.domain] = per_dom_cnts.get(clip.domain, 0) + 1
+                cnt += 1
 
     if was_training:
         latent_adapter.train()
