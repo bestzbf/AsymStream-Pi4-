@@ -23,7 +23,7 @@ ssm_refiner:
   scale_invariant_v2: true
   bidirectional: true
   stream_overlap: 64
-  vis_res_max: 8.0
+  vis_res_max: 3.0
   delta_res_max: 0.50
   zbuf_rel_tau: 0.04
   reapp_loss_weight: 2.0

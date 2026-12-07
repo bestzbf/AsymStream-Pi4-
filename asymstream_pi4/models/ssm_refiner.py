@@ -1193,17 +1193,22 @@ class CrossChunkDualStateSSMRefiner(nn.Module):
             res_gate = torch.sigmoid(self.res_gate_head(fused)).view(bsz, n_pts, t_len, 1)
             eff_gate = res_gate * (1.0 - 0.60 * clear_conf)
 
-            # Exact zero-init residual on calibrated Tier-1 visibility logit (wide dynamic range to flip high-conf FP!)
+            # Exact zero-init residual on calibrated Tier-1 visibility logit with surface-consistency protection:
+            # protect clearly visible on-surface points (clear_conf ~ 1) from false negative kills while keeping
+            # 100% suppression power on occluded/Z-buffered points and 100% positive boost for reappearance recovery!
             base_vis_prob = (
                 vis_prior_4d.float()
                 if vis_prior_4d is not None
                 else feats_4d[..., 12].float()
             ).clamp(1e-3, 1.0 - 1e-3)
             base_vis_logit = torch.logit(base_vis_prob)
-            v_scale = float(getattr(self.cfg, "vis_res_max", 8.0)) * torch.tanh(self.vis_res_gate)
-            vis_logit = base_vis_logit + v_scale * torch.tanh(
+            v_scale = float(getattr(self.cfg, "vis_res_max", 3.0)) * torch.tanh(self.vis_res_gate)
+            raw_v_delta = v_scale * torch.tanh(
                 self.vis_head(h_vis).view(bsz, n_pts, t_len).float() / 2.0
             )
+            neg_keep = (1.0 - 0.55 * clear_conf.squeeze(-1).float()).clamp(0.25, 1.0)
+            v_delta = torch.where(raw_v_delta < 0.0, raw_v_delta * neg_keep, raw_v_delta)
+            vis_logit = base_vis_logit + v_delta
 
             # Exact Sim(3)-Equivariant Multi-Scale Temporal Basis Refiner:
             # delta_X_t = eff_gate * d_scale * sum_k w_{t,k} * vis_{t+k} * (X_{t+k} - X_t)
@@ -1641,7 +1646,47 @@ class Tier2RefinerLoss(nn.Module):
                 loss_reg = 0.02 * (d_norm.pow(2) * wt_reg).sum() / (wt_reg.sum().clamp_min(1e-6) * 3.0)
 
         if valid.any():
-            if w_flat is None:
+            if is_v2:
+                # Jaccard-optimal (AJ_3D-aligned) asymmetric visibility loss:
+                #   1. pos_weight=1.5 neutralizes multi-domain occlusion base-rate skew (e.g. 40% vis in Mugen)
+                #   2. Differentiable Soft-AJ_3D enforces exact Bayes-optimal 1 : AJ recall/precision trade-off
+                #   3. Post-occlusion reappearance recall term prevents OA_reapp collapse on visible recoveries!
+                pw = torch.tensor(1.5, device=vlog.device, dtype=vlog.dtype)
+                if w_flat is None:
+                    loss_bce = F.binary_cross_entropy_with_logits(
+                        vlog[valid], gvis[valid].float(), pos_weight=pw
+                    )
+                else:
+                    el_vis = F.binary_cross_entropy_with_logits(
+                        vlog[valid], gvis[valid].float(), pos_weight=pw, reduction="none"
+                    )
+                    wt_vis = w_flat[valid]
+                    loss_bce = (el_vis * wt_vis).sum() / wt_vis.sum().clamp_min(1e-6)
+
+                p_vis = torch.sigmoid(vlog)
+                y_vis = (gvis > 0.5).float()
+                with torch.no_grad():
+                    d_norm_all = g3d.norm(dim=-1).clamp(min=1e-4)
+                    rel_err_all = (p3d - g3d).norm(dim=-1) / d_norm_all
+                    acc_det = torch.zeros_like(rel_err_all)
+                    for thr in (0.01, 0.02, 0.04, 0.08, 0.16):
+                        acc_det = acc_det + torch.sigmoid((thr - rel_err_all) / (0.25 * thr))
+                    acc_det = (acc_det / 5.0).clamp(0.0, 1.0)
+                tp_soft = (y_vis * p_vis * acc_det)[valid].sum()
+                den_soft = (y_vis + (1.0 - y_vis) * p_vis)[valid].sum().clamp_min(1.0)
+                loss_soft_aj = 1.0 - tp_soft / den_soft
+
+                occ_seen = torch.cumsum((valid & (gvis <= 0.5)).long(), dim=1) > 0
+                reapp_vis = valid & (gvis > 0.5) & occ_seen
+                if reapp_vis.any():
+                    loss_reapp_rec = F.binary_cross_entropy_with_logits(
+                        vlog[reapp_vis], torch.ones_like(vlog[reapp_vis])
+                    )
+                else:
+                    loss_reapp_rec = vlog.sum() * 0.0
+
+                loss_vis = 0.60 * loss_bce + 0.80 * loss_soft_aj + 0.30 * loss_reapp_rec
+            elif w_flat is None:
                 loss_vis = F.binary_cross_entropy_with_logits(vlog[valid], gvis[valid].float())
             else:
                 el_vis = F.binary_cross_entropy_with_logits(

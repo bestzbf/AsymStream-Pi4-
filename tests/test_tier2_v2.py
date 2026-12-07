@@ -232,3 +232,15 @@ def test_row6f_config_loads_cleanly():
     assert cfg.ssm_refiner.bidirectional is True
     assert cfg.ssm_refiner.use_propagated_zbuf is True
     assert cfg.gcr.enable_hierarchical_basins is True
+
+
+def test_row8_unified_config_loads_cleanly():
+    cfg = load_config(ROOT / "configs/ablations/row8_asymstream_unified_full.yaml")
+    assert cfg.name == "row8_asymstream_unified_full"
+    assert cfg.gcr.enable_hierarchical_basins is True
+    assert cfg.latent_adapter.enabled is True
+    assert cfg.latent_adapter.skip_first_chunk is True
+    assert cfg.ssm_refiner.enabled is True
+    assert cfg.ssm_refiner.scale_invariant_v2 is True
+    assert cfg.ssm_refiner.bidirectional is True
+    assert cfg.ssm_refiner.vis_res_max == 3.0

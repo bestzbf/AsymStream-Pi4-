@@ -101,9 +101,9 @@ def _evaluate_val_tracking_metrics(
         gv = (gt_vis.reshape(-1, gt_vis.shape[-1]) > 0.5)
         vm = (valid.reshape(-1, valid.shape[-1]) > 0.5)
 
-        # Reappearance mask: frames occurring AFTER the track was occluded at least once
+        # Reappearance mask (aligned with tracking_metrics.py): VISIBLE frames after at least 1 occlusion!
         occ_seen = torch.cumsum((vm & (~gv)).long(), dim=1) > 0
-        reapp_m = vm & occ_seen
+        reapp_m = vm & gv & occ_seen
 
         oa_corr += float((pv == gv)[vm].float().sum().item())
         oa_tot += float(vm.float().sum().item())
@@ -312,8 +312,8 @@ def main() -> None:
             f"[Ep {epoch:02d}/{cfg.ssm_refiner.epochs}] tr={tr_avg['loss_total']:.4f} "
             f"(3d={tr_avg['loss_3d']:.3f} vis={tr_avg['loss_vis']:.3f} 2d={tr_avg['loss_2d']:.3f}) | "
             f"val_raw: loss={val_raw['val_loss']:.4f} AJ={val_raw['aj_3d']:.2f}% APD={val_raw['apd_3d']:.2f}% "
-            f"OA={val_raw['oa']:.2f}% reapp={val_raw['aj_3d_reapp']:.2f}% | "
-            f"val_ema: AJ={val_ema['aj_3d']:.2f}% APD={val_ema['apd_3d']:.2f}% OA={val_ema['oa']:.2f}% reapp={val_ema['aj_3d_reapp']:.2f}% | "
+            f"OA={val_raw['oa']:.2f}% reapp={val_raw['aj_3d_reapp']:.2f}% (OAr={val_raw['oa_reapp']:.1f}%) | "
+            f"val_ema: AJ={val_ema['aj_3d']:.2f}% APD={val_ema['apd_3d']:.2f}% OA={val_ema['oa']:.2f}% reapp={val_ema['aj_3d_reapp']:.2f}% (OAr={val_ema['oa_reapp']:.1f}%) | "
             f"g=({vg:+.3f},{dg:+.3f},{ag:+.3f}) ({dt:.1f}s)",
             flush=True,
         )
