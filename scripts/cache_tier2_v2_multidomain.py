@@ -429,6 +429,9 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--shard-idx", type=int, default=0)
     parser.add_argument("--num-shards", type=int, default=1)
+    parser.add_argument("--query-mode", default="first_frame", choices=["first_frame", "query_first"])
+    parser.add_argument("--fast-tracker", action="store_true", default=True)
+    parser.add_argument("--no-fast-tracker", dest="fast_tracker", action="store_false")
     parser.add_argument("--overwrite", action="store_true")
     args = parser.parse_args()
 
@@ -441,11 +444,14 @@ def main() -> None:
     cfg = load_config(args.config)
     if args.weights_path:
         cfg.weights_path = args.weights_path
+    if args.fast_tracker:
+        cfg.asym_kv.tracker_window_on_gpu = True
     cfg.ssm_refiner.enabled = False
     if args.latent_adapter_ckpt:
         cfg.latent_adapter.enabled = True
         cfg.latent_adapter.checkpoint = args.latent_adapter_ckpt
 
+    from contextlib import nullcontext
     from pi4 import Pi4
 
     model = Pi4.from_pretrained(cfg.weights_path).cuda().eval()
@@ -453,9 +459,22 @@ def main() -> None:
     la = load_latent_adapter_strict(cfg, device="cuda") if cfg.latent_adapter.enabled else None
     pipe = AsymStreamPi4Pipeline(adapter, cfg, ssm_refiner=None, latent_adapter=la)
 
+    if args.fast_tracker:
+        from experiments_benchmark.compat.b200_fast_tracker import fast_tracker
+
+        ft_ctx = fast_tracker(pipe, temporal_chunk=256)
+    else:
+        ft_ctx = nullcontext()
+
     cache_dir = Path(args.cache_dir)
     cache_dir.mkdir(parents=True, exist_ok=True)
     rng = random.Random(args.seed)
+
+    with ft_ctx:
+        _run_caching(args, cfg, pipe, cache_dir, rng)
+
+
+def _run_caching(args, cfg, pipe, cache_dir: Path, rng: random.Random) -> None:
 
     if args.dataset in ("pointodyssey", "dynamic_replica"):
         if args.dataset == "pointodyssey":
@@ -465,7 +484,7 @@ def main() -> None:
                 max_size=cfg.window.max_size,
                 max_frames=args.max_frames,
                 max_tracks=256,
-                query_mode="query_first",
+                query_mode=args.query_mode,
             )
         else:
             ds = DynamicReplicaDataset(
@@ -474,7 +493,7 @@ def main() -> None:
                 max_size=cfg.window.max_size,
                 max_frames=args.max_frames,
                 max_tracks=256,
-                query_mode="query_first",
+                query_mode=args.query_mode,
             )
         limit = min(len(ds), args.max_seqs) if args.max_seqs > 0 else len(ds)
         shard_ids = [i for i in range(limit) if (i % max(1, args.num_shards)) == args.shard_idx]
