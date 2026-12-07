@@ -32,7 +32,7 @@ ssm_refiner:
   loss_w_vis: 1.0
   loss_w_seam: 0.15
   loss_w_zbuf: 0.10
-  lr: 3e-4
-  weight_decay: 1e-4
+  lr: 3.0e-4
+  weight_decay: 1.0e-4
   epochs: 40
   batch_size: 32

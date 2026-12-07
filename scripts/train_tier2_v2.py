@@ -199,7 +199,14 @@ def main() -> None:
         p.requires_grad_(False)
 
     criterion = Tier2RefinerLoss(cfg.ssm_refiner)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=cfg.ssm_refiner.lr, weight_decay=cfg.ssm_refiner.weight_decay)
+    gate_params = [p for n, p in model.named_parameters() if n.endswith("_res_gate")]
+    other_params = [p for n, p in model.named_parameters() if not n.endswith("_res_gate")]
+    optimizer = torch.optim.AdamW(
+        [
+            {"params": other_params, "lr": float(cfg.ssm_refiner.lr), "weight_decay": float(cfg.ssm_refiner.weight_decay)},
+            {"params": gate_params, "lr": float(cfg.ssm_refiner.lr) * 3.0, "weight_decay": 0.0},
+        ]
+    )
     warmup = max(1, min(3, cfg.ssm_refiner.epochs // 8))
 
     def lr_fn(ep: int) -> float:
