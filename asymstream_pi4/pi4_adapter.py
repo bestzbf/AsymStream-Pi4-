@@ -708,6 +708,7 @@ class FrozenPi4Adapter:
         depth_sample_indices: Optional[Sequence[int]] = None,
         use_checkpointing: bool = True,
         patch_positions_fn=None,
+        use_depth_refiner: bool = False,
     ) -> Dict[str, torch.Tensor]:
         """Differentiable GeometryDecoder chunk pass for Route B / Phase 2 LatentAdapter TBPTT training.
 
@@ -772,8 +773,12 @@ class FrozenPi4Adapter:
                     sub_tokens = geometry.reshape(bsz, frames, token_count, hidden_dim)[:, idx_t, 5:, :]
                     sub_flat = sub_tokens.reshape(bsz * len(depth_sample_indices), token_count - 5, hidden_dim)
                     rays, log_depth, confidence, feat = self.model.point_head(sub_flat, height, width)
-                    coarse_depth = log_depth.exp().clamp_min(1e-6).log()
-                    pts = self.model.depth_refiner(rays, coarse_depth, feat)
+                    if use_depth_refiner:
+                        coarse_depth = log_depth.exp().clamp_min(1e-6).log()
+                        pts = self.model.depth_refiner(rays, coarse_depth, feat)
+                    else:
+                        depth_z = log_depth.exp().clamp_min(1e-6)[..., None]
+                        pts = torch.cat((rays * depth_z, depth_z), dim=-1)
                     sampled_local_points = pts.reshape(bsz, len(depth_sample_indices), height, width, 3)
                     sampled_conf = confidence.reshape(bsz, len(depth_sample_indices), height, width).sigmoid()
             out_frozen: Dict[str, torch.Tensor] = {
@@ -890,8 +895,12 @@ class FrozenPi4Adapter:
 
                 def _point_and_refine(sf: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
                     rays, log_depth, confidence, feat = self.model.point_head(sf, height, width)
-                    coarse_depth = log_depth.exp().clamp_min(1e-6).log()
-                    pts_out = self.model.depth_refiner(rays, coarse_depth, feat)
+                    if use_depth_refiner:
+                        coarse_depth = log_depth.exp().clamp_min(1e-6).log()
+                        pts_out = self.model.depth_refiner(rays, coarse_depth, feat)
+                    else:
+                        depth_z = log_depth.exp().clamp_min(1e-6)[..., None]
+                        pts_out = torch.cat((rays * depth_z, depth_z), dim=-1)
                     return pts_out, confidence
 
                 if use_checkpointing and sub_flat.requires_grad:
