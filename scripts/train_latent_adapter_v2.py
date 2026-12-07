@@ -161,6 +161,14 @@ def compute_streaming_adapter_v2_loss(
     if reg_cnt > 0:
         loss_reg = loss_reg / float(reg_cnt)
 
+    # Non-stationary motion floor per clip (strictly invariant to global GT scale!)
+    valid_gt_vals = [float(s.item()) for s, ok in zip(chunk_gt_spreads, valid_scale_flags) if ok]
+    max_clip_gt_spread = max(valid_gt_vals) if valid_gt_vals else 0.0
+    moving_flags = [
+        bool(ok and max_clip_gt_spread > 1e-4 and float(s.item()) >= 0.15 * max_clip_gt_spread)
+        for s, ok in zip(chunk_gt_spreads, valid_scale_flags)
+    ]
+
     # 2. Cross-chunk continuity within each contiguous basin (dimensionless & scale-invariant!)
     cross_pairs = 0
     scale_pairs = 0
@@ -202,15 +210,16 @@ def compute_streaming_adapter_v2_loss(
             disp_pred = (cur_c_aligned - anchor_c[None, :]) @ prev_p[mid, :3, :3]
             disp_gt = (gt_all[:, :3, 3] - gt_anchor_c[None, :]) @ prev_gt[mid, :3, :3]
 
-            if valid_scale_flags[k - 1]:
-                # Exact dimensionless normalization: (disp_pred / pred_spread_{k-1}) vs (disp_gt / gt_spread_{k-1})
+            # Guard against stopped-camera/singular chunks (e.g., Waymo stopped at traffic light in k-1)
+            if moving_flags[k - 1] and float(chunk_gt_spreads[k - 1].item()) >= 0.15 * float(chunk_gt_spreads[k].item()):
                 pred_norm = disp_pred / chunk_pred_spreads[k - 1].detach().clamp_min(1e-5)
                 gt_norm = disp_gt / chunk_gt_spreads[k - 1].clamp_min(1e-5)
-                loss_cross_pose = loss_cross_pose + F.smooth_l1_loss(pred_norm, gt_norm, beta=0.08)
+                if float(gt_norm.abs().max().item()) <= 20.0:
+                    loss_cross_pose = loss_cross_pose + F.smooth_l1_loss(pred_norm, gt_norm, beta=0.08)
             cross_pairs += 1
 
         # Dual cross-chunk scale consistency: step-to-step (k vs k-1) + anchor-to-basin-start (k vs anchor)
-        if valid_scale_flags[k] and valid_scale_flags[k - 1]:
+        if moving_flags[k] and moving_flags[k - 1]:
             log_step = torch.log(chunk_scales[k].clamp_min(1e-5)) - torch.log(
                 chunk_scales[k - 1].detach().clamp_min(1e-5)
             )
@@ -218,7 +227,7 @@ def compute_streaming_adapter_v2_loss(
                 log_step, torch.zeros_like(log_step), beta=0.03
             )
             scale_pairs += 1
-        if k > basin_anchor_k + 1 and valid_scale_flags[k] and valid_scale_flags[basin_anchor_k]:
+        if k > basin_anchor_k + 1 and moving_flags[k] and moving_flags[basin_anchor_k]:
             log_anc = torch.log(chunk_scales[k].clamp_min(1e-5)) - torch.log(
                 chunk_scales[basin_anchor_k].detach().clamp_min(1e-5)
             )
@@ -887,6 +896,7 @@ def main() -> None:
     parser.add_argument("--depth-samples-per-chunk", type=int, default=4)
     parser.add_argument("--basin-reset-prob", type=float, default=0.10)
     parser.add_argument("--lr", type=float, default=2.0e-4)
+    parser.add_argument("--gate-lr-mult", type=float, default=10.0, help="LR multiplier for zero-init residual gates")
     parser.add_argument("--warmup-steps", type=int, default=100)
     parser.add_argument("--weight-decay", type=float, default=1e-4)
     parser.add_argument("--ema-decay", type=float, default=0.995)
@@ -966,7 +976,7 @@ def main() -> None:
         strict_full_len=(args.batch_size > 1),
         seed=args.seed,
         num_workers=args.num_prefetch_workers,
-        queue_size=max(16, args.num_prefetch_workers * 3),
+        queue_size=min(24, max(12, args.num_prefetch_workers * 2)),
     )
     print(
         f"[Phase2] B200 High-Throughput Mode: batch_size={args.batch_size} x grad_accum={args.grad_accum} "
@@ -979,8 +989,18 @@ def main() -> None:
         val_dom_counts[vc.domain] = val_dom_counts.get(vc.domain, 0) + 1
     print(f"[Phase2] Fixed val suite: {len(val_clips)} clips {val_dom_counts}", flush=True)
 
+    gate_params = [
+        p for n, p in latent_adapter.named_parameters() if n.endswith("gate_reg") or n.endswith("gate_patch")
+    ]
+    other_params = [
+        p for n, p in latent_adapter.named_parameters() if not (n.endswith("gate_reg") or n.endswith("gate_patch"))
+    ]
     optimizer = torch.optim.AdamW(
-        latent_adapter.parameters(), lr=args.lr, weight_decay=args.weight_decay, betas=(0.9, 0.95)
+        [
+            {"params": other_params, "lr": args.lr, "weight_decay": args.weight_decay},
+            {"params": gate_params, "lr": args.lr * float(args.gate_lr_mult), "weight_decay": 0.0},
+        ],
+        betas=(0.9, 0.95),
     )
 
     def lr_lambda(opt_step: int) -> float:
@@ -1080,7 +1100,7 @@ def main() -> None:
             _update_ema(ema_adapter, latent_adapter, decay=args.ema_decay)
         optimizer.zero_grad(set_to_none=True)
 
-        if opt_step % 25 == 0 or opt_step == 1:
+        if opt_step % 10 == 0 or opt_step == 1:
             dt = time.perf_counter() - t_log
             avg = {k: v / max(1, tr_cnt) for k, v in tr_sums.items()}
             gates = latent_adapter.gate_summary()
