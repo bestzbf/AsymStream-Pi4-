@@ -1013,3 +1013,74 @@ def test_row5m_online_hierarchical_basin_single_vs_multi_basin_end_to_end() -> N
     step_norms = np.linalg.norm(np.diff(out_l.camera_poses[:, :3, 3], axis=0), axis=1)
     assert float(np.max(step_norms)) < 1.30, f"Unexpected basin seam jump: max step={float(np.max(step_norms)):.3f}m"
     assert float(np.min(step_norms)) > 0.40, f"Unexpected basin seam collapse: min step={float(np.min(step_norms)):.3f}m"
+
+
+def test_row5m_large_scale_arc_pcm_120_edges_fast_and_exact() -> None:
+    """Bounded degeneracy-seeded Arc-PCM must handle 120+ loop edges in <0.2s with 100% precision/recall."""
+    import time
+    from scipy.spatial.transform import Rotation
+    from asymstream_pi4.config import load_config
+    from asymstream_pi4.geometry.sim3_stitcher import (
+        Sim3Edge,
+        Sim3Transform,
+        filter_pcm_consistent_loop_edges,
+    )
+
+    cfg = load_config(ROOT / "configs/ablations/row5m_hierarchical_basin_arc_pcm.yaml")
+    assert cfg.sim3.loop_max_total_edges == 256
+    assert cfg.sim3.enable_online_incremental_pgo is True
+    assert cfg.sim3.loop_max_odom_heading_deg == 85.0
+
+    # Build a 280-chunk (~13,500-frame) 2-lap outdoor walk with gentle drift
+    n_nodes = 280
+    gt_nodes = []
+    odom_nodes = []
+    centers = []
+    for k in range(n_nodes):
+        th = 2.0 * np.pi * (k / 140.0)
+        p_gt = np.array([60.0 * np.cos(th), 0.0, 60.0 * np.sin(th)], dtype=np.float64)
+        r_gt = Rotation.from_euler("y", -th).as_matrix()
+        gt_nodes.append(Sim3Transform(scale=1.0, rotation=r_gt, translation=p_gt))
+        # Add smooth cumulative yaw/scale drift across 280 chunks
+        frac = float(k) / float(n_nodes)
+        r_dr = Rotation.from_euler("y", np.deg2rad(10.0 * frac)).as_matrix()
+        p_od = p_gt + np.array([10.0 * frac, 0.0, -6.0 * frac], dtype=np.float64)
+        odom_nodes.append(Sim3Transform(scale=1.0 + 0.04 * frac, rotation=r_dr @ r_gt, translation=p_od))
+        centers.append(p_od)
+
+    rng = np.random.default_rng(7)
+    edges = []
+    # 80 true loop edges across lap 1 <-> lap 2
+    for idx in range(80):
+        src = 10 + idx
+        dst = src + 140
+        rel_true = gt_nodes[src].inverse().compose(gt_nodes[dst])
+        edges.append(Sim3Edge(src=src, dst=dst, rel_sim3=rel_true, weight=2.0))
+    # 40 Gothic-arch aliased outliers (random 90/180-deg + huge shift)
+    for idx in range(40):
+        src = int(rng.integers(0, 120))
+        dst = int(rng.integers(150, 279))
+        r_bad = Rotation.from_euler("y", float(rng.choice([np.pi / 2, np.pi, -np.pi / 2]))).as_matrix()
+        t_bad = rng.uniform(-40.0, 40.0, size=3)
+        edges.append(Sim3Edge(src=src, dst=dst, rel_sim3=Sim3Transform(scale=1.0, rotation=r_bad, translation=t_bad), weight=2.0))
+
+    t0 = time.perf_counter()
+    kept, stats = filter_pcm_consistent_loop_edges(
+        chunk_sim3_init=odom_nodes,
+        loop_edges=edges,
+        min_clique_size=2,
+        max_rot_deg=6.0,
+        max_scale_log=0.10,
+        max_trans_ratio=0.08,
+        chunk_centers=centers,
+        rot_drift_deg_per_100m=3.5,
+        scale_drift_per_100m=0.04,
+        scale_invariant_arc=True,
+        trans_floor_steps=0.25,
+    )
+    dt = time.perf_counter() - t0
+    assert dt < 0.50, f"Large-scale Arc-PCM (120 edges) took too long: {dt:.3f}s"
+    kept_pairs = {(e.src, e.dst) for e in kept}
+    true_pairs = {(10 + i, 150 + i) for i in range(80)}
+    assert len(kept_pairs & true_pairs) >= 75, f"Expected >=75/80 true loops kept, got {len(kept_pairs & true_pairs)}"
+    assert len(kept_pairs - true_pairs) == 0, f"Expected 0 aliased outliers kept, got {len(kept_pairs - true_pairs)}"

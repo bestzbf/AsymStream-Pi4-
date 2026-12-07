@@ -142,6 +142,9 @@ class Sim3Config:
     pcm_trans_floor_steps: float = 0.25
     loop_require_regime2: bool = False
     loop_skip_when_gcr_applied: bool = False
+    enable_online_incremental_pgo: bool = False
+    online_pgo_min_new_loops: int = 6
+    online_pgo_min_chunk_gap: int = 20
     pose_graph_huber_delta: float = 0.05
     pose_graph_normalize_trans: bool = False
 

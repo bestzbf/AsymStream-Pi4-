@@ -11,6 +11,13 @@ base: row5l_dual_regime_arc_pcm.yaml
 name: row5m_hierarchical_basin_arc_pcm
 sim3:
   loop_max_odom_heading_deg: 85.0
+  loop_max_total_edges: 256
+  loop_subwindow_cooldown_chunks: 2
+  loop_spatial_radius_ratio: 0.25
+  loop_max_shift_path_ratio: 0.20
+  enable_online_incremental_pgo: true
+  online_pgo_min_new_loops: 6
+  online_pgo_min_chunk_gap: 20
 gcr:
   enable_hierarchical_basins: true
   basin_min_chunks: 3

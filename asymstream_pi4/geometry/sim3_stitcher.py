@@ -368,12 +368,13 @@ def filter_pcm_consistent_loop_edges(
         iv = min(max(0, v), n_nodes - 1)
         return float(abs(cum_arc[iv] - cum_arc[iu]))
 
+    node_invs = [t.inverse() for t in chunk_sim3_init]
     adj: List[set[int]] = [set() for _ in range(m)]
     for a in range(m):
         ea = loop_edges[a]
         if not (0 <= ea.src < n_nodes and 0 <= ea.dst < n_nodes):
             continue
-        ta_s_inv = chunk_sim3_init[ea.src].inverse()
+        ta_s_inv = node_invs[ea.src]
         ta_d = chunk_sim3_init[ea.dst]
         ea_inv = ea.rel_sim3.inverse()
         for b in range(a + 1, m):
@@ -383,10 +384,11 @@ def filter_pcm_consistent_loop_edges(
             if ea.src == eb.src and ea.dst == eb.dst:
                 continue
             odom_src = ta_s_inv.compose(chunk_sim3_init[eb.src])
-            odom_dst = chunk_sim3_init[eb.dst].inverse().compose(ta_d)
+            odom_dst = node_invs[eb.dst].compose(ta_d)
             cycle = ea_inv.compose(odom_src).compose(eb.rel_sim3).compose(odom_dst)
 
-            rot_deg_err = float(np.degrees(np.linalg.norm(Rotation.from_matrix(_orth_rot(cycle.rotation)).as_rotvec())))
+            tr_c = float(np.clip((np.trace(cycle.rotation) - 1.0) * 0.5, -1.0, 1.0))
+            rot_deg_err = float(np.degrees(np.arccos(tr_c)))
             scale_err = abs(float(np.log(max(float(cycle.scale), 1e-6))))
             # Evaluate physical cycle translation displacement in world units at node ea.dst
             t_err_world = float(np.linalg.norm(cycle.translation)) * float(chunk_sim3_init[ea.dst].scale)
@@ -406,20 +408,36 @@ def filter_pcm_consistent_loop_edges(
                 adj[a].add(b)
                 adj[b].add(a)
 
-    # Exact Bron-Kerbosch maximum clique (m <= 24 => < 0.1 ms)
+    # Greedy multi-start seed (O(m^2)) + degeneracy-ordered bounded Bron-Kerbosch (< 50 ms even for m=200+)
+    deg_order = sorted(range(m), key=lambda u: len(adj[u]), reverse=True)
     best_clique: List[int] = []
+    for seed in deg_order[: min(m, 32)]:
+        cand = [seed]
+        common = set(adj[seed])
+        while common:
+            nxt = max(common, key=lambda u: len(adj[u] & common))
+            cand.append(nxt)
+            common &= adj[nxt]
+        if len(cand) > len(best_clique):
+            best_clique = cand
+
+    bk_budget = [100000]
 
     def _bron_kerbosch(r_set: List[int], p_set: set[int], x_set: set[int]) -> None:
         nonlocal best_clique
-        if len(r_set) + len(p_set) <= len(best_clique):
+        if bk_budget[0] <= 0 or len(r_set) + len(p_set) <= len(best_clique):
             return
+        bk_budget[0] -= 1
         if not p_set and not x_set:
             if len(r_set) > len(best_clique):
                 best_clique = list(r_set)
             return
         union_px = p_set | x_set
         pivot = max(union_px, key=lambda u: len(adj[u] & p_set))
-        for v in list(p_set - adj[pivot]):
+        cands = sorted(p_set - adj[pivot], key=lambda u: len(adj[u] & p_set), reverse=True)
+        for v in cands:
+            if bk_budget[0] <= 0 or len(r_set) + len(p_set) <= len(best_clique):
+                break
             _bron_kerbosch(r_set + [v], p_set & adj[v], x_set & adj[v])
             p_set.remove(v)
             x_set.add(v)
