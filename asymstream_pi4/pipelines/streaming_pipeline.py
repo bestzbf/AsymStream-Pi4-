@@ -72,7 +72,11 @@ class AsymStreamPi4Pipeline:
         self.adapter = adapter
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.cfg = cfg
-        if cfg.tracker.po_static_visibility and cfg.ssm_refiner.enabled:
+        if (
+            cfg.tracker.po_static_visibility
+            and cfg.ssm_refiner.enabled
+            and not cfg.ssm_refiner.scale_invariant_v2
+        ):
             raise ValueError("PO static visibility requires Tier-1 trajectories")
         self.scheduler = HybridWindowScheduler(cfg.window)
         self.anchor_mgr = AnchorManager(cfg.window, cfg.tracker)

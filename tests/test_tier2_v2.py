@@ -133,6 +133,22 @@ def test_tier2_v2_zero_init_identity_equivariance_and_gradients():
     assert vis_diff < 1e-4, f"Visibility not scale-invariant: {vis_diff}"
     assert xyz_rel_diff < 1e-3, f"3D output not scale-equivariant: {xyz_rel_diff}"
 
+    # 4. EXACT full Sim(3) equivariance: arbitrary 3D rotation R in SO(3) + large shift t + 100x scale s!
+    g_rot = torch.Generator().manual_seed(99)
+    q_mat, _ = torch.linalg.qr(torch.randn(3, 3, generator=g_rot))
+    if float(torch.linalg.det(q_mat).item()) < 0:
+        q_mat[:, 0] = -q_mat[:, 0]
+    shift = torch.tensor([42.5, -18.3, 91.7], dtype=torch.float32)
+    sc = 100.0
+    raw_sim3 = sc * (s1[1] @ q_mat.T) + shift
+    ref_sim3 = sc * (s1[2] @ q_mat.T) + shift
+    out_sim3 = model(f1, raw_sim3, refresh_tracks_3d=ref_sim3, vis_prior=s1[7])
+    expected_3d = sc * (out_a["refined_tracks_3d"] @ q_mat.T) + shift
+    sim3_vis_diff = float((out_a["visibility"] - out_sim3["visibility"]).abs().max().item())
+    sim3_xyz_diff = float((expected_3d - out_sim3["refined_tracks_3d"]).abs().max().item()) / sc
+    assert sim3_vis_diff < 1e-4, f"Visibility not Sim(3)-invariant: {sim3_vis_diff}"
+    assert sim3_xyz_diff < 1e-3, f"3D output not Sim(3)-equivariant: {sim3_xyz_diff}"
+
 
 def test_tier2_v2_bidirectional_streaming_windowed_long_horizon():
     cfg = SSMRefinerConfig(

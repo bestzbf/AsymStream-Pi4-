@@ -204,7 +204,7 @@ def main() -> None:
     optimizer = torch.optim.AdamW(
         [
             {"params": other_params, "lr": float(cfg.ssm_refiner.lr), "weight_decay": float(cfg.ssm_refiner.weight_decay)},
-            {"params": gate_params, "lr": float(cfg.ssm_refiner.lr) * 3.0, "weight_decay": 0.0},
+            {"params": gate_params, "lr": float(cfg.ssm_refiner.lr) * 10.0, "weight_decay": 0.0},
         ]
     )
     warmup = max(1, min(3, cfg.ssm_refiner.epochs // 8))
@@ -258,14 +258,18 @@ def main() -> None:
             vis_prior = batch["raw_vis"].cuda(non_blocking=True) if "raw_vis" in batch else None
             has_2d = "has_2d_proj" in batch and bool((batch["has_2d_proj"] > 0.5).any())
 
-            # Scale-equivariant random global scale augmentation [0.2x .. 5.0x] (explicitly verifies invariance!)
+            # Sim(3)-equivariant random global SO(3) rotation + scale [0.25x .. 4.0x] augmentation
             if cfg.ssm_refiner.scale_invariant_v2:
                 sc = float(math.exp(random.uniform(math.log(0.25), math.log(4.0))))
-                raw_3d = raw_3d * sc
-                ref_3d = ref_3d * sc
-                gt_3d = gt_3d * sc
+                q_rot, _ = torch.linalg.qr(torch.randn(3, 3, device=raw_3d.device, dtype=torch.float32))
+                if torch.linalg.det(q_rot) < 0:
+                    q_rot[:, 0] = -q_rot[:, 0]
+                raw_3d = torch.matmul(raw_3d, q_rot.T) * sc
+                ref_3d = torch.matmul(ref_3d, q_rot.T) * sc
+                gt_3d = torch.matmul(gt_3d, q_rot.T) * sc
                 if has_2d:
                     w2c = batch["camera_poses_w2c"].cuda(non_blocking=True).clone()
+                    w2c[..., :3, :3] = torch.matmul(w2c[..., :3, :3], q_rot.T)
                     w2c[..., :3, 3] *= sc
                 else:
                     w2c = None
@@ -309,7 +313,7 @@ def main() -> None:
             f"(3d={tr_avg['loss_3d']:.3f} vis={tr_avg['loss_vis']:.3f} 2d={tr_avg['loss_2d']:.3f}) | "
             f"val_raw: loss={val_raw['val_loss']:.4f} AJ={val_raw['aj_3d']:.2f}% APD={val_raw['apd_3d']:.2f}% "
             f"OA={val_raw['oa']:.2f}% reapp={val_raw['aj_3d_reapp']:.2f}% | "
-            f"val_ema: AJ={val_ema['aj_3d']:.2f}% OA={val_ema['oa']:.2f}% reapp={val_ema['aj_3d_reapp']:.2f}% | "
+            f"val_ema: AJ={val_ema['aj_3d']:.2f}% APD={val_ema['apd_3d']:.2f}% OA={val_ema['oa']:.2f}% reapp={val_ema['aj_3d_reapp']:.2f}% | "
             f"g=({vg:+.3f},{dg:+.3f},{ag:+.3f}) ({dt:.1f}s)",
             flush=True,
         )

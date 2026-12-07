@@ -842,6 +842,8 @@ class Spatial3DNeighborhoodCoupler(nn.Module):
         h_bt: torch.Tensor,  # [BT_c, N, D]
         xyz_bt: torch.Tensor,  # [BT_c, N, 3]
         vis_bt: torch.Tensor,  # [BT_c, N, 1]
+        xyz_prev_bt: Optional[torch.Tensor] = None,  # [BT_c, N, 3]
+        xyz_next_bt: Optional[torch.Tensor] = None,  # [BT_c, N, 3]
     ) -> torch.Tensor:
         bt, n_pts, dim = h_bt.shape
         h_norm = self.norm(h_bt)
@@ -864,12 +866,42 @@ class Spatial3DNeighborhoodCoupler(nn.Module):
         rel_xyz = xyz_nbr - xyz_bt.unsqueeze(2)
         rel_norm = torch.linalg.norm(rel_xyz, dim=-1, keepdim=True)
         if self.scale_invariant:
-            # Strictly invariant to both scene scale c > 0 and world translation!
+            # Strictly Sim(3)-invariant (rotation + translation + scale invariant!) rigidity & co-motion edge features:
+            # [tanh(d_cur), tanh(5*(d_cur - d_prev)), tanh(5*(d_next - d_cur)), vel_align_cos, vis_nbr]
             spread = torch.linalg.norm(xyz_bt - xyz_bt.mean(dim=1, keepdim=True), dim=-1).mean(dim=1)
-            f_scale = spread.clamp(min=1e-4).view(bt, 1, 1, 1)
-            rel_xyz = torch.tanh(rel_xyz / f_scale)
-            rel_norm = torch.tanh(rel_norm / f_scale)
-        edge_feat = self.edge_mlp(torch.cat((rel_xyz, rel_norm, vis_nbr), dim=-1))
+            f_scale = spread.clamp(min=1e-5).view(bt, 1, 1, 1)
+            d_cur = rel_norm / f_scale
+            if xyz_prev_bt is not None and xyz_next_bt is not None:
+                xp_nbr = torch.gather(xyz_prev_bt, 1, flat_idx.unsqueeze(-1).expand(-1, -1, 3)).view(
+                    bt, n_pts, k_eff, 3
+                )
+                xn_nbr = torch.gather(xyz_next_bt, 1, flat_idx.unsqueeze(-1).expand(-1, -1, 3)).view(
+                    bt, n_pts, k_eff, 3
+                )
+                d_prev = torch.linalg.norm(xp_nbr - xyz_prev_bt.unsqueeze(2), dim=-1, keepdim=True) / f_scale
+                d_next = torch.linalg.norm(xn_nbr - xyz_next_bt.unsqueeze(2), dim=-1, keepdim=True) / f_scale
+                vel_i = 0.5 * (xyz_next_bt - xyz_prev_bt).unsqueeze(2)  # [BT_c, N, 1, 3]
+                vel_j = 0.5 * (xn_nbr - xp_nbr)  # [BT_c, N, k, 3]
+                vi_n = torch.linalg.norm(vel_i, dim=-1, keepdim=True)
+                vj_n = torch.linalg.norm(vel_j, dim=-1, keepdim=True)
+                eps_sq = (1e-3 * f_scale).pow(2)
+                vel_cos = (vel_i * vel_j).sum(dim=-1, keepdim=True) / (vi_n * vj_n + eps_sq)
+                edge_in = torch.cat(
+                    (
+                        torch.tanh(d_cur),
+                        torch.tanh(5.0 * (d_cur - d_prev)),
+                        torch.tanh(5.0 * (d_next - d_cur)),
+                        vel_cos.clamp(-1.0, 1.0),
+                        vis_nbr,
+                    ),
+                    dim=-1,
+                )
+            else:
+                zeros_e = torch.zeros_like(d_cur)
+                edge_in = torch.cat((torch.tanh(d_cur), zeros_e, zeros_e, zeros_e, vis_nbr), dim=-1)
+            edge_feat = self.edge_mlp(edge_in)
+        else:
+            edge_feat = self.edge_mlp(torch.cat((rel_xyz, rel_norm, vis_nbr), dim=-1))
 
         k_h = (k_nbr + edge_feat).view(bt, n_pts, k_eff, self.num_heads, self.head_dim)
         v_h = (v_nbr + edge_feat).view(bt, n_pts, k_eff, self.num_heads, self.head_dim)
@@ -903,15 +935,34 @@ class Spatial3DNeighborhoodCoupler(nn.Module):
 
         bt = bsz * t_len
         h_bt = h.permute(0, 2, 1, 3).reshape(bt, n_pts, dim)
-        xyz_bt = xyz.permute(0, 2, 1, 3).reshape(bt, n_pts, 3).float()
+        xyz_f = torch.nan_to_num(xyz.float(), nan=0.0)
+        xyz_bt = xyz_f.permute(0, 2, 1, 3).reshape(bt, n_pts, 3)
         vis_bt = vis_prior.permute(0, 2, 1).reshape(bt, n_pts, 1).float().clamp(0.05, 1.0)
+        if self.scale_invariant:
+            if t_len >= 2:
+                xyz_prev = torch.cat((xyz_f[:, :, :1], xyz_f[:, :, :-1]), dim=2)
+                xyz_next = torch.cat((xyz_f[:, :, 1:], xyz_f[:, :, -1:]), dim=2)
+            else:
+                xyz_prev = xyz_f
+                xyz_next = xyz_f
+            xyz_prev_bt = xyz_prev.permute(0, 2, 1, 3).reshape(bt, n_pts, 3)
+            xyz_next_bt = xyz_next.permute(0, 2, 1, 3).reshape(bt, n_pts, 3)
+        else:
+            xyz_prev_bt = None
+            xyz_next_bt = None
 
         chunk_bt = 256
         if bt <= chunk_bt:
-            h_out = self._forward_bt_chunk(h_bt, xyz_bt, vis_bt)
+            h_out = self._forward_bt_chunk(h_bt, xyz_bt, vis_bt, xyz_prev_bt=xyz_prev_bt, xyz_next_bt=xyz_next_bt)
         else:
             outs = [
-                self._forward_bt_chunk(h_bt[s : s + chunk_bt], xyz_bt[s : s + chunk_bt], vis_bt[s : s + chunk_bt])
+                self._forward_bt_chunk(
+                    h_bt[s : s + chunk_bt],
+                    xyz_bt[s : s + chunk_bt],
+                    vis_bt[s : s + chunk_bt],
+                    xyz_prev_bt=(xyz_prev_bt[s : s + chunk_bt] if xyz_prev_bt is not None else None),
+                    xyz_next_bt=(xyz_next_bt[s : s + chunk_bt] if xyz_next_bt is not None else None),
+                )
                 for s in range(0, bt, chunk_bt)
             ]
             h_out = torch.cat(outs, dim=0)
@@ -923,11 +974,13 @@ class CrossChunkDualStateSSMRefiner(nn.Module):
     """Lightweight O(1)-VRAM cross-chunk 3D trajectory, N2N spatial, & visibility refiner.
 
     Supports both legacy v1 (12-dim causal) and Phase 3 v2 (`scale_invariant_v2=True`, 16-dim
-    dimensionless features + Bidirectional Parallel-Scan SSM + exact zero-init residual gates).
+    exact Sim(3)-invariant kinematic/Z-buffer features + Bidirectional Parallel-Scan SSM +
+    Sim(3)-Equivariant Multi-Scale Temporal Basis Refiner + exact zero-init residual gates).
     """
 
     INPUT_DIM = 12
     INPUT_DIM_V2 = 16
+    TEMPORAL_BASIS_OFFSETS: Tuple[int, ...] = (-8, -4, -2, -1, 1, 2, 4, 8)
 
     def __init__(self, cfg: SSMRefinerConfig):
         super().__init__()
@@ -995,7 +1048,9 @@ class CrossChunkDualStateSSMRefiner(nn.Module):
             nn.Linear(d * 2, d),
             nn.GELU(),
         )
-        self.delta_head = nn.Linear(d, 3)
+        # In scale_invariant_v2 mode, predict K=8 scalar temporal-basis weights (exact Sim(3)-equivariant!)
+        # instead of raw world-frame (dx, dy, dz) offsets that break SO(3) equivariance.
+        self.delta_head = nn.Linear(d, len(self.TEMPORAL_BASIS_OFFSETS) if self.scale_invariant_v2 else 3)
         self.res_gate_head = nn.Linear(d, 1)
         self.anchor_gate_head = nn.Linear(d, 1)
         self.vis_head = nn.Linear(d, 1)
@@ -1007,11 +1062,11 @@ class CrossChunkDualStateSSMRefiner(nn.Module):
             nn.init.zeros_(self.ego_logz_head.bias)
 
         if self.scale_invariant_v2:
-            # Small non-zero head weights + strictly zero scalar gates => exact identity at step 0
-            # (refined_3d == raw_3d AND visibility == vis_prior) with immediate non-zero step-1 grads!
-            nn.init.normal_(self.delta_head.weight, mean=0.0, std=0.02)
+            # Non-zero head weights + strictly zero scalar gates => exact identity at step 0
+            # (refined_3d == raw_3d AND visibility == vis_prior) with strong step-1 gate gradients!
+            nn.init.normal_(self.delta_head.weight, mean=0.0, std=0.05)
             nn.init.zeros_(self.delta_head.bias)
-            nn.init.normal_(self.vis_head.weight, mean=0.0, std=0.02)
+            nn.init.normal_(self.vis_head.weight, mean=0.0, std=0.05)
             nn.init.zeros_(self.vis_head.bias)
             nn.init.zeros_(self.res_gate_head.weight)
             nn.init.constant_(self.res_gate_head.bias, 0.0)
@@ -1032,6 +1087,82 @@ class CrossChunkDualStateSSMRefiner(nn.Module):
             self.vis_res_gate = None
             self.delta_res_gate = None
             self.anchor_res_gate = None
+
+    @staticmethod
+    def _build_sim3_invariant_inputs(
+        feats_4d: torch.Tensor,
+        raw_4d: torch.Tensor,
+        ref_4d: Optional[torch.Tensor],
+        vis_prior_4d: Optional[torch.Tensor],
+    ) -> torch.Tensor:
+        """Project cached/live inputs into a strictly Sim(3)-invariant 16-dim tensor [B, N, T, 16].
+
+        Invariant under ANY global rotation R in SO(3), translation t in R^3, and positive scale s > 0!
+        """
+        bsz, n_pts, t_len, _ = feats_4d.shape
+        raw = torch.nan_to_num(raw_4d.float(), nan=0.0)
+        if n_pts > 1:
+            disp_t = (raw - raw.mean(dim=1, keepdim=True)).norm(dim=-1).mean(dim=1)  # [B, T]
+            spread_scene = torch.median(disp_t, dim=1).values.view(bsz, 1, 1, 1)
+        else:
+            spread_scene = torch.zeros((bsz, 1, 1, 1), device=raw.device, dtype=raw.dtype)
+        extent_n = (raw - raw.mean(dim=2, keepdim=True)).norm(dim=-1).mean(dim=2, keepdim=True).unsqueeze(-1)
+        s_scale = torch.maximum(spread_scene, extent_n).clamp(min=1e-5)  # [B, N, 1, 1]
+        eps_sq = (1e-3 * s_scale).squeeze(-1).pow(2)  # [B, N, 1]
+
+        disp_mean = (raw - raw.mean(dim=2, keepdim=True)).norm(dim=-1)  # [B, N, T]
+        vel_bwd = torch.zeros_like(raw)
+        vel_fwd = torch.zeros_like(raw)
+        if t_len >= 2:
+            step_v = raw[:, :, 1:] - raw[:, :, :-1]
+            vel_bwd[:, :, 1:] = step_v
+            vel_fwd[:, :, :-1] = step_v
+        accel = vel_fwd - vel_bwd
+        vb_n = vel_bwd.norm(dim=-1)
+        vf_n = vel_fwd.norm(dim=-1)
+        acc_n = accel.norm(dim=-1)
+        cos_turn = ((vel_bwd * vel_fwd).sum(dim=-1) / (vb_n * vf_n + eps_sq)).clamp(-1.0, 1.0)
+
+        if ref_4d is not None:
+            ref_c = torch.where(torch.isfinite(ref_4d), ref_4d.float(), raw)
+            anc_diff = ref_c - raw
+        else:
+            anc_diff = torch.zeros_like(raw)
+        anc_n = anc_diff.norm(dim=-1)
+        cos_anc = ((anc_diff * vel_bwd).sum(dim=-1) / (anc_n * vb_n + eps_sq)).clamp(-1.0, 1.0)
+
+        vp = (
+            vis_prior_4d.float() if vis_prior_4d is not None else feats_4d[..., 12].float()
+        ).clamp(0.0, 1.0)
+        vp_bwd = torch.zeros_like(vp)
+        vp_fwd = torch.zeros_like(vp)
+        if t_len >= 2:
+            dvp = vp[:, :, 1:] - vp[:, :, :-1]
+            vp_bwd[:, :, 1:] = dvp
+            vp_fwd[:, :, :-1] = dvp
+
+        s_flat = s_scale.squeeze(-1)  # [B, N, 1]
+        return torch.stack(
+            (
+                feats_4d[..., 3].float().clamp(-2.0, 2.0),           # 0: zbuf_rel
+                feats_4d[..., 4].float().clamp(0.0, 1.0),            # 1: mot_conf
+                feats_4d[..., 5].float().clamp(0.0, 1.0),            # 2: geo_conf
+                feats_4d[..., 6].float().clamp(0.0, 1.0),            # 3: dino_origin
+                feats_4d[..., 7].float().clamp(0.0, 1.0),            # 4: dino_refresh
+                feats_4d[..., 8].float().clamp(0.0, 1.0),            # 5: seam_flag
+                vp,                                                  # 6: vis_prior
+                torch.tanh(disp_mean / (1.5 * s_flat)),              # 7: norm disp from track centroid
+                torch.tanh(vb_n / (0.10 * s_flat)),                  # 8: norm backward speed
+                torch.tanh(vf_n / (0.10 * s_flat)),                  # 9: norm forward speed
+                torch.tanh(acc_n / (0.10 * s_flat)),                 # 10: norm 2nd-order acceleration/jerk
+                cos_turn,                                            # 11: velocity turning cosine
+                torch.tanh(anc_n / (0.20 * s_flat)),                 # 12: norm anchor discrepancy
+                cos_anc,                                             # 13: anchor-motion cosine
+                vp_bwd.clamp(-1.0, 1.0),                             # 14: backward vis gradient (occlusion onset)
+                vp_fwd.clamp(-1.0, 1.0),                             # 15: forward vis gradient (reappearance onset)
+            ),
+            dim=-1,
+        ).to(dtype=feats_4d.dtype)
 
     def _decode_outputs(
         self,
@@ -1061,26 +1192,41 @@ class CrossChunkDualStateSSMRefiner(nn.Module):
 
             res_gate = torch.sigmoid(self.res_gate_head(fused)).view(bsz, n_pts, t_len, 1)
             eff_gate = res_gate * (1.0 - 0.60 * clear_conf)
-            # Strictly scale-equivariant radial depth scale (no hardcoded meters!)
-            raw_scale = raw_4d.norm(dim=-1, keepdim=True).clamp(min=1e-4).detach()
-            d_scale = float(getattr(self.cfg, "delta_res_max", 0.25)) * torch.tanh(self.delta_res_gate)
-            delta_xyz = eff_gate * raw_scale * d_scale * torch.tanh(
-                self.delta_head(fused).view(bsz, n_pts, t_len, 3)
-            )
-            a_scale = torch.tanh(self.anchor_res_gate).clamp(0.0, 1.0)
-            alpha = a_scale * torch.sigmoid(self.anchor_gate_head(fused)).view(bsz, n_pts, t_len, 1)
 
-            # Exact zero-init residual on calibrated Tier-1 visibility logit!
+            # Exact zero-init residual on calibrated Tier-1 visibility logit (wide dynamic range to flip high-conf FP!)
             base_vis_prob = (
                 vis_prior_4d.float()
                 if vis_prior_4d is not None
                 else feats_4d[..., 12].float()
             ).clamp(1e-3, 1.0 - 1e-3)
             base_vis_logit = torch.logit(base_vis_prob)
-            v_scale = float(getattr(self.cfg, "vis_res_max", 3.0)) * torch.tanh(self.vis_res_gate)
+            v_scale = float(getattr(self.cfg, "vis_res_max", 8.0)) * torch.tanh(self.vis_res_gate)
             vis_logit = base_vis_logit + v_scale * torch.tanh(
-                self.vis_head(h_vis).view(bsz, n_pts, t_len).float()
+                self.vis_head(h_vis).view(bsz, n_pts, t_len).float() / 2.0
             )
+
+            # Exact Sim(3)-Equivariant Multi-Scale Temporal Basis Refiner:
+            # delta_X_t = eff_gate * d_scale * sum_k w_{t,k} * vis_{t+k} * (X_{t+k} - X_t)
+            # Transforms strictly covariantly as s * R @ delta_X_t under ANY global (s, R, t) in Sim(3)!
+            raw_clean = torch.nan_to_num(raw_4d.float(), nan=0.0)
+            t_idx = torch.arange(t_len, device=raw_4d.device)
+            diffs = []
+            vis_nbrs = []
+            for k in self.TEMPORAL_BASIS_OFFSETS:
+                idx_k = (t_idx + k).clamp(0, t_len - 1)
+                diffs.append(raw_clean.index_select(2, idx_k) - raw_clean)
+                vis_nbrs.append(base_vis_prob.index_select(2, idx_k))
+            diff_stack = torch.stack(diffs, dim=-2)  # [B, N, T, K, 3]
+            vis_stack = torch.stack(vis_nbrs, dim=-1)  # [B, N, T, K]
+            n_basis = len(self.TEMPORAL_BASIS_OFFSETS)
+            basis_w = torch.tanh(self.delta_head(fused).view(bsz, n_pts, t_len, n_basis)) / float(n_basis)
+            d_scale = float(getattr(self.cfg, "delta_res_max", 0.50)) * torch.tanh(self.delta_res_gate)
+            delta_xyz = (
+                eff_gate * d_scale * ((basis_w * vis_stack).unsqueeze(-1) * diff_stack).sum(dim=-2)
+            ).to(dtype=raw_4d.dtype)
+
+            a_scale = 0.35 * torch.tanh(self.anchor_res_gate).clamp(0.0, 1.0)
+            alpha = a_scale * torch.sigmoid(self.anchor_gate_head(fused)).view(bsz, n_pts, t_len, 1)
 
             blended = ((1.0 - alpha) * raw_4d + alpha * ref_4d) if ref_4d is not None else raw_4d
             refined_3d = blended + delta_xyz
@@ -1157,10 +1303,19 @@ class CrossChunkDualStateSSMRefiner(nn.Module):
         bsz, n_pts, t_len, _ = feats_4d.shape
         d = self.cfg.hidden_dim
 
-        h = self.in_embed(feats_4d.reshape(bsz * n_pts, t_len, self.in_dim))
+        in_feats = (
+            self._build_sim3_invariant_inputs(feats_4d, raw_4d, ref_4d, vp_4d)
+            if self.scale_invariant_v2
+            else feats_4d
+        )
+        h = self.in_embed(in_feats.reshape(bsz * n_pts, t_len, self.in_dim))
         h_traj = h
         h_vis = h
-        spatial_vis = feats_4d[..., 12] if self.scale_invariant_v2 else feats_4d[..., 6]
+        spatial_vis = (
+            (vp_4d if vp_4d is not None else feats_4d[..., 12])
+            if self.scale_invariant_v2
+            else feats_4d[..., 6]
+        )
 
         for l_idx, (tb, vb) in enumerate(zip(self.traj_blocks, self.vis_blocks)):
             h_traj = tb(h_traj)
@@ -1346,10 +1501,19 @@ class CrossChunkDualStateSSMRefiner(nn.Module):
             rf_c = ref_4d[:, :, t0:t1].to(target_dev, non_blocking=True) if ref_4d is not None else None
             vp_c = vp_4d[:, :, t0:t1].to(target_dev, non_blocking=True) if vp_4d is not None else None
 
-            h = self.in_embed(f_c.reshape(bsz * n_pts, tc, self.in_dim))
+            in_c = (
+                self._build_sim3_invariant_inputs(f_c, r_c, rf_c, vp_c)
+                if self.scale_invariant_v2
+                else f_c
+            )
+            h = self.in_embed(in_c.reshape(bsz * n_pts, tc, self.in_dim))
             h_traj = h
             h_vis = h
-            spatial_vis_c = f_c[..., 12] if self.scale_invariant_v2 else f_c[..., 6]
+            spatial_vis_c = (
+                (vp_c if vp_c is not None else f_c[..., 12])
+                if self.scale_invariant_v2
+                else f_c[..., 6]
+            )
 
             for l_idx, (tb, vb) in enumerate(zip(self.traj_blocks, self.vis_blocks)):
                 h_traj, traj_states[l_idx] = tb.forward_chunk(h_traj, traj_states[l_idx])
@@ -1447,7 +1611,17 @@ class Tier2RefinerLoss(nn.Module):
             depth_norm = g3d.norm(dim=-1, keepdim=True).clamp(min=(1e-4 if is_v2 else 0.5)).detach()
             p3d_norm = p3d[vis_valid] / depth_norm[vis_valid]
             g3d_norm = g3d[vis_valid] / depth_norm[vis_valid]
-            if w_flat is None:
+            if is_v2:
+                # Cauchy / log-L1 loss aligned to TAPVid-3D APD_3D buckets (1%, 2%, 4%, 8%, 16%):
+                # maximizes precision on accurate points and suppresses 50%+ outlier blur!
+                rel_dist = (p3d_norm - g3d_norm).norm(dim=-1)
+                el_3d = 0.02 * torch.log1p(rel_dist / 0.02)
+                if w_flat is None:
+                    loss_3d = el_3d.mean()
+                else:
+                    wt_3d = w_flat[vis_valid]
+                    loss_3d = (el_3d * wt_3d).sum() / wt_3d.sum().clamp_min(1e-6)
+            elif w_flat is None:
                 loss_3d = F.smooth_l1_loss(p3d_norm, g3d_norm, beta=0.05)
             else:
                 el_3d = F.smooth_l1_loss(p3d_norm, g3d_norm, beta=0.05, reduction="none")
@@ -1545,7 +1719,9 @@ class Tier2RefinerLoss(nn.Module):
             zdiff = zbuf_diff.reshape(-1, t_len).float()
             fin_z = torch.isfinite(zdiff)
             tau = float(getattr(self.cfg, "zbuf_rel_tau", 0.04)) if is_v2 else float(self.cfg.zbuffer_tau)
-            occ_phys = valid & fin_z & (zdiff > 2.0 * tau)
+            occ_phys = valid & fin_z & (zdiff > (2.5 if is_v2 else 2.0) * tau)
+            if is_v2:
+                occ_phys = occ_phys & (gvis < 0.25)
             surf_phys = valid & fin_z & (zdiff.abs() < 0.5 * tau) & (gvis > 0.75)
             parts = []
             if occ_phys.any():
