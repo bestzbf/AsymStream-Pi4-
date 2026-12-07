@@ -12,7 +12,7 @@ name: row7c_row5m_latent_v2
 latent_adapter:
   enabled: true
   checkpoint: null
-  num_slots: 64
+  num_slots: 128
   mem_dim: 256
   num_heads: 8
   start_loop: 10

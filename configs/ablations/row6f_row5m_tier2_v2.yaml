@@ -10,9 +10,9 @@ name: row6f_row5m_tier2_v2
 ssm_refiner:
   enabled: true
   checkpoint: null
-  hidden_dim: 128
-  num_layers: 3
-  state_dim: 32
+  hidden_dim: 256
+  num_layers: 4
+  state_dim: 64
   dropout: 0.1
   use_mamba_if_available: false
   use_spatial_n2n: true
@@ -34,5 +34,5 @@ ssm_refiner:
   loss_w_zbuf: 0.10
   lr: 3e-4
   weight_decay: 1e-4
-  epochs: 30
-  batch_size: 8
+  epochs: 40
+  batch_size: 32

@@ -427,6 +427,8 @@ def main() -> None:
     parser.add_argument("--max-seqs", type=int, default=80)
     parser.add_argument("--max-frames", type=int, default=384)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--shard-idx", type=int, default=0)
+    parser.add_argument("--num-shards", type=int, default=1)
     parser.add_argument("--overwrite", action="store_true")
     args = parser.parse_args()
 
@@ -475,8 +477,13 @@ def main() -> None:
                 query_mode="query_first",
             )
         limit = min(len(ds), args.max_seqs) if args.max_seqs > 0 else len(ds)
-        print(f"[CacheV2] {args.dataset}/{args.split}: {limit}/{len(ds)} seqs -> {cache_dir}", flush=True)
-        for idx in range(limit):
+        shard_ids = [i for i in range(limit) if (i % max(1, args.num_shards)) == args.shard_idx]
+        print(
+            f"[CacheV2] {args.dataset}/{args.split}: shard {args.shard_idx}/{args.num_shards} "
+            f"({len(shard_ids)}/{limit} seqs) -> {cache_dir}",
+            flush=True,
+        )
+        for idx in shard_ids:
             try:
                 sample = ds[idx]
                 out_file = cache_dir / f"{args.dataset}_{sample.seq_name.replace('/', '_')}.npz"
@@ -526,10 +533,17 @@ def main() -> None:
         with h5py.File(h5_path, "r") as f:
             scenes = sorted(f[args.split].keys())
             rng.shuffle(scenes)
+            n_sh = max(1, int(args.num_shards))
+            scenes = scenes[args.shard_idx :: n_sh]
+            target_sh = (args.max_seqs + n_sh - 1) // n_sh
             saved = 0
-            print(f"[CacheV2] {args.dataset} ({h5_path}): target {args.max_seqs} seqs -> {cache_dir}", flush=True)
+            print(
+                f"[CacheV2] {args.dataset} ({h5_path}): shard {args.shard_idx}/{n_sh} "
+                f"target {target_sh} seqs -> {cache_dir}",
+                flush=True,
+            )
             for sid in scenes:
-                if saved >= args.max_seqs:
+                if saved >= target_sh:
                     break
                 try:
                     seq = build_real_mugen_track_sequence(

@@ -347,6 +347,7 @@ class MugenH5MultiDomainSampler:
         overlap: int = 8,
         target_hw_choices: Sequence[Tuple[int, int]] = ((384, 512),),
         depth_samples_per_chunk: int = 4,
+        strict_full_len: bool = False,
         seed: int = 42,
     ):
         if not domains:
@@ -358,6 +359,7 @@ class MugenH5MultiDomainSampler:
         self.clip_len = self.overlap + self.num_chunks * self.chunk_new
         self.target_hw_choices = list(target_hw_choices)
         self.depth_samples_per_chunk = int(depth_samples_per_chunk)
+        self.strict_full_len = bool(strict_full_len)
         self.rng = random.Random(seed)
 
         self._h5_handles: Dict[str, "h5py.File"] = {}
@@ -425,7 +427,8 @@ class MugenH5MultiDomainSampler:
         if avail_per_cam < needed:
             t_stride = 1
             needed = self.clip_len
-        if avail_per_cam < self.overlap + self.chunk_new + 4:
+        min_req = self.clip_len if self.strict_full_len else (self.overlap + self.chunk_new + 4)
+        if avail_per_cam < min_req:
             return None
 
         eff_len = min(self.clip_len, (avail_per_cam - 1) // t_stride + 1)
@@ -494,7 +497,8 @@ class MugenH5MultiDomainSampler:
         seq_dir = self._po_dirs[spec.name][seq_idx]
         rgb_files = sorted(set(list((seq_dir / "rgbs").glob("*.jpg")) + list((seq_dir / "rgbs").glob("*.png"))))
         total = len(rgb_files)
-        if total < self.overlap + self.chunk_new + 4:
+        min_req = self.clip_len if self.strict_full_len else (self.overlap + self.chunk_new + 4)
+        if total < min_req:
             return None
 
         t_stride = spec.temp_strides[0] if (deterministic or rng is None) else rng.choice(spec.temp_strides)

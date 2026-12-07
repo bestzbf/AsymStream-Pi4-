@@ -428,6 +428,156 @@ def _run_clip_step_v2(
     )
 
 
+def _run_batch_step_v2(
+    pi4_adapter: FrozenPi4Adapter,
+    latent_adapter: LatentRecurrentCrossChunkAdapter,
+    clips: Sequence[StreamingClipSample],
+    overlap: int,
+    depth_samples_per_chunk: int,
+    device: torch.device,
+    use_checkpointing: bool = False,
+    basin_reset_prob: float = 0.0,
+    rng: Optional[random.Random] = None,
+) -> Tuple[torch.Tensor, Dict[str, float]]:
+    """True batched multi-clip GPU TBPTT forward pass (`B >= 1`) saturating B200 180 GiB HBM3e.
+
+    All clips in `clips` must share the same `(H, W)` and chunk schedule `chunks`.
+    """
+    bsz = len(clips)
+    assert bsz >= 1
+    if bsz == 1:
+        return _run_clip_step_v2(
+            pi4_adapter=pi4_adapter,
+            latent_adapter=latent_adapter,
+            clip=clips[0],
+            overlap=overlap,
+            depth_samples_per_chunk=depth_samples_per_chunk,
+            device=device,
+            use_checkpointing=use_checkpointing,
+            basin_reset_prob=basin_reset_prob,
+            rng=rng,
+        )
+
+    pi4_adapter.reset_caches()
+    state_dtype = torch.bfloat16 if device.type == "cuda" else torch.float32
+    state = latent_adapter.init_scene_state(batch_size=bsz, device=device, dtype=state_dtype)
+    has_memory = False
+    skip_first = bool(latent_adapter.skip_first_chunk)
+
+    chunks = clips[0].chunks
+    n_k = len(chunks)
+    _, _, h, w = clips[0].rgb_tensor.shape
+    grid_hw = (h // 16, w // 16)
+
+    per_b_poses: List[List[torch.Tensor]] = [[] for _ in range(bsz)]
+    per_b_gt_poses: List[List[torch.Tensor]] = [[] for _ in range(bsz)]
+    per_b_pred_d: List[List[Optional[torch.Tensor]]] = [[] for _ in range(bsz)]
+    per_b_gt_d: List[List[Optional[torch.Tensor]]] = [[] for _ in range(bsz)]
+    per_b_ov_prev: List[List[Optional[torch.Tensor]]] = [[None] * n_k for _ in range(bsz)]
+    per_b_ov_cur: List[List[Optional[torch.Tensor]]] = [[None] * n_k for _ in range(bsz)]
+    delta_regs: List[torch.Tensor] = []
+    active_mask: List[bool] = []
+    basin_reset_before: List[bool] = [False] * n_k
+
+    prev_tail_ov_depth: Optional[torch.Tensor] = None  # [B, H, W]
+    prev_tail_ov_gidx: Optional[int] = None
+
+    for k, g_idx in enumerate(chunks):
+        if (
+            k >= 2
+            and k <= n_k - 2
+            and basin_reset_prob > 0.0
+            and rng is not None
+            and rng.random() < basin_reset_prob
+        ):
+            state = latent_adapter.reset_state(state, blend=latent_adapter.basin_reset_blend)
+            if latent_adapter.basin_reset_blend >= 0.999:
+                has_memory = False
+            basin_reset_before[k] = True
+
+        imgs = torch.stack([c.rgb_tensor[g_idx] for c in clips], dim=0).to(device=device, non_blocking=True)
+        norm_imgs = pi4_adapter.normalize_images(imgs)
+        w_len = len(g_idx)
+
+        d_idx_set: set[int] = set()
+        if depth_samples_per_chunk > 0:
+            base_idx = np.linspace(0, w_len - 1, min(depth_samples_per_chunk, w_len)).round().astype(int).tolist()
+            d_idx_set.update(base_idx)
+        tail_ov_local = max(0, w_len - max(1, overlap // 2))
+        d_idx_set.add(tail_ov_local)
+        head_ov_local: Optional[int] = None
+        if k > 0 and prev_tail_ov_gidx is not None and prev_tail_ov_gidx in g_idx:
+            head_ov_local = g_idx.index(prev_tail_ov_gidx)
+            d_idx_set.add(head_ov_local)
+        d_idx = sorted(d_idx_set)
+
+        use_read = has_memory or (not skip_first)
+        out = pi4_adapter.run_geometry_trainable_chunk(
+            norm_imgs,
+            latent_adapter=(latent_adapter if use_read else None),
+            latent_state=(state if use_read else None),
+            frame_indices=None,
+            depth_sample_indices=d_idx,
+            use_checkpointing=use_checkpointing,
+        )
+        delta_regs.append(out["delta_reg_loss"])
+        active_mask.append(use_read)
+
+        pred_z_batch = out["sampled_local_points"][:, :, :, :, 2] if "sampled_local_points" in out else None
+        g_idx_d = [g_idx[i] for i in d_idx]
+        for bi, clip in enumerate(clips):
+            per_b_poses[bi].append(out["camera_poses"][bi])
+            per_b_gt_poses[bi].append(torch.from_numpy(clip.gt_poses_c2w[g_idx]).to(device=device, dtype=torch.float32))
+            if pred_z_batch is not None and clip.gt_depths is not None:
+                per_b_pred_d[bi].append(pred_z_batch[bi])
+                per_b_gt_d[bi].append(torch.from_numpy(clip.gt_depths[g_idx_d]))
+            else:
+                per_b_pred_d[bi].append(None)
+                per_b_gt_d[bi].append(None)
+            if (
+                pred_z_batch is not None
+                and head_ov_local is not None
+                and prev_tail_ov_depth is not None
+                and head_ov_local in d_idx
+            ):
+                pos_cur = d_idx.index(head_ov_local)
+                per_b_ov_prev[bi][k] = prev_tail_ov_depth[bi]
+                per_b_ov_cur[bi][k] = pred_z_batch[bi, pos_cur]
+
+        if pred_z_batch is not None:
+            pos_tail = d_idx.index(tail_ov_local)
+            prev_tail_ov_depth = pred_z_batch[:, pos_tail]
+            prev_tail_ov_gidx = g_idx[tail_ov_local]
+        else:
+            prev_tail_ov_depth = None
+            prev_tail_ov_gidx = None
+
+        new_slice = slice(0, w_len) if (k == 0 or basin_reset_before[k]) else slice(min(overlap, w_len - 1), w_len)
+        geom_new = out["geometry"][:, new_slice, :, :]
+        state = latent_adapter.update_state(state, geom_new, static_patch_weights=None, grid_hw=grid_hw)
+        has_memory = True
+
+    total_loss = torch.zeros((), device=device, dtype=torch.float32)
+    m_sums: Dict[str, float] = {}
+    for bi in range(bsz):
+        l_b, m_b = compute_streaming_adapter_v2_loss(
+            chunk_poses=per_b_poses[bi],
+            chunk_gt_poses=per_b_gt_poses[bi],
+            chunk_overlap_len=overlap,
+            chunk_pred_depths=per_b_pred_d[bi],
+            chunk_gt_depths=per_b_gt_d[bi],
+            chunk_ov_pred_depths_prev=per_b_ov_prev[bi],
+            chunk_ov_pred_depths_cur=per_b_ov_cur[bi],
+            delta_reg_losses=delta_regs,
+            active_chunk_mask=active_mask,
+            basin_reset_before=basin_reset_before,
+        )
+        total_loss = total_loss + l_b / float(bsz)
+        for km, v in m_b.items():
+            m_sums[km] = m_sums.get(km, 0.0) + v / float(bsz)
+    return total_loss, m_sums
+
+
 @torch.no_grad()
 def _update_ema(ema_model: torch.nn.Module, model: torch.nn.Module, decay: float) -> None:
     for p_ema, p in zip(ema_model.parameters(), model.parameters()):
@@ -489,6 +639,7 @@ def _prefetch_worker(
     overlap: int,
     hw_choices,
     depth_samples_per_chunk: int,
+    strict_full_len: bool,
     seed: int,
     out_q: "mp.Queue",
     stop_evt: "mp.Event",
@@ -501,6 +652,7 @@ def _prefetch_worker(
         overlap=overlap,
         target_hw_choices=hw_choices,
         depth_samples_per_chunk=depth_samples_per_chunk,
+        strict_full_len=strict_full_len,
         seed=seed + 1009 * (worker_id + 1),
     )
     try:
@@ -527,9 +679,10 @@ class AsyncClipPrefetcher:
         overlap: int,
         hw_choices,
         depth_samples_per_chunk: int,
+        strict_full_len: bool,
         seed: int,
-        num_workers: int = 4,
-        queue_size: int = 16,
+        num_workers: int = 8,
+        queue_size: int = 32,
     ):
         self.num_workers = max(0, int(num_workers))
         self._sync_sampler: Optional[MugenH5MultiDomainSampler] = None
@@ -544,6 +697,7 @@ class AsyncClipPrefetcher:
                 overlap=overlap,
                 target_hw_choices=hw_choices,
                 depth_samples_per_chunk=depth_samples_per_chunk,
+                strict_full_len=strict_full_len,
                 seed=seed,
             )
         else:
@@ -561,6 +715,7 @@ class AsyncClipPrefetcher:
                         overlap,
                         hw_choices,
                         depth_samples_per_chunk,
+                        strict_full_len,
                         seed,
                         self._q,
                         self._stop,
@@ -601,22 +756,23 @@ def main() -> None:
     parser.add_argument("--pointodyssey-root", type=str, default="/data5/d4rt_dataset/PointOdyssey")
     parser.add_argument("--save-dir", type=str, required=True)
     parser.add_argument("--total-opt-steps", type=int, default=2000)
-    parser.add_argument("--grad-accum", type=int, default=4)
+    parser.add_argument("--batch-size", type=int, default=4, help="GPU micro-batch of clips per forward/backward")
+    parser.add_argument("--grad-accum", type=int, default=2, help="Micro-batches per optimizer step")
     parser.add_argument("--val-every-opt-steps", type=int, default=200)
     parser.add_argument("--val-clips-per-domain", type=int, default=8)
-    parser.add_argument("--num-chunks", type=int, default=4)
+    parser.add_argument("--num-chunks", type=int, default=5)
     parser.add_argument("--chunk-new", type=int, default=32)
     parser.add_argument("--overlap", type=int, default=8)
     parser.add_argument("--depth-samples-per-chunk", type=int, default=4)
     parser.add_argument("--basin-reset-prob", type=float, default=0.10)
-    parser.add_argument("--lr", type=float, default=1.5e-4)
+    parser.add_argument("--lr", type=float, default=2.0e-4)
     parser.add_argument("--warmup-steps", type=int, default=100)
     parser.add_argument("--weight-decay", type=float, default=1e-4)
     parser.add_argument("--ema-decay", type=float, default=0.995)
-    parser.add_argument("--use-checkpointing", action="store_true", default=True)
+    parser.add_argument("--use-checkpointing", action="store_true", default=False)
     parser.add_argument("--no-checkpointing", dest="use_checkpointing", action="store_false")
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--num-prefetch-workers", type=int, default=4)
+    parser.add_argument("--num-prefetch-workers", type=int, default=12)
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--override", action="append", default=[])
     args = parser.parse_args()
@@ -655,10 +811,14 @@ def main() -> None:
         flush=True,
     )
 
+    if torch.cuda.is_available():
+        torch.backends.cuda.matmul.allow_tf32 = True
+        torch.backends.cudnn.allow_tf32 = True
+
     train_domains = default_b200_train_domains(args.mugen_root, args.pointodyssey_root)
     val_domains = default_b200_val_domains(args.mugen_root, args.pointodyssey_root)
-    # 75% exact Oxford/TUM/Bonn/PO 4:3 landscape (384x512), 25% square (448x448)
-    hw_choices = ((384, 512), (384, 512), (384, 512), (448, 448))
+    # Fixed (384, 512) when batch_size > 1 so arbitrary multi-domain clips stack cleanly on B200 GPU!
+    hw_choices = ((384, 512),) if args.batch_size > 1 else ((384, 512), (384, 512), (384, 512), (448, 448))
     val_sampler = MugenH5MultiDomainSampler(
         val_domains,
         num_chunks=args.num_chunks,
@@ -666,6 +826,7 @@ def main() -> None:
         overlap=args.overlap,
         target_hw_choices=((384, 512),),
         depth_samples_per_chunk=args.depth_samples_per_chunk,
+        strict_full_len=(args.batch_size > 1),
         seed=args.seed + 10007,
     )
     print(f"[Phase2] Val domain scenes:   {val_sampler.domain_counts()}", flush=True)
@@ -681,11 +842,17 @@ def main() -> None:
         overlap=args.overlap,
         hw_choices=hw_choices,
         depth_samples_per_chunk=args.depth_samples_per_chunk,
+        strict_full_len=(args.batch_size > 1),
         seed=args.seed,
         num_workers=args.num_prefetch_workers,
-        queue_size=max(8, args.num_prefetch_workers * 4),
+        queue_size=max(16, args.num_prefetch_workers * 3),
     )
-    print(f"[Phase2] Started AsyncClipPrefetcher with {args.num_prefetch_workers} workers across {len(train_domains)} domains", flush=True)
+    print(
+        f"[Phase2] B200 High-Throughput Mode: batch_size={args.batch_size} x grad_accum={args.grad_accum} "
+        f"(eff_batch={args.batch_size * args.grad_accum}), num_chunks={args.num_chunks}, "
+        f"checkpointing={args.use_checkpointing}, prefetch_workers={args.num_prefetch_workers}",
+        flush=True,
+    )
     val_dom_counts: Dict[str, int] = {}
     for vc in val_clips:
         val_dom_counts[vc.domain] = val_dom_counts.get(vc.domain, 0) + 1
@@ -763,11 +930,11 @@ def main() -> None:
     for opt_step in range(start_opt_step + 1, args.total_opt_steps + 1):
         valid_micro = 0
         for _ in range(args.grad_accum):
-            clip = train_prefetcher.next_clip()
-            loss, m = _run_clip_step_v2(
+            batch_clips = [train_prefetcher.next_clip() for _ in range(max(1, args.batch_size))]
+            loss, m = _run_batch_step_v2(
                 pi4_adapter=pi4_adapter,
                 latent_adapter=latent_adapter,
-                clip=clip,
+                clips=batch_clips,
                 overlap=args.overlap,
                 depth_samples_per_chunk=args.depth_samples_per_chunk,
                 device=device,
@@ -780,7 +947,8 @@ def main() -> None:
             (loss / float(args.grad_accum)).backward()
             for km, v in m.items():
                 tr_sums[km] = tr_sums.get(km, 0.0) + v
-            tr_dom_cnts[clip.domain] = tr_dom_cnts.get(clip.domain, 0) + 1
+            for c_b in batch_clips:
+                tr_dom_cnts[c_b.domain] = tr_dom_cnts.get(c_b.domain, 0) + 1
             tr_cnt += 1
             valid_micro += 1
 
