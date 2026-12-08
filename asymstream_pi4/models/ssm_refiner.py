@@ -1203,12 +1203,13 @@ class CrossChunkDualStateSSMRefiner(nn.Module):
             ).clamp(1e-3, 1.0 - 1e-3)
             base_vis_logit = torch.logit(base_vis_prob)
             v_scale = float(getattr(self.cfg, "vis_res_max", 3.0)) * torch.tanh(self.vis_res_gate)
-            raw_v_delta = v_scale * torch.tanh(
+            v_temp = float(getattr(self.cfg, "vis_res_temp", 1.0))
+            raw_v_delta = v_temp * v_scale * torch.tanh(
                 self.vis_head(h_vis).view(bsz, n_pts, t_len).float() / 2.0
             )
             neg_keep = (1.0 - 0.55 * clear_conf.squeeze(-1).float()).clamp(0.25, 1.0)
             v_delta = torch.where(raw_v_delta < 0.0, raw_v_delta * neg_keep, raw_v_delta)
-            vis_logit = base_vis_logit + v_delta
+            vis_logit = base_vis_logit + v_delta + float(getattr(self.cfg, "vis_prior_bias", 0.0))
 
             # Exact Sim(3)-Equivariant Multi-Scale Temporal Basis Refiner:
             # delta_X_t = eff_gate * d_scale * sum_k w_{t,k} * vis_{t+k} * (X_{t+k} - X_t)

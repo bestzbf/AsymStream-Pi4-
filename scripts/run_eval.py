@@ -131,6 +131,8 @@ def load_tier2_refiner_strict(cfg: ExperimentConfig, device: str = "cuda") -> Cr
             "bidirectional",
             "stream_overlap",
             "vis_res_max",
+            "vis_res_temp",
+            "vis_prior_bias",
             "delta_res_max",
             "zbuf_rel_tau",
         ):

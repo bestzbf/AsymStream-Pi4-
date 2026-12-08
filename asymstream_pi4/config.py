@@ -207,6 +207,8 @@ class SSMRefinerConfig:
     bidirectional: bool = False
     stream_overlap: int = 64
     vis_res_max: float = 3.0
+    vis_res_temp: float = 1.0
+    vis_prior_bias: float = 0.0
     delta_res_max: float = 0.25
     zbuf_rel_tau: float = 0.04
     reapp_loss_weight: float = 2.5
