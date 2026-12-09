@@ -1,0 +1,41 @@
+# Row 5n: Generalizable Visual-Geometric Patch-Reprojection Verification + Cascaded Span-Weighted Arc-PCM + GNC-TLS PGO
+# Strictly zero-dataset-hack upgrade on top of Row 5m+:
+#   1) Spatial-pyramid 2x2 DINOv3 chunk retrieval + stratified long-span candidate quota so outer loops are never starved
+#   2) Fine-grained cross-half DINOv3 patch-reprojection verification (reprojected cosine + MNN 2D consensus + Lowe margin)
+#      allowing safe relaxation of artificial odometry heading/radius crutches & wide-angle/reverse-direction revisits
+#   3) Cascaded Span-Weighted Arc-PCM + GNC-TLS robust Sim(3) pose graph + length-invariant local distortion guard
+base: row5m_hierarchical_basin_arc_pcm.yaml
+name: row5n_patch_gnc_pgo
+sim3:
+  loop_use_spatial_pyramid_retrieval: true
+  loop_stratified_candidate_selection: true
+  loop_enable_patch_reproj_verify: true
+  loop_patch_reproj_min_cos: 0.45
+  loop_patch_reproj_min_cos_p75: 0.56
+  loop_patch_reproj_min_inlier_frac: 0.06
+  loop_patch_min_lowe_margin: 0.015
+  loop_patch_min_lowe_p75: 0.044
+  loop_patch_min_spatial_spread: 0.14
+  loop_spatial_radius_ratio: 0.30
+  loop_max_shift_path_ratio: 0.22
+  loop_max_odom_heading_deg: 85.0
+  loop_wide_heading_deg: 120.0
+  loop_wide_heading_min_patch_cos: 0.45
+  loop_max_candidates_per_chunk: 3
+  loop_max_total_edges: 384
+  loop_adaptive_rot_base_deg: 28.0
+  loop_adaptive_rot_per_10chunks: 2.5
+  loop_adaptive_rot_cap_deg: 85.0
+  loop_adaptive_scale_per_10chunks: 0.06
+  loop_adaptive_scale_cap: 1.80
+  pcm_span_weighted: true
+  pcm_span_weight_beta: 0.75
+  enable_cascaded_pcm_pgo: true
+  pose_graph_robust_kernel: "gnc_tls"
+  pose_graph_gnc_cbar: 0.25
+  pose_graph_gnc_stages: 6
+  pgo_seq_distortion_guard: true
+  pgo_max_seq_rot_deg: 3.0
+  pgo_max_seq_log_scale: 0.12
+  online_pgo_min_new_loops: 8
+  online_pgo_min_chunk_gap: 20

@@ -151,10 +151,18 @@ class Sim3Edge:
     dst: int
     rel_sim3: Sim3Transform
     weight: float = 1.0
+    info_diag: Optional[np.ndarray] = None  # [7] anisotropic prec [tx, ty, tz, rx, ry, rz, s]
+    quality: float = 1.0
+    is_loop: Optional[bool] = None
+
+    def edge_is_loop(self) -> bool:
+        if self.is_loop is not None:
+            return bool(self.is_loop)
+        return abs(int(self.dst) - int(self.src)) > 1
 
 
 class Sim3PoseGraphOptimizer:
-    """VGGT-Long-inspired pure-Python sparse Levenberg-Marquardt Sim(3) pose-graph optimizer."""
+    """Sparse Levenberg-Marquardt Sim(3) pose-graph optimizer with optional anisotropic GNC-TLS."""
 
     def __init__(
         self,
@@ -162,12 +170,27 @@ class Sim3PoseGraphOptimizer:
         huber_delta: float = 0.05,
         lambda_init: float = 1e-3,
         normalize_translation: bool = False,
+        robust_kernel: str = "huber",
+        gnc_cbar: float = 0.12,
+        gnc_stages: int = 8,
     ):
         self.max_iters = int(max_iters)
         self.huber_delta = float(huber_delta)
         self.lambda_init = float(lambda_init)
         self.normalize_translation = bool(normalize_translation)
+        self.robust_kernel = str(robust_kernel or "huber")
+        self.gnc_cbar = max(float(gnc_cbar), 1e-3)
+        self.gnc_stages = max(1, int(gnc_stages))
         self._eff_trans_norm = 1.0
+
+    @staticmethod
+    def _edge_prec_sqrt(edge: Sim3Edge) -> np.ndarray:
+        if edge.info_diag is None:
+            return np.ones(7, dtype=np.float64)
+        prec = np.clip(np.asarray(edge.info_diag, dtype=np.float64).reshape(-1), 1e-4, 1e4)
+        if prec.shape[0] != 7:
+            return np.ones(7, dtype=np.float64)
+        return np.sqrt(prec)
 
     def _edge_residual(self, nodes: Sequence[Sim3Transform], edge: Sim3Edge) -> np.ndarray:
         t_i = nodes[edge.src]
@@ -179,57 +202,75 @@ class Sim3PoseGraphOptimizer:
             r[:3] /= self._eff_trans_norm
         return r
 
-    def _compute_cost(self, nodes: Sequence[Sim3Transform], edges: Sequence[Sim3Edge]) -> float:
+    def _edge_robust_weight(
+        self,
+        nodes: Sequence[Sim3Transform],
+        edge: Sim3Edge,
+        fixed_loop_weight: Optional[float] = None,
+        r0_pre: Optional[np.ndarray] = None,
+    ) -> Tuple[np.ndarray, np.ndarray, float]:
+        r0 = self._edge_residual(nodes, edge) if r0_pre is None else r0_pre
+        p_sqrt = self._edge_prec_sqrt(edge)
+        if fixed_loop_weight is not None:
+            # GNC-TLS mode: loop edges use annealed TLS weight; sequential edges stay quadratic L2
+            # so unclipped outlier loops at Stage 0 cannot snap the odometry chain.
+            rob_w = float(max(fixed_loop_weight, 0.0)) if edge.edge_is_loop() else 1.0
+        else:
+            r_norm = float(np.linalg.norm(p_sqrt * r0))
+            rob_w = 1.0 if r_norm <= self.huber_delta else self.huber_delta / max(r_norm, 1e-8)
+        return r0, p_sqrt, float(edge.weight) * rob_w
+
+    def _compute_cost(
+        self,
+        nodes: Sequence[Sim3Transform],
+        edges: Sequence[Sim3Edge],
+        loop_weights: Optional[Sequence[float]] = None,
+        edge_rel_invs: Optional[Sequence[Sim3Transform]] = None,
+        node_invs: Optional[Sequence[Sim3Transform]] = None,
+    ) -> float:
         total = 0.0
         w_sum = 0.0
-        for edge in edges:
-            r = self._edge_residual(nodes, edge)
-            r_norm = float(np.linalg.norm(r))
-            huber = 1.0 if r_norm <= self.huber_delta else self.huber_delta / max(r_norm, 1e-8)
-            w = float(edge.weight) * huber
-            total += w * float(np.dot(r, r))
+        use_fast = edge_rel_invs is not None and node_invs is not None
+        for e_idx, edge in enumerate(edges):
+            lw = loop_weights[e_idx] if loop_weights is not None else None
+            r0_pre = None
+            if use_fast:
+                err = edge_rel_invs[e_idx].compose(node_invs[edge.src]).compose(nodes[edge.dst])
+                r0_pre = sim3_log(err)
+                if self.normalize_translation and self._eff_trans_norm > 0.0:
+                    r0_pre = r0_pre.copy()
+                    r0_pre[:3] /= self._eff_trans_norm
+            r0, p_sqrt, w = self._edge_robust_weight(nodes, edge, fixed_loop_weight=lw, r0_pre=r0_pre)
+            rp = p_sqrt * r0
+            total += w * float(np.dot(rp, rp))
             w_sum += max(w, 1e-8)
         return total / max(w_sum, 1e-8)
 
-    def optimize(
+    def _run_lm_inner(
         self,
-        init_nodes: Sequence[Sim3Transform],
-        edges: Sequence[Sim3Edge],
-    ) -> Tuple[List[Sim3Transform], Dict[str, float]]:
-        """Optimize chunk world transforms [T_0, ..., T_{N-1}] keeping node 0 fixed."""
-        n_nodes = len(init_nodes)
-        nodes = [
-            Sim3Transform(
-                scale=float(n.scale),
-                rotation=np.array(n.rotation, dtype=np.float64, copy=True),
-                translation=np.array(n.translation, dtype=np.float64, copy=True),
-            )
-            for n in init_nodes
-        ]
-        valid_edges = [e for e in edges if 0 <= e.src < n_nodes and 0 <= e.dst < n_nodes and e.src != e.dst]
-        if n_nodes < 2 or not valid_edges:
-            return nodes, {"init_cost": 0.0, "final_cost": 0.0, "iters": 0.0}
-
-        if self.normalize_translation:
-            seq_steps = [
-                float(np.linalg.norm(e.rel_sim3.translation))
-                for e in valid_edges
-                if abs(e.dst - e.src) == 1
-            ]
-            if not seq_steps:
-                seq_steps = [float(np.linalg.norm(e.rel_sim3.translation)) for e in valid_edges]
-            med_step = float(np.median(seq_steps)) if seq_steps else 1.0
-            self._eff_trans_norm = max(med_step, 0.25)
-        else:
-            self._eff_trans_norm = 1.0
-
-        init_cost = self._compute_cost(nodes, valid_edges)
-        cur_cost = init_cost
+        nodes: List[Sim3Transform],
+        valid_edges: Sequence[Sim3Edge],
+        max_iters: int,
+        loop_weights: Optional[Sequence[float]] = None,
+        edge_rel_invs: Optional[Sequence[Sim3Transform]] = None,
+    ) -> Tuple[List[Sim3Transform], float, int]:
+        n_nodes = len(nodes)
+        rel_invs = edge_rel_invs if edge_rel_invs is not None else [e.rel_sim3.inverse() for e in valid_edges]
+        node_invs = [n.inverse() for n in nodes]
+        cur_cost = self._compute_cost(
+            nodes, valid_edges, loop_weights=loop_weights, edge_rel_invs=rel_invs, node_invs=node_invs
+        )
         lmbda = self.lambda_init
-        eps_fd = 1e-5
+        eps_fd = 1e-6
+        basis_fwd = []
+        for k in range(7):
+            dk = np.zeros(7, dtype=np.float64)
+            dk[k] = eps_fd
+            basis_fwd.append(sim3_exp(dk))
+        inv_basis_fwd = [b.inverse() for b in basis_fwd]
         iters_done = 0
 
-        for it in range(self.max_iters):
+        for it in range(max_iters):
             iters_done = it + 1
             rows: List[int] = []
             cols: List[int] = []
@@ -237,32 +278,40 @@ class Sim3PoseGraphOptimizer:
             rhs_blocks: List[np.ndarray] = []
 
             for e_idx, edge in enumerate(valid_edges):
-                r0 = self._edge_residual(nodes, edge)
-                r_norm = float(np.linalg.norm(r0))
-                huber = 1.0 if r_norm <= self.huber_delta else self.huber_delta / max(r_norm, 1e-8)
-                w_sqrt = float(np.sqrt(max(edge.weight * huber, 1e-12)))
-                rhs_blocks.append(w_sqrt * r0)
+                lw = loop_weights[e_idx] if loop_weights is not None else None
+                rel_inv = rel_invs[e_idx]
+                t_i_inv = node_invs[edge.src]
+                t_j = nodes[edge.dst]
+                r0 = sim3_log(rel_inv.compose(t_i_inv).compose(t_j))
+                if self.normalize_translation and self._eff_trans_norm > 0.0:
+                    r0[:3] /= self._eff_trans_norm
+                r0, p_sqrt, w_total = self._edge_robust_weight(nodes, edge, fixed_loop_weight=lw, r0_pre=r0)
+                w_vec = float(np.sqrt(max(w_total, 1e-12))) * p_sqrt
+                rhs_blocks.append(w_vec * r0)
+                if w_total <= 1e-10:
+                    continue
 
-                # Gauge-fix node 0: only populate columns for node indices >= 1
+                # Gauge-fix node 0: 1-sided cached forward differences (~4x faster than 2-sided naive)
                 for node_id in (edge.src, edge.dst):
                     if node_id == 0:
                         continue
-                    orig = nodes[node_id]
-                    jac = np.zeros((7, 7), dtype=np.float64)
-                    for k in range(7):
-                        d_plus = np.zeros(7, dtype=np.float64)
-                        d_plus[k] = eps_fd
-                        d_minus = np.zeros(7, dtype=np.float64)
-                        d_minus[k] = -eps_fd
+                    jac = np.empty((7, 7), dtype=np.float64)
+                    if node_id == edge.dst:
+                        base_err = rel_inv.compose(t_i_inv).compose(t_j)
+                        for k in range(7):
+                            rp = sim3_log(base_err.compose(basis_fwd[k]))
+                            if self.normalize_translation and self._eff_trans_norm > 0.0:
+                                rp[:3] /= self._eff_trans_norm
+                            jac[:, k] = (rp - r0) / eps_fd
+                    else:
+                        for k in range(7):
+                            # (orig o basis_k)^{-1} = basis_k^{-1} o orig^{-1}
+                            rp = sim3_log(rel_inv.compose(inv_basis_fwd[k]).compose(t_i_inv).compose(t_j))
+                            if self.normalize_translation and self._eff_trans_norm > 0.0:
+                                rp[:3] /= self._eff_trans_norm
+                            jac[:, k] = (rp - r0) / eps_fd
 
-                        nodes[node_id] = orig.compose(sim3_exp(d_plus))
-                        rp = self._edge_residual(nodes, edge)
-                        nodes[node_id] = orig.compose(sim3_exp(d_minus))
-                        rm = self._edge_residual(nodes, edge)
-                        jac[:, k] = (rp - rm) / (2.0 * eps_fd)
-                    nodes[node_id] = orig
-
-                    jac_w = w_sqrt * jac
+                    jac_w = w_vec[:, None] * jac
                     col_base = (node_id - 1) * 7
                     row_base = e_idx * 7
                     for rr in range(7):
@@ -297,11 +346,15 @@ class Sim3PoseGraphOptimizer:
             for nid in range(1, n_nodes):
                 xi_i = delta[(nid - 1) * 7 : nid * 7]
                 trial.append(nodes[nid].compose(sim3_exp(xi_i)))
+            trial_invs = [n.inverse() for n in trial]
 
-            new_cost = self._compute_cost(trial, valid_edges)
+            new_cost = self._compute_cost(
+                trial, valid_edges, loop_weights=loop_weights, edge_rel_invs=rel_invs, node_invs=trial_invs
+            )
             if new_cost < cur_cost:
                 rel_impr = (cur_cost - new_cost) / max(cur_cost, 1e-12)
                 nodes = trial
+                node_invs = trial_invs
                 cur_cost = new_cost
                 lmbda = max(lmbda * 0.5, 1e-7)
                 if cur_cost < 1e-12 or rel_impr < 1e-5:
@@ -311,11 +364,183 @@ class Sim3PoseGraphOptimizer:
                 if lmbda > 1e6:
                     break
 
+        return nodes, cur_cost, iters_done
+
+    def optimize(
+        self,
+        init_nodes: Sequence[Sim3Transform],
+        edges: Sequence[Sim3Edge],
+    ) -> Tuple[List[Sim3Transform], Dict[str, float]]:
+        """Optimize chunk world transforms [T_0, ..., T_{N-1}] keeping node 0 fixed."""
+        n_nodes = len(init_nodes)
+        nodes = [
+            Sim3Transform(
+                scale=float(n.scale),
+                rotation=np.array(n.rotation, dtype=np.float64, copy=True),
+                translation=np.array(n.translation, dtype=np.float64, copy=True),
+            )
+            for n in init_nodes
+        ]
+        valid_edges = [e for e in edges if 0 <= e.src < n_nodes and 0 <= e.dst < n_nodes and e.src != e.dst]
+        if n_nodes < 2 or not valid_edges:
+            return nodes, {"init_cost": 0.0, "final_cost": 0.0, "iters": 0.0, "gnc_inlier_loops": 0.0}
+
+        if self.normalize_translation:
+            seq_steps = [
+                float(np.linalg.norm(e.rel_sim3.translation))
+                for e in valid_edges
+                if abs(e.dst - e.src) == 1
+            ]
+            if not seq_steps:
+                seq_steps = [float(np.linalg.norm(e.rel_sim3.translation)) for e in valid_edges]
+            med_step = float(np.median(seq_steps)) if seq_steps else 1.0
+            self._eff_trans_norm = max(med_step, 0.25)
+        else:
+            self._eff_trans_norm = 1.0
+
+        rel_invs = [e.rel_sim3.inverse() for e in valid_edges]
+        loop_indices = [i for i, e in enumerate(valid_edges) if e.edge_is_loop()]
+        if self.robust_kernel == "gnc_tls" and loop_indices:
+            c2 = self.gnc_cbar ** 2
+            init_r2 = []
+            tls_w = [1.0 for _ in valid_edges]
+            for li in loop_indices:
+                e = valid_edges[li]
+                rp = self._edge_prec_sqrt(e) * self._edge_residual(nodes, e)
+                r2_i = float(np.dot(rp, rp))
+                init_r2.append(r2_i)
+                # Gentle Huber warm-damping before Stage 0 prevents massive aliased outliers
+                # from pulling the graph away from true loops before the first TLS update.
+                r_n = float(np.sqrt(max(r2_i, 0.0)))
+                tls_w[li] = min(1.0, (4.0 * self.gnc_cbar) / max(r_n, 1e-6))
+            max_r2 = max(init_r2) if init_r2 else c2
+            mu = float(np.clip(c2 / max(2.0 * max_r2 - c2, c2), 1e-4, 0.25))
+            mu_growth = float(max(1.5, (50.0 / mu) ** (1.0 / max(1, self.gnc_stages - 1))))
+            init_cost = self._compute_cost(nodes, valid_edges, loop_weights=tls_w)
+            inner_iters = max(3, self.max_iters // 3)
+            total_iters = 0
+            cur_cost = init_cost
+            for _st in range(self.gnc_stages):
+                nodes, cur_cost, it_s = self._run_lm_inner(
+                    nodes, valid_edges, max_iters=inner_iters, loop_weights=tls_w, edge_rel_invs=rel_invs
+                )
+                total_iters += it_s
+                thr_lo = c2 * mu / (mu + 1.0)
+                thr_hi = c2 * (mu + 1.0) / max(mu, 1e-8)
+                for li in loop_indices:
+                    e = valid_edges[li]
+                    rp = self._edge_prec_sqrt(e) * self._edge_residual(nodes, e)
+                    r2 = float(np.dot(rp, rp))
+                    if r2 <= thr_lo:
+                        tls_w[li] = 1.0
+                    elif r2 >= thr_hi:
+                        tls_w[li] = 0.0
+                    else:
+                        tls_w[li] = float(
+                            np.clip(np.sqrt(c2 * mu * (mu + 1.0) / max(r2, 1e-12)) - mu, 0.0, 1.0)
+                        )
+                mu = min(mu * mu_growth, 1e3)
+            # Final polish with converged inlier TLS weights
+            nodes, cur_cost, it_f = self._run_lm_inner(
+                nodes,
+                valid_edges,
+                max_iters=max(6, self.max_iters // 2),
+                loop_weights=tls_w,
+                edge_rel_invs=rel_invs,
+            )
+            total_iters += it_f
+            inliers = sum(1 for li in loop_indices if tls_w[li] > 0.25)
+            return nodes, {
+                "init_cost": float(init_cost),
+                "final_cost": float(cur_cost),
+                "iters": float(total_iters),
+                "gnc_inlier_loops": float(inliers),
+            }
+
+        init_cost = self._compute_cost(nodes, valid_edges)
+        nodes, cur_cost, iters_done = self._run_lm_inner(
+            nodes, valid_edges, max_iters=self.max_iters, loop_weights=None, edge_rel_invs=rel_invs
+        )
         return nodes, {
             "init_cost": float(init_cost),
             "final_cost": float(cur_cost),
             "iters": float(iters_done),
+            "gnc_inlier_loops": float(len(loop_indices)),
         }
+
+
+def check_pgo_solution_safety(
+    init_nodes: Sequence[Sim3Transform],
+    opt_nodes: Sequence[Sim3Transform],
+    max_seq_rot_deg: float = 6.0,
+    max_seq_log_scale: float = 0.12,
+    use_length_scaled_caps: bool = True,
+    legacy_rot_cap_deg: float = 45.0,
+    legacy_log_scale_cap: float = 0.45,
+) -> Tuple[bool, str, Dict[str, float]]:
+    """Verify converged PGO both globally (length-scaled by chunk count) and locally per sequential edge."""
+    n_nodes = min(len(init_nodes), len(opt_nodes))
+    if n_nodes < 2:
+        return True, "ok", {
+            "max_pgo_rot_deg": 0.0,
+            "max_pgo_log_scale": 0.0,
+            "max_seq_rot_deg": 0.0,
+            "max_seq_log_scale": 0.0,
+        }
+
+    max_pgo_rot_deg = 0.0
+    max_pgo_log_scale = 0.0
+    for k in range(n_nodes):
+        ok = opt_nodes[k]
+        ik = init_nodes[k]
+        if not (
+            np.isfinite(ok.scale)
+            and np.isfinite(ok.rotation).all()
+            and np.isfinite(ok.translation).all()
+        ):
+            return False, "non_finite_node", {
+                "max_pgo_rot_deg": float("inf"),
+                "max_pgo_log_scale": float("inf"),
+                "max_seq_rot_deg": float("inf"),
+                "max_seq_log_scale": float("inf"),
+            }
+        dk = ok.compose(ik.inverse())
+        tr_d = float(np.clip((np.trace(dk.rotation) - 1.0) * 0.5, -1.0, 1.0))
+        max_pgo_rot_deg = max(max_pgo_rot_deg, float(np.degrees(np.arccos(tr_d))))
+        max_pgo_log_scale = max(max_pgo_log_scale, abs(float(np.log(max(float(dk.scale), 1e-6)))))
+
+    max_seq_rot_obs = 0.0
+    max_seq_log_s_obs = 0.0
+    for k in range(n_nodes - 1):
+        rel_init = init_nodes[k].inverse().compose(init_nodes[k + 1])
+        rel_opt = opt_nodes[k].inverse().compose(opt_nodes[k + 1])
+        diff = rel_init.inverse().compose(rel_opt)
+        tr_s = float(np.clip((np.trace(diff.rotation) - 1.0) * 0.5, -1.0, 1.0))
+        max_seq_rot_obs = max(max_seq_rot_obs, float(np.degrees(np.arccos(tr_s))))
+        max_seq_log_s_obs = max(max_seq_log_s_obs, abs(float(np.log(max(float(diff.scale), 1e-6)))))
+
+    if use_length_scaled_caps:
+        rot_cap = min(120.0, 25.0 + 0.35 * float(n_nodes))
+        scale_cap = min(1.80, 0.35 + 0.006 * float(n_nodes))
+    else:
+        rot_cap = float(legacy_rot_cap_deg)
+        scale_cap = float(legacy_log_scale_cap)
+
+    stats = {
+        "max_pgo_rot_deg": float(max_pgo_rot_deg),
+        "max_pgo_log_scale": float(max_pgo_log_scale),
+        "max_seq_rot_deg": float(max_seq_rot_obs),
+        "max_seq_log_scale": float(max_seq_log_s_obs),
+    }
+    if max_seq_rot_obs > float(max_seq_rot_deg):
+        return False, "seq_rot_distortion", stats
+    if max_seq_log_s_obs > float(max_seq_log_scale):
+        return False, "seq_scale_distortion", stats
+    if max_pgo_rot_deg > rot_cap:
+        return False, "global_rot_cap", stats
+    if max_pgo_log_scale > scale_cap:
+        return False, "global_scale_cap", stats
+    return True, "ok", stats
 
 
 def filter_pcm_consistent_loop_edges(
@@ -331,32 +556,33 @@ def filter_pcm_consistent_loop_edges(
     scale_drift_per_100m: float = 0.0,
     scale_invariant_arc: bool = False,
     trans_floor_steps: float = 0.25,
+    span_weighted: bool = False,
+    span_weight_beta: float = 0.75,
+    reference_nodes: Optional[Sequence[Sim3Transform]] = None,
 ) -> Tuple[List[Sim3Edge], Dict[str, float]]:
     """Pairwise Consistent Measurement (PCM) max-clique filter on Sim(3) loop edges.
 
-    Eliminates perceptual-aliasing false loop closures (e.g. repetitive Gothic arches where a
-    feed-forward 3D model hallucinates high-confidence false overlap) by requiring mutual
-    Sim(3) cycle consistency across at least `min_clique_size` loop edges:
-        C_ab = T_loop_a^{-1} o (T_init[src_a]^{-1} o T_init[src_b])
-               o T_loop_b o (T_init[dst_b]^{-1} o T_init[dst_a]) ~= I
+    Supports optional span-weighted clique scoring (preventing dense clusters of short-span
+    loops from outvoting outer-loop closures) and Stage-2 cascaded evaluation via `reference_nodes`.
     """
     m = len(loop_edges)
     if m == 0:
-        return [], {"raw_loops": 0.0, "pcm_kept": 0.0, "max_clique": 0.0}
+        return [], {"raw_loops": 0.0, "pcm_kept": 0.0, "max_clique": 0.0, "max_span_kept": 0.0}
     if m < int(min_clique_size):
-        return [], {"raw_loops": float(m), "pcm_kept": 0.0, "max_clique": float(m)}
+        return [], {"raw_loops": float(m), "pcm_kept": 0.0, "max_clique": float(m), "max_span_kept": 0.0}
 
-    n_nodes = len(chunk_sim3_init)
+    ref_nodes = reference_nodes if reference_nodes is not None else chunk_sim3_init
+    n_nodes = len(ref_nodes)
     # Precompute cumulative odometry arc length between nodes for adaptive tolerance
     cum_arc = np.zeros(max(1, n_nodes), dtype=np.float64)
     step_lens: List[float] = []
     for k in range(1, n_nodes):
-        if chunk_centers is not None and k < len(chunk_centers):
+        if chunk_centers is not None and reference_nodes is None and k < len(chunk_centers):
             p_cur = np.asarray(chunk_centers[k], dtype=np.float64)
             p_prev = np.asarray(chunk_centers[k - 1], dtype=np.float64)
         else:
-            p_cur = np.asarray(chunk_sim3_init[k].translation, dtype=np.float64)
-            p_prev = np.asarray(chunk_sim3_init[k - 1].translation, dtype=np.float64)
+            p_cur = np.asarray(ref_nodes[k].translation, dtype=np.float64)
+            p_prev = np.asarray(ref_nodes[k - 1].translation, dtype=np.float64)
         d_step = float(np.linalg.norm(p_cur - p_prev))
         cum_arc[k] = cum_arc[k - 1] + d_step
         if d_step > 1e-6:
@@ -368,93 +594,190 @@ def filter_pcm_consistent_loop_edges(
         iv = min(max(0, v), n_nodes - 1)
         return float(abs(cum_arc[iv] - cum_arc[iu]))
 
-    node_invs = [t.inverse() for t in chunk_sim3_init]
+    import math as _math
+
+    node_invs = [t.inverse() for t in ref_nodes]
+    edge_vals = [
+        (
+            max(float(e.quality), 0.1)
+            * (1.0 + float(span_weight_beta) * float(_math.log1p(abs(int(e.dst) - int(e.src)) / 10.0)))
+        )
+        if span_weighted
+        else 1.0
+        for e in loop_edges
+    ]
+    # Precompute per-edge endpoint factors:
+    #   L_a = rel_a^{-1} o T_init[src_a]^{-1},   M_b = T_init[src_b] o rel_b o T_init[dst_b]^{-1}
+    # so cycle = L_a o M_b o T_init[dst_a] needs only 2 compositions in the O(m^2) loop (~3x faster).
+    valid_edge_idx = [
+        0 <= e.src < n_nodes and 0 <= e.dst < n_nodes for e in loop_edges
+    ]
+    left_factors: List[Optional[Sim3Transform]] = [
+        loop_edges[idx].rel_sim3.inverse().compose(node_invs[loop_edges[idx].src]) if valid_edge_idx[idx] else None
+        for idx in range(m)
+    ]
+    mid_factors: List[Optional[Sim3Transform]] = [
+        ref_nodes[loop_edges[idx].src].compose(loop_edges[idx].rel_sim3).compose(node_invs[loop_edges[idx].dst])
+        if valid_edge_idx[idx]
+        else None
+        for idx in range(m)
+    ]
+    cum_arc_list = cum_arc.tolist()
+    arc_scale_div = (max(med_step, 1e-4) * 10.0) if scale_invariant_arc else 100.0
+    t_floor = (float(trans_floor_steps) * med_step) if scale_invariant_arc else float(max_trans_floor)
     adj: List[set[int]] = [set() for _ in range(m)]
     for a in range(m):
-        ea = loop_edges[a]
-        if not (0 <= ea.src < n_nodes and 0 <= ea.dst < n_nodes):
+        if not valid_edge_idx[a]:
             continue
-        ta_s_inv = node_invs[ea.src]
-        ta_d = chunk_sim3_init[ea.dst]
-        ea_inv = ea.rel_sim3.inverse()
+        ea = loop_edges[a]
+        l_a = left_factors[a]
+        ta_d = ref_nodes[ea.dst]
+        assert l_a is not None
+        sa_scale = float(ta_d.scale)
+        src_a = min(max(0, ea.src), n_nodes - 1)
+        dst_a = min(max(0, ea.dst), n_nodes - 1)
+        arc_sa = cum_arc_list[src_a]
+        arc_da = cum_arc_list[dst_a]
         for b in range(a + 1, m):
-            eb = loop_edges[b]
-            if not (0 <= eb.src < n_nodes and 0 <= eb.dst < n_nodes):
+            if not valid_edge_idx[b]:
                 continue
+            eb = loop_edges[b]
             if ea.src == eb.src and ea.dst == eb.dst:
                 continue
-            odom_src = ta_s_inv.compose(chunk_sim3_init[eb.src])
-            odom_dst = node_invs[eb.dst].compose(ta_d)
-            cycle = ea_inv.compose(odom_src).compose(eb.rel_sim3).compose(odom_dst)
+            m_b = mid_factors[b]
+            assert m_b is not None
+            cycle = l_a.compose(m_b).compose(ta_d)
 
-            tr_c = float(np.clip((np.trace(cycle.rotation) - 1.0) * 0.5, -1.0, 1.0))
-            rot_deg_err = float(np.degrees(np.arccos(tr_c)))
-            scale_err = abs(float(np.log(max(float(cycle.scale), 1e-6))))
-            # Evaluate physical cycle translation displacement in world units at node ea.dst
-            t_err_world = float(np.linalg.norm(cycle.translation)) * float(chunk_sim3_init[ea.dst].scale)
-            local_arc = _arc_dist(ea.src, eb.src) + _arc_dist(ea.dst, eb.dst)
-            if scale_invariant_arc:
-                # Dimensionless path span in units of 10 median chunk steps -> invariant to global scale c > 0
-                arc_units = (local_arc / max(med_step, 1e-4)) / 10.0
-                trans_floor = float(trans_floor_steps) * med_step
-            else:
-                arc_units = local_arc / 100.0
-                trans_floor = float(max_trans_floor)
+            rm = cycle.rotation
+            tr_c = ((float(rm[0, 0]) + float(rm[1, 1]) + float(rm[2, 2])) - 1.0) * 0.5
+            if tr_c > 1.0:
+                tr_c = 1.0
+            elif tr_c < -1.0:
+                tr_c = -1.0
+            rot_deg_err = _math.degrees(_math.acos(tr_c))
+            scale_err = abs(_math.log(max(float(cycle.scale), 1e-6)))
+            ct = cycle.translation
+            t_err_world = _math.sqrt(float(ct[0]) ** 2 + float(ct[1]) ** 2 + float(ct[2]) ** 2) * sa_scale
+
+            src_b = min(max(0, eb.src), n_nodes - 1)
+            dst_b = min(max(0, eb.dst), n_nodes - 1)
+            local_arc = abs(cum_arc_list[src_b] - arc_sa) + abs(cum_arc_list[dst_b] - arc_da)
+            arc_units = local_arc / arc_scale_div
             rot_tol_deg = float(max_rot_deg) + float(rot_drift_deg_per_100m) * arc_units
             scale_tol = float(max_scale_log) + float(scale_drift_per_100m) * arc_units
-            trans_tol = max(trans_floor, float(max_trans_ratio) * local_arc)
+            trans_tol = max(t_floor, float(max_trans_ratio) * local_arc)
 
             if rot_deg_err <= rot_tol_deg and scale_err <= scale_tol and t_err_world <= trans_tol:
                 adj[a].add(b)
                 adj[b].add(a)
 
-    # Greedy multi-start seed (O(m^2)) + degeneracy-ordered bounded Bron-Kerbosch (< 50 ms even for m=200+)
-    deg_order = sorted(range(m), key=lambda u: len(adj[u]), reverse=True)
-    best_clique: List[int] = []
-    for seed in deg_order[: min(m, 32)]:
-        cand = [seed]
-        common = set(adj[seed])
-        while common:
-            nxt = max(common, key=lambda u: len(adj[u] & common))
-            cand.append(nxt)
-            common &= adj[nxt]
-        if len(cand) > len(best_clique):
-            best_clique = cand
+    # Greedy multi-start seed + bounded weighted/unweighted Bron-Kerbosch
+    if not span_weighted:
+        deg_order = sorted(range(m), key=lambda u: len(adj[u]), reverse=True)
+        best_clique: List[int] = []
+        for seed in deg_order[: min(m, 32)]:
+            cand = [seed]
+            common = set(adj[seed])
+            while common:
+                nxt = max(common, key=lambda u: len(adj[u] & common))
+                cand.append(nxt)
+                common &= adj[nxt]
+            if len(cand) > len(best_clique):
+                best_clique = cand
+        best_score = float(len(best_clique))
+        bk_budget = [100000]
 
-    bk_budget = [100000]
-
-    def _bron_kerbosch(r_set: List[int], p_set: set[int], x_set: set[int]) -> None:
-        nonlocal best_clique
-        if bk_budget[0] <= 0 or len(r_set) + len(p_set) <= len(best_clique):
-            return
-        bk_budget[0] -= 1
-        if not p_set and not x_set:
-            if len(r_set) > len(best_clique):
-                best_clique = list(r_set)
-            return
-        union_px = p_set | x_set
-        pivot = max(union_px, key=lambda u: len(adj[u] & p_set))
-        cands = sorted(p_set - adj[pivot], key=lambda u: len(adj[u] & p_set), reverse=True)
-        for v in cands:
+        def _bron_kerbosch_unw(r_set: List[int], p_set: set[int], x_set: set[int]) -> None:
+            nonlocal best_clique, best_score
             if bk_budget[0] <= 0 or len(r_set) + len(p_set) <= len(best_clique):
-                break
-            _bron_kerbosch(r_set + [v], p_set & adj[v], x_set & adj[v])
-            p_set.remove(v)
-            x_set.add(v)
+                return
+            bk_budget[0] -= 1
+            if not p_set and not x_set:
+                if len(r_set) > len(best_clique):
+                    best_clique = list(r_set)
+                    best_score = float(len(best_clique))
+                return
+            union_px = p_set | x_set
+            pivot = max(union_px, key=lambda u: len(adj[u] & p_set))
+            cands = sorted(p_set - adj[pivot], key=lambda u: len(adj[u] & p_set), reverse=True)
+            for v in cands:
+                if bk_budget[0] <= 0 or len(r_set) + len(p_set) <= len(best_clique):
+                    break
+                _bron_kerbosch_unw(r_set + [v], p_set & adj[v], x_set & adj[v])
+                p_set.remove(v)
+                x_set.add(v)
 
-    _bron_kerbosch([], set(range(m)), set())
+        _bron_kerbosch_unw([], set(range(m)), set())
+    else:
+        def _clique_score(nodes_idx: Sequence[int]) -> float:
+            return float(sum(edge_vals[u] for u in nodes_idx))
+
+        deg_order = sorted(range(m), key=lambda u: edge_vals[u] + sum(edge_vals[v] for v in adj[u]), reverse=True)
+        best_clique = []
+        best_score = 0.0
+        for seed in deg_order[: min(m, 32)]:
+            cand = [seed]
+            common = set(adj[seed])
+            while common:
+                nxt = max(common, key=lambda u: edge_vals[u] + sum(edge_vals[v] for v in (adj[u] & common)))
+                cand.append(nxt)
+                common &= adj[nxt]
+            sc = _clique_score(cand)
+            if sc > best_score and len(cand) >= int(min_clique_size):
+                best_clique = cand
+                best_score = sc
+            elif not best_clique and len(cand) > len(best_clique):
+                best_clique = cand
+                best_score = sc
+
+        bk_budget = [100000]
+
+        def _bron_kerbosch_w(r_set: List[int], r_val: float, p_set: set[int], x_set: set[int]) -> None:
+            nonlocal best_clique, best_score
+            p_bound = sum(edge_vals[u] for u in p_set)
+            if bk_budget[0] <= 0 or (r_val + p_bound) <= (best_score + 1e-12):
+                return
+            if len(r_set) + len(p_set) < int(min_clique_size):
+                return
+            bk_budget[0] -= 1
+            if not p_set and not x_set:
+                if len(r_set) >= int(min_clique_size) and r_val > best_score:
+                    best_clique = list(r_set)
+                    best_score = float(r_val)
+                return
+            union_px = p_set | x_set
+            pivot = max(union_px, key=lambda u: len(adj[u] & p_set))
+            cands = sorted(
+                p_set - adj[pivot],
+                key=lambda u: len(adj[u] & p_set),
+                reverse=True,
+            )
+            for v in cands:
+                p_bound_now = sum(edge_vals[u] for u in p_set)
+                if bk_budget[0] <= 0 or (r_val + p_bound_now) <= (best_score + 1e-12):
+                    break
+                _bron_kerbosch_w(r_set + [v], r_val + edge_vals[v], p_set & adj[v], x_set & adj[v])
+                p_set.remove(v)
+                x_set.add(v)
+
+        _bron_kerbosch_w([], 0.0, set(range(m)), set())
     if len(best_clique) < int(min_clique_size):
         return [], {
             "raw_loops": float(m),
             "pcm_kept": 0.0,
             "max_clique": float(len(best_clique)),
+            "max_span_kept": 0.0,
+            "best_score": float(best_score),
         }
     best_clique.sort()
     kept = [loop_edges[i] for i in best_clique]
+    max_span = max((abs(int(e.dst) - int(e.src)) for e in kept), default=0)
     return kept, {
         "raw_loops": float(m),
         "pcm_kept": float(len(kept)),
         "max_clique": float(len(best_clique)),
+        "max_span_kept": float(max_span),
+        "best_score": float(best_score),
     }
 
 

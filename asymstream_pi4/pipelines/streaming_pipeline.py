@@ -19,9 +19,11 @@ from ..geometry.sim3_stitcher import (
     Sim3Transform,
     _orth_rot,
     blend_se3_pose,
+    check_pgo_solution_safety,
     compute_salad_root_scale,
     filter_pcm_consistent_loop_edges,
     interpolate_sim3_keyframes,
+    sim3_log,
     solve_weighted_sim3,
     warp_trajectory_to_keyframe_poses,
 )
@@ -33,6 +35,14 @@ from ..memory.anchor_manager import (
 from ..memory.asym_kv_routing import QueryTokenBank, StaticTrajectoryBank
 from ..memory.window_scheduler import HybridWindowScheduler
 from ..models.latent_adapter import LatentRecurrentCrossChunkAdapter
+from ..models.neural_factor_net import (
+    LOOP_GLOBAL_DIM,
+    LOOP_SPATIAL_CHANNELS,
+    LOOP_SPATIAL_HW,
+    ODOM_FEAT_DIM,
+    NeuralLoopFactorNet,
+    load_neural_factor_net_strict,
+)
 from ..models.po_static_visibility import po_static_visibility_from_channels
 from ..models.ssm_refiner import (
     CrossChunkDualStateSSMRefiner,
@@ -68,6 +78,7 @@ class AsymStreamPi4Pipeline:
         cfg: ExperimentConfig,
         ssm_refiner: Optional[CrossChunkDualStateSSMRefiner] = None,
         latent_adapter: Optional[LatentRecurrentCrossChunkAdapter] = None,
+        neural_factor_net: Optional[NeuralLoopFactorNet] = None,
     ):
         self.adapter = adapter
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -92,6 +103,11 @@ class AsymStreamPi4Pipeline:
         )
         self.ssm_refiner = ssm_refiner
         self.latent_adapter = latent_adapter
+        if neural_factor_net is None and cfg.sim3.neural_factor_enabled:
+            neural_factor_net = load_neural_factor_net_strict(
+                cfg.sim3.neural_factor_checkpoint, device="cpu"
+            )
+        self.neural_factor_net = neural_factor_net
 
     @staticmethod
     def _zbuf_surface_score(
@@ -1343,6 +1359,440 @@ class AsymStreamPi4Pipeline:
             "tail_delta": tail_delta,
         }
 
+    @staticmethod
+    def compute_odom_edge_features(
+        align_stats: Dict[str, float],
+        rel_seq: Sim3Transform,
+        local_pts_ref: np.ndarray,
+        dyn_ref: np.ndarray,
+        conf_ref: np.ndarray,
+        dino_tok_a: Optional[torch.Tensor] = None,
+        dino_tok_b: Optional[torch.Tensor] = None,
+        tau_motion: float = 0.35,
+    ) -> np.ndarray:
+        """Extract 11 Sim(3)-invariant dimensionless features for a sequential odometry edge."""
+        static_ratio = float(align_stats.get("static_ratio", 1.0))
+        rel_res = float(align_stats.get("rel_median_residual", align_stats.get("median_residual", 0.0)))
+        num_inliers = float(align_stats.get("num_inliers", 0.0))
+
+        tr_r = float(np.clip((np.trace(rel_seq.rotation) - 1.0) * 0.5, -1.0, 1.0))
+        rot_rad = float(np.arccos(tr_r))
+        abs_log_s = abs(float(np.log(max(float(rel_seq.scale), 1e-6))))
+
+        z_arr = np.asarray(local_pts_ref[..., 2], dtype=np.float64).reshape(-1)
+        z_fin = z_arr[np.isfinite(z_arr) & (z_arr > 0.1)]
+        if len(z_fin) >= 16:
+            q25, q50, q75 = np.percentile(z_fin, [25.0, 50.0, 75.0])
+            med_z = max(float(q50), 0.25)
+            depth_iqr = float((q75 - q25) / med_z)
+        else:
+            med_z = 1.0
+            depth_iqr = 0.0
+        trans_over_depth = float(np.linalg.norm(rel_seq.translation)) / med_z
+
+        overlap_cos = 0.5
+        overlap_lowe = 0.05
+        if dino_tok_a is not None and dino_tok_b is not None and dino_tok_a.shape == dino_tok_b.shape:
+            fa_n = F.normalize(dino_tok_a.float(), dim=-1)
+            fb_n = F.normalize(dino_tok_b.float(), dim=-1)
+            sim_mat = fa_n @ fb_n.T  # [N, N]
+            top2_vals = torch.topk(sim_mat, k=min(2, sim_mat.shape[1]), dim=1).values
+            overlap_cos = float(top2_vals[:, 0].mean().item())
+            if top2_vals.shape[1] >= 2:
+                overlap_lowe = float((top2_vals[:, 0] - top2_vals[:, 1]).clamp(min=0.0).mean().item())
+
+        mean_dyn = float(np.mean(np.asarray(dyn_ref, dtype=np.float64) > float(tau_motion)))
+        mean_conf = float(np.mean(np.asarray(conf_ref, dtype=np.float64)))
+
+        vec = np.array(
+            [
+                static_ratio,
+                rel_res,
+                min(1.0, num_inliers / 50000.0),
+                rot_rad / np.pi,
+                min(5.0, trans_over_depth),
+                min(2.0, abs_log_s),
+                overlap_cos,
+                overlap_lowe,
+                min(5.0, depth_iqr),
+                mean_dyn,
+                mean_conf,
+            ],
+            dtype=np.float32,
+        )
+        return np.nan_to_num(vec, nan=0.0, posinf=5.0, neginf=-5.0)
+
+    @staticmethod
+    def compute_loop_patch_geo_features(
+        loop_poses_scaled: np.ndarray,
+        loop_local_scaled: np.ndarray,
+        loop_conf: np.ndarray,
+        fa: Sequence[int],
+        fb: Sequence[int],
+        global_dyn: np.ndarray,
+        get_dino_tokens_fn,
+        sim3_a: Sim3Transform,
+        sim3_b: Sim3Transform,
+        stats_a: Dict[str, float],
+        stats_b: Dict[str, float],
+        proto_max_cos: float,
+        proto_mean_cos: float,
+        image_hw: Tuple[int, int],
+        odom_heading_deg: float,
+        chunk_gap: int,
+        rel_path_shift: float,
+        corr_rot_deg: float,
+        tau_motion: float = 0.35,
+    ) -> Tuple[np.ndarray, np.ndarray, Dict[str, float]]:
+        """Extract Sim(3)-invariant [8, 12, 16] spatial DINOv3 patch-reprojection map & [24] global features."""
+        h, w = int(image_hw[0]), int(image_hw[1])
+        hp, wp = max(1, h // 16), max(1, w // 16)
+        n_patches = hp * wp
+        img_diag = max(float(np.hypot(h, w)), 1.0)
+        n_a, n_b = len(fa), len(fb)
+        pick_a = sorted({0, n_a // 2, n_a - 1})
+        pick_b = sorted({0, n_b // 2, n_b - 1})
+
+        u_c = (np.arange(wp, dtype=np.float64) + 0.5) * 16.0
+        v_c = (np.arange(hp, dtype=np.float64) + 0.5) * 16.0
+        uu_p, vv_p = np.meshgrid(u_c, v_c)
+        uu_flat = uu_p.reshape(-1)
+        vv_flat = vv_p.reshape(-1)
+        ux_i = np.clip(np.round(uu_flat).astype(np.int64), 0, w - 1)
+        vy_i = np.clip(np.round(vv_flat).astype(np.int64), 0, h - 1)
+
+        row_idx = torch.arange(n_patches) // wp
+        col_idx = torch.arange(n_patches) % wp
+
+        best_rank = -1e9
+        best_map: Optional[torch.Tensor] = None
+        best_metrics: Dict[str, float] = {
+            "reproj_cos_med": 0.0,
+            "reproj_cos_p75": 0.0,
+            "reproj_cos_p25": 0.0,
+            "mnn_frac_frustum": 0.0,
+            "mnn_geo_inlier_frac": 0.0,
+            "lowe_margin_med": 0.0,
+            "lowe_margin_p75": 0.0,
+            "spatial_spread": 0.0,
+            "covis_frac": 0.0,
+            "rel_z_err_med": 1.0,
+            "parallax_med": 0.0,
+            "n_covis": 0.0,
+        }
+        pass_pairs = 0
+        total_pairs = 0
+
+        for ia in pick_a:
+            fa_g = int(fa[ia])
+            tok_a = get_dino_tokens_fn(fa_g)
+            pose_a = np.asarray(loop_poses_scaled[ia], dtype=np.float64)
+            loc_a = np.asarray(loop_local_scaled[ia], dtype=np.float64)
+            pts_a = loc_a[vy_i, ux_i]  # [N, 3]
+            da = np.asarray(global_dyn[fa_g], dtype=np.float64)[vy_i, ux_i]
+            ca = np.asarray(loop_conf[ia], dtype=np.float64)[vy_i, ux_i]
+            # World viewing rays per patch in camera a (unit vector from cam_a to point)
+            rays_a_loc = pts_a / np.maximum(np.linalg.norm(pts_a, axis=1, keepdims=True), 1e-6)
+            rays_a_w = rays_a_loc @ pose_a[:3, :3].T
+
+            f_a_norm: Optional[torch.Tensor] = None
+            if tok_a is not None and tok_a.shape[0] == n_patches:
+                f_a_norm = F.normalize(tok_a.detach().float().cpu(), dim=-1, eps=1e-8)
+
+            for ib in pick_b:
+                total_pairs += 1
+                fb_g = int(fb[ib])
+                jb = n_a + ib
+                pose_b = np.asarray(loop_poses_scaled[jb], dtype=np.float64)
+                loc_b = np.asarray(loop_local_scaled[jb], dtype=np.float64)
+                fx, fy, cx, cy = AsymStreamPi4Pipeline._estimate_pinhole_from_local_pts(loc_b)
+
+                valid_a = np.isfinite(pts_a).all(axis=1) & (pts_a[:, 2] > 0.1) & (da < tau_motion) & (ca > 0.15)
+                if int(valid_a.sum()) < 16:
+                    continue
+
+                t_ba = np.linalg.inv(pose_b) @ pose_a
+                pts_in_b = (pts_a @ t_ba[:3, :3].T) + t_ba[:3, 3]
+                z_in_b = pts_in_b[:, 2]
+                in_front = valid_a & np.isfinite(pts_in_b).all(axis=1) & (z_in_b > 0.1)
+                u_b = fx * (pts_in_b[:, 0] / np.maximum(z_in_b, 1e-6)) + cx
+                v_b = fy * (pts_in_b[:, 1] / np.maximum(z_in_b, 1e-6)) + cy
+                in_frustum = in_front & (u_b >= 1.0) & (u_b <= w - 2.0) & (v_b >= 1.0) & (v_b <= h - 2.0)
+                n_frust = int(in_frustum.sum())
+                if n_frust < 16:
+                    continue
+
+                ux_p = np.clip(np.round(u_b).astype(np.int64), 0, w - 1)
+                vy_p = np.clip(np.round(v_b).astype(np.int64), 0, h - 1)
+                z_obs_b = loc_b[vy_p, ux_p, 2]
+                db = np.asarray(global_dyn[fb_g], dtype=np.float64)[vy_p, ux_p]
+                cb = np.asarray(loop_conf[jb], dtype=np.float64)[vy_p, ux_p]
+                ok_b = in_frustum & np.isfinite(z_obs_b) & (z_obs_b > 0.1) & (db < tau_motion) & (cb > 0.15)
+                n_covis = int(ok_b.sum())
+                if n_covis < 12:
+                    continue
+
+                rel_z_err = np.zeros(n_patches, dtype=np.float64)
+                rel_z_err[ok_b] = np.abs(z_in_b[ok_b] - z_obs_b[ok_b]) / np.maximum(z_obs_b[ok_b], 0.25)
+                z_cons = np.where(ok_b, np.exp(-rel_z_err / 0.15), 0.0)
+                med_z_err = float(np.median(rel_z_err[ok_b]))
+                geo_good = ok_b & (rel_z_err <= 0.18)
+
+                # Viewing parallax (1 - cos between cam rays in world frame)
+                pts_in_b_n = pts_in_b / np.maximum(np.linalg.norm(pts_in_b, axis=1, keepdims=True), 1e-6)
+                rays_b_w = pts_in_b_n @ pose_b[:3, :3].T
+                ray_dots = np.clip(np.sum(rays_a_w * rays_b_w, axis=1), -1.0, 1.0)
+                parallax = np.where(ok_b, 1.0 - np.abs(ray_dots), 0.0)
+
+                tok_b = get_dino_tokens_fn(fb_g)
+                cos_reproj = np.zeros(n_patches, dtype=np.float32)
+                lowe_margin = np.zeros(n_patches, dtype=np.float32)
+                is_mnn = np.zeros(n_patches, dtype=np.float32)
+                mnn_geo_score = np.zeros(n_patches, dtype=np.float32)
+                mnn_geo_mask = np.zeros(n_patches, dtype=bool)
+
+                if f_a_norm is not None and tok_b is not None and tok_b.shape[0] == n_patches:
+                    f_b_norm = F.normalize(tok_b.detach().float().cpu(), dim=-1, eps=1e-8)
+                    fmap_b = f_b_norm.transpose(0, 1).reshape(1, -1, hp, wp)
+                    gx = torch.from_numpy(((u_b + 0.5) * (2.0 / w) - 1.0).astype(np.float32))
+                    gy = torch.from_numpy(((v_b + 0.5) * (2.0 / h) - 1.0).astype(np.float32))
+                    grid = torch.stack((gx, gy), dim=-1).view(1, 1, -1, 2).clamp(-1.0, 1.0)
+                    sampled_b = F.grid_sample(fmap_b, grid, mode="bilinear", padding_mode="border", align_corners=False)
+                    f_b_samp = F.normalize(sampled_b[0, :, 0, :].transpose(0, 1), dim=-1, eps=1e-8)
+                    cos_reproj = (f_a_norm * f_b_samp).sum(dim=-1).numpy().astype(np.float32)
+
+                    sim_mat = f_a_norm @ f_b_norm.T  # [N, N]
+                    best_b = sim_mat.argmax(dim=1)
+                    best_a = sim_mat.argmax(dim=0)
+                    ar = torch.arange(n_patches)
+                    mnn_t = best_a[best_b] == ar
+                    is_mnn = mnn_t.numpy().astype(np.float32)
+
+                    top1_sim = sim_mat[ar, best_b]
+                    r1 = (best_b // wp).unsqueeze(1)
+                    c1 = (best_b % wp).unsqueeze(1)
+                    adj_mask = ((row_idx.unsqueeze(0) - r1).abs() <= 1) & ((col_idx.unsqueeze(0) - c1).abs() <= 1)
+                    sim_excl = sim_mat.masked_fill(adj_mask, -1e4)
+                    top2_sim = sim_excl.max(dim=1).values
+                    lowe_margin = (top1_sim - top2_sim).clamp(min=0.0).numpy().astype(np.float32)
+
+                    u_mnn = ((best_b % wp).numpy().astype(np.float64) + 0.5) * 16.0
+                    v_mnn = ((best_b // wp).numpy().astype(np.float64) + 0.5) * 16.0
+                    mnn_pix_err = np.hypot(u_b - u_mnn, v_b - v_mnn) / img_diag
+                    mnn_geo_score = np.where(ok_b, np.exp(-mnn_pix_err / 0.08), 0.0).astype(np.float32)
+                    mnn_geo_mask = ok_b & (mnn_t.numpy()) & (rel_z_err <= 0.18) & (mnn_pix_err <= 0.10)
+
+                stat_conf = np.where(
+                    ok_b, np.clip((1.0 - da) * ca * (1.0 - db) * cb, 0.0, 1.0), 0.0
+                ).astype(np.float32)
+
+                cos_ok = cos_reproj[ok_b]
+                reproj_med = float(np.median(cos_ok))
+                reproj_p75 = float(np.percentile(cos_ok, 75.0))
+                reproj_p25 = float(np.percentile(cos_ok, 25.0))
+                lowe_ok = lowe_margin[ok_b]
+                lowe_med = float(np.median(lowe_ok))
+                lowe_p75 = float(np.percentile(lowe_ok, 75.0))
+                mnn_frust_frac = float((is_mnn[ok_b] > 0.5).mean())
+                mnn_geo_frac = float(mnn_geo_mask.sum() / max(1, n_frust))
+                covis_frac = float(n_covis / float(max(n_patches, 1)))
+
+                inlier_mask = geo_good & (cos_reproj >= 0.30)
+                if int(inlier_mask.sum()) >= 4:
+                    u_in = uu_flat[inlier_mask] / float(w)
+                    v_in = vv_flat[inlier_mask] / float(h)
+                    spatial_spread = float(np.hypot(np.std(u_in), np.std(v_in)))
+                else:
+                    spatial_spread = 0.0
+
+                if med_z_err <= 0.18 and n_covis >= 24 and reproj_med >= 0.35:
+                    pass_pairs += 1
+
+                rank_score = reproj_med * min(1.0, covis_frac / 0.20) + 0.5 * mnn_geo_frac + 0.15 * float(np.median(z_cons[ok_b]))
+                if rank_score > best_rank:
+                    best_rank = rank_score
+                    sp_ch = np.stack(
+                        (
+                            np.where(ok_b, cos_reproj, 0.0).astype(np.float32),
+                            z_cons.astype(np.float32),
+                            lowe_margin.astype(np.float32),
+                            np.where(ok_b, is_mnn, 0.0).astype(np.float32),
+                            mnn_geo_score.astype(np.float32),
+                            parallax.astype(np.float32),
+                            stat_conf,
+                            ok_b.astype(np.float32),
+                        ),
+                        axis=0,
+                    ).reshape(LOOP_SPATIAL_CHANNELS, hp, wp)
+                    best_map = F.adaptive_avg_pool2d(torch.from_numpy(sp_ch)[None], LOOP_SPATIAL_HW)[0]
+                    best_metrics = {
+                        "reproj_cos_med": reproj_med,
+                        "reproj_cos_p75": reproj_p75,
+                        "reproj_cos_p25": reproj_p25,
+                        "mnn_frac_frustum": mnn_frust_frac,
+                        "mnn_geo_inlier_frac": mnn_geo_frac,
+                        "lowe_margin_med": lowe_med,
+                        "lowe_margin_p75": lowe_p75,
+                        "spatial_spread": spatial_spread,
+                        "covis_frac": covis_frac,
+                        "rel_z_err_med": med_z_err,
+                        "parallax_med": float(np.median(parallax[ok_b])),
+                        "n_covis": float(n_covis),
+                    }
+
+        if best_map is None:
+            spatial_grid = np.zeros((LOOP_SPATIAL_CHANNELS, LOOP_SPATIAL_HW[0], LOOP_SPATIAL_HW[1]), dtype=np.float32)
+        else:
+            spatial_grid = np.nan_to_num(best_map.numpy().astype(np.float32), nan=0.0, posinf=1.0, neginf=-1.0)
+
+        scale_log_diff = abs(float(np.log(max(float(sim3_a.scale), 1e-6) / max(float(sim3_b.scale), 1e-6))))
+        res_a = float(stats_a.get("rel_median_residual", stats_a.get("median_residual", 1.0)))
+        res_b = float(stats_b.get("rel_median_residual", stats_b.get("median_residual", 1.0)))
+        sr_a = float(stats_a.get("static_ratio", 0.0))
+        sr_b = float(stats_b.get("static_ratio", 0.0))
+        pair_pass_frac = float(pass_pairs / max(1, total_pairs))
+        best_metrics["pair_pass_frac"] = pair_pass_frac
+
+        global_vec = np.array(
+            [
+                float(proto_max_cos),
+                float(proto_mean_cos),
+                best_metrics["reproj_cos_med"],
+                best_metrics["reproj_cos_p75"],
+                best_metrics["reproj_cos_p25"],
+                best_metrics["mnn_frac_frustum"],
+                best_metrics["mnn_geo_inlier_frac"],
+                best_metrics["lowe_margin_med"],
+                best_metrics["lowe_margin_p75"],
+                best_metrics["spatial_spread"],
+                best_metrics["covis_frac"],
+                pair_pass_frac,
+                min(2.0, best_metrics["rel_z_err_med"]),
+                best_metrics["parallax_med"],
+                sr_a,
+                sr_b,
+                min(2.0, res_a),
+                min(2.0, res_b),
+                min(2.0, scale_log_diff),
+                min(1.0, float(corr_rot_deg) / 180.0),
+                min(2.0, float(rel_path_shift)),
+                min(1.0, float(odom_heading_deg) / 180.0),
+                float(np.log1p(max(0, int(chunk_gap))) / 6.0),
+                float(best_metrics["n_covis"] / float(max(n_patches, 1))),
+            ],
+            dtype=np.float32,
+        )
+        global_vec = np.nan_to_num(global_vec, nan=0.0, posinf=2.0, neginf=-2.0)
+        return spatial_grid, global_vec, best_metrics
+
+    def _solve_pcm_and_pgo(
+        self,
+        chunk_sim3_init: List[Sim3Transform],
+        seq_edges: List[Sim3Edge],
+        raw_loops: List[Sim3Edge],
+        chunk_centers: Optional[Sequence[np.ndarray]],
+        min_req_loops: int = 1,
+    ) -> Tuple[List[Sim3Transform], List[Sim3Edge], Dict[str, float], bool, str, Dict[str, float]]:
+        """Run optional Cascaded Span-Weighted PCM + GNC-TLS PGO + Safety Verification."""
+        pg_huber = (
+            float(self.cfg.sim3.pose_graph_huber_delta)
+            if self.cfg.sim3.enable_loop_subwindow_pgo
+            else float(self.cfg.sim3.huber_delta)
+        )
+        pg_opt = Sim3PoseGraphOptimizer(
+            max_iters=self.cfg.sim3.pose_graph_max_iters,
+            huber_delta=pg_huber,
+            normalize_translation=bool(self.cfg.sim3.pose_graph_normalize_trans),
+            robust_kernel=str(self.cfg.sim3.pose_graph_robust_kernel),
+            gnc_cbar=float(self.cfg.sim3.pose_graph_gnc_cbar),
+            gnc_stages=int(self.cfg.sim3.pose_graph_gnc_stages),
+        )
+
+        def _pcm_filter(l_edges: Sequence[Sim3Edge], ref_nodes: Optional[Sequence[Sim3Transform]] = None):
+            if not self.cfg.sim3.enable_pcm_loop_filter:
+                kept_all = list(l_edges)
+                return kept_all, {
+                    "raw_loops": float(len(kept_all)),
+                    "pcm_kept": float(len(kept_all)),
+                    "max_clique": float(len(kept_all)),
+                    "max_span_kept": float(max((abs(e.dst - e.src) for e in kept_all), default=0)),
+                    "best_score": float(len(kept_all)),
+                }
+            return filter_pcm_consistent_loop_edges(
+                chunk_sim3_init=chunk_sim3_init,
+                loop_edges=l_edges,
+                min_clique_size=int(self.cfg.sim3.pcm_min_clique_size),
+                max_rot_deg=float(self.cfg.sim3.pcm_max_rot_deg),
+                max_scale_log=float(self.cfg.sim3.pcm_max_scale_log),
+                max_trans_ratio=float(self.cfg.sim3.pcm_max_trans_ratio),
+                max_trans_floor=float(self.cfg.sim3.pcm_max_trans_floor),
+                chunk_centers=chunk_centers,
+                rot_drift_deg_per_100m=float(self.cfg.sim3.pcm_rot_drift_per_100m),
+                scale_drift_per_100m=float(self.cfg.sim3.pcm_scale_drift_per_100m),
+                scale_invariant_arc=bool(self.cfg.sim3.pcm_scale_invariant_arc),
+                trans_floor_steps=float(self.cfg.sim3.pcm_trans_floor_steps),
+                span_weighted=bool(self.cfg.sim3.pcm_span_weighted),
+                span_weight_beta=float(self.cfg.sim3.pcm_span_weight_beta),
+                reference_nodes=ref_nodes,
+            )
+
+        def _check_safe(nodes_cand: List[Sim3Transform]) -> Tuple[bool, str, Dict[str, float]]:
+            if self.cfg.sim3.pgo_seq_distortion_guard:
+                return check_pgo_solution_safety(
+                    chunk_sim3_init,
+                    nodes_cand,
+                    max_seq_rot_deg=float(self.cfg.sim3.pgo_max_seq_rot_deg),
+                    max_seq_log_scale=float(self.cfg.sim3.pgo_max_seq_log_scale),
+                    use_length_scaled_caps=True,
+                )
+            rot_cap_leg = (
+                max(float(self.cfg.sim3.loop_max_corr_rot_deg) * 1.25, 15.0)
+                if self.cfg.sim3.loop_max_corr_rot_deg > 0.0
+                else 9999.0
+            )
+            scale_cap_leg = 0.45 if self.cfg.sim3.loop_max_corr_rot_deg > 0.0 else 999.0
+            return check_pgo_solution_safety(
+                chunk_sim3_init,
+                nodes_cand,
+                max_seq_rot_deg=9999.0,
+                max_seq_log_scale=999.0,
+                use_length_scaled_caps=False,
+                legacy_rot_cap_deg=rot_cap_leg,
+                legacy_log_scale_cap=scale_cap_leg,
+            )
+
+        kept_1, pcm_stats_1 = _pcm_filter(raw_loops, ref_nodes=None)
+        if len(kept_1) < max(1, int(min_req_loops)):
+            return (
+                list(chunk_sim3_init),
+                kept_1,
+                {"init_cost": 0.0, "final_cost": 0.0, "iters": 0.0, "gnc_inlier_loops": 0.0},
+                False,
+                "insufficient_pcm_loops",
+                {"max_pgo_rot_deg": 0.0, "max_pgo_log_scale": 0.0, "max_seq_rot_deg": 0.0, "max_seq_log_scale": 0.0, **pcm_stats_1},
+            )
+
+        opt_nodes, pg_stats = pg_opt.optimize(chunk_sim3_init, seq_edges + kept_1)
+        safe_1, reason_1, safe_stats_1 = _check_safe(opt_nodes)
+        kept_final, pcm_stats_final = kept_1, pcm_stats_1
+
+        if safe_1 and self.cfg.sim3.enable_cascaded_pcm_pgo and len(raw_loops) > len(kept_1):
+            kept_2, pcm_stats_2 = _pcm_filter(raw_loops, ref_nodes=opt_nodes)
+            better_stage2 = (
+                len(kept_2) > len(kept_1)
+                or float(pcm_stats_2.get("best_score", 0.0)) > float(pcm_stats_1.get("best_score", 0.0)) * 1.05
+            )
+            if len(kept_2) >= max(1, int(min_req_loops)) and better_stage2:
+                opt_2, pg_stats_2 = pg_opt.optimize(opt_nodes, seq_edges + kept_2)
+                safe_2, reason_2, safe_stats_2 = _check_safe(opt_2)
+                if safe_2:
+                    opt_nodes, pg_stats = opt_2, pg_stats_2
+                    safe_1, reason_1, safe_stats_1 = safe_2, reason_2, safe_stats_2
+                    kept_final, pcm_stats_final = kept_2, pcm_stats_2
+
+        merged_stats = {**safe_stats_1, **pcm_stats_final}
+        return opt_nodes, kept_final, pg_stats, safe_1, reason_1, merged_stats
+
     @torch.inference_mode()
     def _verify_loop_closure_subwindow(
         self,
@@ -1359,6 +1809,11 @@ class AsymStreamPi4Pipeline:
         frame_scales: Optional[np.ndarray] = None,
         shadow_corr_src: Optional[Sim3Transform] = None,
         shadow_corr_dst: Optional[Sim3Transform] = None,
+        proto_max_cos: float = 0.0,
+        proto_mean_cos: float = 0.0,
+        odom_heading_deg: float = 0.0,
+        is_wide_heading: bool = False,
+        reject_stats: Optional[Dict[str, int]] = None,
     ) -> Optional[Sim3Edge]:
         """Run one O(1)-VRAM frozen-Pi4 pass on [src_frames + dst_frames] (<=64) to verify a Sim(3) loop edge."""
         half_k = max(4, min(28, int(self.cfg.sim3.loop_subwindow_half_frames)))
@@ -1429,7 +1884,14 @@ class AsymStreamPi4Pipeline:
             global_poses=global_poses[fb],
         )
 
-        max_log_s = float(self.cfg.sim3.loop_subwindow_max_scale_log_diff)
+        base_max_log_s = float(self.cfg.sim3.loop_subwindow_max_scale_log_diff)
+        max_log_s = base_max_log_s
+        if self.cfg.sim3.loop_enable_patch_reproj_verify and self.cfg.sim3.loop_adaptive_scale_per_10chunks > 0.0:
+            span_c_s = abs(int(dst_chunk) - int(src_chunk))
+            max_log_s = min(
+                float(self.cfg.sim3.loop_adaptive_scale_cap),
+                base_max_log_s + float(self.cfg.sim3.loop_adaptive_scale_per_10chunks) * (float(span_c_s) / 10.0),
+            )
         scale_log_diff = abs(
             float(np.log(max(float(sim3_a.scale), 1e-6) / max(float(sim3_b.scale), 1e-6)))
         )
@@ -1493,18 +1955,27 @@ class AsymStreamPi4Pipeline:
         if shadow_corr_src is not None and shadow_corr_dst is not None:
             corr_shadow = shadow_corr_src.compose(corr_dst).compose(shadow_corr_dst.inverse())
 
-        # Odometry-prior rotation consistency guard: reject 90/180-deg symmetric architectural aliasing
-        if self.cfg.sim3.loop_max_corr_rot_deg > 0.0:
-            tr_c = float(np.clip((np.trace(corr_dst.rotation) - 1.0) * 0.5, -1.0, 1.0))
-            corr_rot_deg = float(np.degrees(np.arccos(tr_c)))
-            rot_ok = corr_rot_deg <= float(self.cfg.sim3.loop_max_corr_rot_deg)
-            if not rot_ok and corr_shadow is not None:
-                tr_cs = float(np.clip((np.trace(corr_shadow.rotation) - 1.0) * 0.5, -1.0, 1.0))
-                rot_ok = float(np.degrees(np.arccos(tr_cs))) <= float(self.cfg.sim3.loop_max_corr_rot_deg)
-            if not rot_ok:
-                return None
+        tr_c = float(np.clip((np.trace(corr_dst.rotation) - 1.0) * 0.5, -1.0, 1.0))
+        corr_rot_deg = float(np.degrees(np.arccos(tr_c)))
+        best_corr_rot_deg = corr_rot_deg
+        if corr_shadow is not None:
+            tr_cs = float(np.clip((np.trace(corr_shadow.rotation) - 1.0) * 0.5, -1.0, 1.0))
+            best_corr_rot_deg = min(best_corr_rot_deg, float(np.degrees(np.arccos(tr_cs))))
+
+        # Odometry-prior rotation consistency guard (length-adaptive when enabled)
+        rot_lim_deg = float(self.cfg.sim3.loop_max_corr_rot_deg)
+        if self.cfg.sim3.loop_enable_patch_reproj_verify and self.cfg.sim3.loop_adaptive_rot_per_10chunks > 0.0:
+            span_c = abs(int(dst_chunk) - int(src_chunk))
+            rot_lim_deg = min(
+                float(self.cfg.sim3.loop_adaptive_rot_cap_deg),
+                float(self.cfg.sim3.loop_adaptive_rot_base_deg)
+                + float(self.cfg.sim3.loop_adaptive_rot_per_10chunks) * (float(span_c) / 10.0),
+            )
+        if rot_lim_deg > 0.0 and best_corr_rot_deg > rot_lim_deg:
+            return None
 
         # Path-length plausibility guard: prevent impossible teleports from perceptual aliasing
+        rel_path_shift = 0.0
         if self.cfg.sim3.loop_use_relative_residual and self.cfg.sim3.loop_max_shift_path_ratio > 0.0:
             src_f_mid = fa[len(fa) // 2]
             dst_f_mid = fb[len(fb) // 2]
@@ -1515,6 +1986,12 @@ class AsymStreamPi4Pipeline:
                 c_dst = global_poses[dst_f_mid, :3, 3].astype(np.float64)
                 c_dst_new = corr_dst.apply_points(c_dst[None, :])[0]
                 shift_norm = float(np.linalg.norm(c_dst_new - c_dst))
+                best_shift = shift_norm
+                if corr_shadow is not None and shadow_corr_dst is not None:
+                    c_dst_sh = shadow_corr_dst.apply_points(c_dst[None, :])[0]
+                    c_dst_sh_new = corr_shadow.apply_points(c_dst_sh[None, :])[0]
+                    best_shift = min(best_shift, float(np.linalg.norm(c_dst_sh_new - c_dst_sh)))
+                rel_path_shift = float(best_shift / max(path_len, 1e-4))
                 if self.cfg.sim3.pcm_scale_invariant_arc:
                     n_span_chunks = max(1, abs(int(dst_chunk) - int(src_chunk)))
                     avg_chunk_step = path_len / float(n_span_chunks)
@@ -1522,13 +1999,114 @@ class AsymStreamPi4Pipeline:
                 else:
                     shift_floor = 2.0
                 max_shift = max(float(self.cfg.sim3.loop_max_shift_path_ratio) * path_len, shift_floor)
-                shift_ok = shift_norm <= max_shift
-                if not shift_ok and corr_shadow is not None and shadow_corr_dst is not None:
-                    c_dst_sh = shadow_corr_dst.apply_points(c_dst[None, :])[0]
-                    c_dst_sh_new = corr_shadow.apply_points(c_dst_sh[None, :])[0]
-                    shift_ok = float(np.linalg.norm(c_dst_sh_new - c_dst_sh)) <= max_shift
-                if not shift_ok:
+                if best_shift > max_shift:
                     return None
+
+        edge_weight = float(self.cfg.sim3.loop_subwindow_edge_weight)
+        edge_quality = 1.0
+        edge_info_diag: Optional[np.ndarray] = None
+
+        if self.cfg.sim3.loop_enable_patch_reproj_verify or (
+            self.neural_factor_net is not None and self.cfg.sim3.neural_factor_enabled
+        ):
+            h_img, w_img = int(images_cpu.shape[-2]), int(images_cpu.shape[-1])
+            loop_local_scaled = (loop_local * loop_mscale).astype(np.float32)
+            sp_grid, gl_vec, p_stats = self.compute_loop_patch_geo_features(
+                loop_poses_scaled=loop_poses_scaled,
+                loop_local_scaled=loop_local_scaled,
+                loop_conf=loop_conf,
+                fa=fa,
+                fb=fb,
+                global_dyn=global_dyn,
+                get_dino_tokens_fn=self.adapter.get_frame_dino_tokens,
+                sim3_a=sim3_a,
+                sim3_b=sim3_b,
+                stats_a=stats_a,
+                stats_b=stats_b,
+                proto_max_cos=proto_max_cos,
+                proto_mean_cos=proto_mean_cos,
+                image_hw=(h_img, w_img),
+                odom_heading_deg=odom_heading_deg,
+                chunk_gap=abs(int(dst_chunk) - int(src_chunk)),
+                rel_path_shift=rel_path_shift,
+                corr_rot_deg=best_corr_rot_deg,
+                tau_motion=self.cfg.sim3.tau_motion,
+            )
+            if self.neural_factor_net is not None and self.cfg.sim3.neural_factor_enabled:
+                p_loop, info7 = self.neural_factor_net.score_loop(
+                    sp_grid, gl_vec, clamp=float(self.cfg.sim3.neural_factor_weight_clamp)
+                )
+                min_p = float(self.cfg.sim3.neural_factor_prob_thresh)
+                if is_wide_heading:
+                    min_p = max(min_p, 0.65)
+                if p_loop < min_p:
+                    if reject_stats is not None:
+                        reject_stats["neural"] = reject_stats.get("neural", 0) + 1
+                    return None
+                edge_quality = float(p_loop)
+                edge_weight = float(self.cfg.sim3.loop_subwindow_edge_weight) * (0.5 + edge_quality)
+                if self.cfg.sim3.neural_factor_use_loop_cov:
+                    edge_info_diag = info7
+            else:
+                base_min_cos = float(self.cfg.sim3.loop_patch_reproj_min_cos)
+                base_min_cos_p75 = float(self.cfg.sim3.loop_patch_reproj_min_cos_p75)
+                base_min_lowe_p75 = float(self.cfg.sim3.loop_patch_min_lowe_p75)
+                base_min_mnn = float(self.cfg.sim3.loop_patch_reproj_min_inlier_frac)
+                is_extended_regime = bool(
+                    is_wide_heading
+                    or best_corr_rot_deg > 25.0
+                    or rel_path_shift > 0.10
+                    or scale_log_diff > base_max_log_s
+                )
+                if is_extended_regime:
+                    min_cos = (
+                        float(self.cfg.sim3.loop_wide_heading_min_patch_cos)
+                        if is_wide_heading
+                        else base_min_cos
+                    )
+                    min_cos_p75 = (
+                        max(base_min_cos_p75, 0.56) if base_min_cos_p75 > 0.0 else 0.0
+                    )
+                    min_lowe_p75 = base_min_lowe_p75 * (0.75 if is_wide_heading else 1.0)
+                    min_mnn_frac = (
+                        min(base_min_mnn, 0.03) if is_wide_heading else base_min_mnn
+                    )
+                else:
+                    min_cos = max(0.36, base_min_cos - 0.08)
+                    min_cos_p75 = (
+                        max(0.46, base_min_cos_p75 - 0.09)
+                        if base_min_cos_p75 > 0.0
+                        else 0.0
+                    )
+                    min_lowe_p75 = (
+                        max(0.022, base_min_lowe_p75 * 0.55)
+                        if base_min_lowe_p75 > 0.0
+                        else 0.0
+                    )
+                    min_mnn_frac = min(base_min_mnn, 0.03)
+                ok_patch = (
+                    p_stats["reproj_cos_med"] >= min_cos
+                    and (min_cos_p75 <= 0.0 or p_stats["reproj_cos_p75"] >= min_cos_p75)
+                    and p_stats["mnn_geo_inlier_frac"] >= min_mnn_frac
+                    and p_stats["lowe_margin_med"] >= float(self.cfg.sim3.loop_patch_min_lowe_margin)
+                    and (min_lowe_p75 <= 0.0 or p_stats["lowe_margin_p75"] >= min_lowe_p75)
+                    and p_stats["spatial_spread"] >= float(self.cfg.sim3.loop_patch_min_spatial_spread)
+                )
+                if not ok_patch:
+                    if reject_stats is not None:
+                        reject_stats["patch_geo"] = reject_stats.get("patch_geo", 0) + 1
+                    return None
+                edge_quality = float(
+                    np.clip(
+                        0.40 * p_stats["reproj_cos_p75"]
+                        + 0.30 * p_stats["reproj_cos_med"]
+                        + 0.15 * min(1.0, p_stats["mnn_geo_inlier_frac"] / 0.25)
+                        + 0.15 * min(1.0, p_stats["lowe_margin_p75"] / 0.08),
+                        0.10,
+                        1.0,
+                    )
+                )
+                edge_weight = float(self.cfg.sim3.loop_subwindow_edge_weight) * (0.5 + edge_quality)
 
         t_dst_target = corr_dst.compose(chunk_sim3_init[dst_chunk])
         rel_loop = chunk_sim3_init[src_chunk].inverse().compose(t_dst_target)
@@ -1536,7 +2114,10 @@ class AsymStreamPi4Pipeline:
             src=int(src_chunk),
             dst=int(dst_chunk),
             rel_sim3=rel_loop,
-            weight=float(self.cfg.sim3.loop_subwindow_edge_weight),
+            weight=edge_weight,
+            info_diag=edge_info_diag,
+            quality=edge_quality,
+            is_loop=True,
         )
 
     @torch.inference_mode()
@@ -1612,12 +2193,25 @@ class AsymStreamPi4Pipeline:
         reconsolidated_intra_edges: set[int] = set()
         loop_candidates_tried = 0
         loop_skipped_radius = 0
+        loop_reject_stats: Dict[str, int] = {"patch_geo": 0, "neural": 0}
         pcm_kept_edges = 0
+        loop_max_span_kept = 0
         online_pgo_triggers = 0
         last_online_pgo_chunk = -999
         last_online_pgo_loops = 0
         last_online_pgo_kept = 0
         shadow_deltas: List[Sim3Transform] = []
+        pgo_applied = False
+        pgo_rejected_reason = "not_triggered"
+        pgo_safe_stats: Dict[str, float] = {
+            "max_pgo_rot_deg": 0.0,
+            "max_pgo_log_scale": 0.0,
+            "max_seq_rot_deg": 0.0,
+            "max_seq_log_scale": 0.0,
+            "max_span_kept": 0.0,
+        }
+        chunk_place_protos_now: List[Optional[np.ndarray]] = []
+        chunk_place_pyramids_now: Optional[List[Optional[np.ndarray]]] = None
         twopass_count = 0
         surprise_ema = 0.0
         latent_state: Optional[torch.Tensor] = None
@@ -1658,6 +2252,9 @@ class AsymStreamPi4Pipeline:
                         dst=e.dst,
                         rel_sim3=chunk_sim3_init[e.src].inverse().compose(chunk_sim3_init[e.dst]),
                         weight=w_seq,
+                        info_diag=e.info_diag,
+                        quality=e.quality,
+                        is_loop=False,
                     )
 
         def _median_chunk_step_now() -> float:
@@ -1990,7 +2587,39 @@ class AsymStreamPi4Pipeline:
                     local_pts_scaled = (local_pts * mscale).astype(np.float32)
 
                 rel_seq = chunk_sim3_init[chunk_idx - 1].inverse().compose(sim3)
-                pose_graph_edges.append(Sim3Edge(src=chunk_idx - 1, dst=chunk_idx, rel_sim3=rel_seq, weight=1.0))
+                odom_info_diag: Optional[np.ndarray] = None
+                if (
+                    self.neural_factor_net is not None
+                    and self.cfg.sim3.neural_factor_enabled
+                    and self.cfg.sim3.neural_factor_use_odom_cov
+                    and shared_local
+                ):
+                    ref_li = shared_local[0]
+                    ref_gi_a = shared_global[0]
+                    ref_gi_b = shared_global[-1]
+                    od_feat = self.compute_odom_edge_features(
+                        align_stats=align_stats,
+                        rel_seq=rel_seq,
+                        local_pts_ref=local_pts_scaled[ref_li],
+                        dyn_ref=dyn_chunk[shared_local],
+                        conf_ref=conf[shared_local],
+                        dino_tok_a=self.adapter.get_frame_dino_tokens(ref_gi_a),
+                        dino_tok_b=self.adapter.get_frame_dino_tokens(ref_gi_b),
+                        tau_motion=self.cfg.sim3.tau_motion,
+                    )
+                    odom_info_diag = self.neural_factor_net.score_odom(
+                        od_feat, clamp=float(self.cfg.sim3.neural_factor_weight_clamp)
+                    )
+                pose_graph_edges.append(
+                    Sim3Edge(
+                        src=chunk_idx - 1,
+                        dst=chunk_idx,
+                        rel_sim3=rel_seq,
+                        weight=1.0,
+                        info_diag=odom_info_diag,
+                        is_loop=False,
+                    )
+                )
 
                 # Optional scale-consistent loop-closure constraints via distant static anchors
                 if self.cfg.sim3.enable_pose_graph_opt and step.static_anchors:
@@ -2104,13 +2733,21 @@ class AsymStreamPi4Pipeline:
                 if chunk_healthy or chunk_idx not in chunk_keyframes:
                     chunk_keyframes[chunk_idx] = best_kf
 
-                # Archive 3 lightweight place prototypes per chunk for full-history loop retrieval
+                # Archive 3 lightweight place prototypes (+ optional 2x2 pyramid) per chunk for full-history loop retrieval
                 n_new = len(step.new_indices)
                 pick_p = sorted({0, n_new // 2, n_new - 1})
                 place_f = [int(step.new_indices[p]) for p in pick_p]
                 place_p = [new_protos[p] for p in pick_p]
-                self.anchor_mgr.record_chunk_place(chunk_idx, place_f, place_p)
+                place_pyr: Optional[List[Optional[np.ndarray]]] = None
+                if self.cfg.sim3.loop_use_spatial_pyramid_retrieval:
+                    place_pyr = [
+                        self.adapter.get_frame_dino_pyramid_prototype(f_p, (h, w)) for f_p in place_f
+                    ]
+                self.anchor_mgr.record_chunk_place(
+                    chunk_idx, place_f, place_p, pyramid_protos=place_pyr
+                )
                 chunk_place_protos_now = place_p
+                chunk_place_pyramids_now = place_pyr
                 if chunk_healthy and use_static_bank and "bank_hidden" in chunk_geo:
                     dyn_p = F.avg_pool2d(
                         torch.as_tensor(dyn_chunk[best_li])[None, None].float(), 16, stride=16
@@ -2577,15 +3214,19 @@ class AsymStreamPi4Pipeline:
                     cos_thresh=float(self.cfg.sim3.loop_subwindow_cos_thresh),
                     max_hits=query_hits,
                     use_max_sim=bool(self.cfg.sim3.loop_use_max_proto_sim),
+                    cur_pyramids=chunk_place_pyramids_now,
+                    use_pyramid=bool(self.cfg.sim3.loop_use_spatial_pyramid_retrieval),
+                    stratified=bool(self.cfg.sim3.loop_stratified_candidate_selection) and (not use_geo_pregate),
                 )
+                # When geo pre-gate is active, evaluate stratified candidates among geometrically plausible hits
                 tried_this_chunk = 0
-                for src_c, _cos_s in loop_hits:
-                    if num_loop_edges >= int(self.cfg.sim3.loop_max_total_edges):
-                        break
-                    if tried_this_chunk >= max_cand_gpu:
-                        break
+                long_span_gap_c = max(24, int(chunk_idx) // 3)
+                passed_pregate: List[Tuple[int, float, float, bool]] = []
+                for src_c, cos_s in loop_hits:
                     src_flist = chunk_frames_map.get(src_c, [])
                     dst_flist = chunk_frames_map.get(chunk_idx, [])
+                    best_head_deg = 0.0
+                    is_wide_h = False
                     if use_geo_pregate and src_flist and dst_flist:
                         sf_m = src_flist[len(src_flist) // 2]
                         df_m = dst_flist[len(dst_flist) // 2]
@@ -2595,15 +3236,19 @@ class AsymStreamPi4Pipeline:
                             r_src = global_poses[sf_m, :3, :3].astype(np.float64)
                             r_dst = global_poses[df_m, :3, :3].astype(np.float64)
                             tr_h = float(np.clip((np.trace(r_src.T @ r_dst) - 1.0) * 0.5, -1.0, 1.0))
-                            head_ok = float(np.degrees(np.arccos(tr_h))) <= float(self.cfg.sim3.loop_max_odom_heading_deg)
-                            if not head_ok and sh_src is not None and sh_dst is not None:
+                            best_head_deg = float(np.degrees(np.arccos(tr_h)))
+                            if sh_src is not None and sh_dst is not None:
                                 r_s_sh = sh_src.rotation @ r_src
                                 r_d_sh = sh_dst.rotation @ r_dst
                                 tr_hs = float(np.clip((np.trace(r_s_sh.T @ r_d_sh) - 1.0) * 0.5, -1.0, 1.0))
-                                head_ok = float(np.degrees(np.arccos(tr_hs))) <= float(self.cfg.sim3.loop_max_odom_heading_deg)
-                            if not head_ok:
+                                best_head_deg = min(best_head_deg, float(np.degrees(np.arccos(tr_hs))))
+                            head_allow = float(self.cfg.sim3.loop_max_odom_heading_deg)
+                            if self.cfg.sim3.loop_enable_patch_reproj_verify:
+                                head_allow = max(head_allow, float(self.cfg.sim3.loop_wide_heading_deg))
+                            if best_head_deg > head_allow:
                                 loop_skipped_radius += 1
                                 continue
+                            is_wide_h = best_head_deg > float(self.cfg.sim3.loop_max_odom_heading_deg)
                         if self.cfg.sim3.loop_spatial_radius_ratio > 0.0:
                             lo_f, hi_f = min(sf_m, df_m), max(sf_m, df_m)
                             c_path = global_poses[lo_f : hi_f + 1, :3, 3].astype(np.float64)
@@ -2623,6 +3268,32 @@ class AsymStreamPi4Pipeline:
                             if not rad_ok:
                                 loop_skipped_radius += 1
                                 continue
+                    passed_pregate.append((src_c, cos_s, best_head_deg, is_wide_h))
+                    if not self.cfg.sim3.loop_stratified_candidate_selection and len(passed_pregate) >= max_cand_gpu:
+                        break
+
+                if self.cfg.sim3.loop_stratified_candidate_selection and len(passed_pregate) > max_cand_gpu:
+                    long_pg = [item for item in passed_pregate if (chunk_idx - item[0]) >= long_span_gap_c]
+                    long_q = max(1, max_cand_gpu // 2) if long_pg else 0
+                    chosen_pg = list(long_pg[:long_q])
+                    chosen_ids = {item[0] for item in chosen_pg}
+                    for item in passed_pregate:
+                        if len(chosen_pg) >= max_cand_gpu:
+                            break
+                        if item[0] not in chosen_ids:
+                            chosen_pg.append(item)
+                            chosen_ids.add(item[0])
+                    passed_pregate = chosen_pg
+                else:
+                    passed_pregate = passed_pregate[:max_cand_gpu]
+
+                for src_c, cos_s, best_head_deg, is_wide_h in passed_pregate:
+                    if num_loop_edges >= int(self.cfg.sim3.loop_max_total_edges):
+                        break
+                    if tried_this_chunk >= max_cand_gpu:
+                        break
+                    src_flist = chunk_frames_map.get(src_c, [])
+                    dst_flist = chunk_frames_map.get(chunk_idx, [])
                     tried_this_chunk += 1
                     loop_candidates_tried += 1
                     sh_src_v = shadow_deltas[src_c] if (shadow_deltas and 0 <= src_c < len(shadow_deltas)) else None
@@ -2641,15 +3312,18 @@ class AsymStreamPi4Pipeline:
                         frame_scales=frame_scales,
                         shadow_corr_src=sh_src_v,
                         shadow_corr_dst=sh_dst_v,
+                        proto_max_cos=float(cos_s),
+                        proto_mean_cos=float(cos_s),
+                        odom_heading_deg=float(best_head_deg),
+                        is_wide_heading=bool(is_wide_h),
+                        reject_stats=loop_reject_stats,
                     )
                     if loop_edge is not None:
                         pose_graph_edges.append(loop_edge)
                         num_loop_edges += 1
                         last_loop_chunk = chunk_idx
 
-                # Read-Only Shadow Arc-PCM PGO: maintains a drift-corrected shadow trajectory purely
-                # for long-horizon loop pre-gating on 10k+ frame walks — NEVER mutating global_poses,
-                # chunk_sim3_init, seq_edges, or Level-1 Basin GCR so the final Arc-PCM PGO is 100% uncorrupted!
+                # Read-Only Shadow Cascaded Arc-PCM PGO: maintains a drift-corrected shadow trajectory
                 if (
                     self.cfg.sim3.enable_online_incremental_pgo
                     and self.cfg.sim3.enable_pcm_loop_filter
@@ -2666,44 +3340,19 @@ class AsymStreamPi4Pipeline:
                         else np.asarray(chunk_sim3_init[k].translation, dtype=np.float64)
                         for k in range(n_now)
                     ]
-                    kept_on, _ = filter_pcm_consistent_loop_edges(
+                    opt_on, kept_on, _pg_on_stats, safe_on, _rsn_on, _sf_on = self._solve_pcm_and_pgo(
                         chunk_sim3_init=chunk_sim3_init,
-                        loop_edges=raw_l_on,
-                        min_clique_size=int(self.cfg.sim3.pcm_min_clique_size),
-                        max_rot_deg=float(self.cfg.sim3.pcm_max_rot_deg),
-                        max_scale_log=float(self.cfg.sim3.pcm_max_scale_log),
-                        max_trans_ratio=float(self.cfg.sim3.pcm_max_trans_ratio),
-                        max_trans_floor=float(self.cfg.sim3.pcm_max_trans_floor),
+                        seq_edges=seq_e_on,
+                        raw_loops=raw_l_on,
                         chunk_centers=ch_c_on,
-                        rot_drift_deg_per_100m=float(self.cfg.sim3.pcm_rot_drift_per_100m),
-                        scale_drift_per_100m=float(self.cfg.sim3.pcm_scale_drift_per_100m),
-                        scale_invariant_arc=bool(self.cfg.sim3.pcm_scale_invariant_arc),
-                        trans_floor_steps=float(self.cfg.sim3.pcm_trans_floor_steps),
+                        min_req_loops=max(2, int(self.cfg.sim3.pcm_min_clique_size)),
                     )
-                    if len(kept_on) >= max(2, int(self.cfg.sim3.pcm_min_clique_size)) and len(kept_on) > last_online_pgo_kept:
-                        pg_opt_on = Sim3PoseGraphOptimizer(
-                            max_iters=self.cfg.sim3.pose_graph_max_iters,
-                            huber_delta=float(self.cfg.sim3.pose_graph_huber_delta),
-                            normalize_translation=bool(self.cfg.sim3.pose_graph_normalize_trans),
-                        )
-                        opt_on, _ = pg_opt_on.optimize(chunk_sim3_init, seq_e_on + kept_on)
-                        cand_deltas = [opt_on[k].compose(chunk_sim3_init[k].inverse()) for k in range(n_now)]
-                        max_rot_on = max(
-                            float(np.degrees(np.arccos(float(np.clip((np.trace(dk.rotation) - 1.0) * 0.5, -1.0, 1.0)))))
-                            for dk in cand_deltas
-                        )
-                        max_log_s_on = max(abs(float(np.log(max(float(dk.scale), 1e-6)))) for dk in cand_deltas)
-                        rot_cap_on = (
-                            max(float(self.cfg.sim3.loop_max_corr_rot_deg) * 1.25, 15.0)
-                            if self.cfg.sim3.loop_max_corr_rot_deg > 0.0
-                            else 45.0
-                        )
-                        if max_rot_on <= rot_cap_on and max_log_s_on <= 0.45:
-                            shadow_deltas = cand_deltas
-                            online_pgo_triggers += 1
-                            last_online_pgo_chunk = chunk_idx
-                            last_online_pgo_loops = num_loop_edges
-                            last_online_pgo_kept = len(kept_on)
+                    if safe_on and len(kept_on) >= max(2, int(self.cfg.sim3.pcm_min_clique_size)) and len(kept_on) > last_online_pgo_kept:
+                        shadow_deltas = [opt_on[k].compose(chunk_sim3_init[k].inverse()) for k in range(n_now)]
+                        online_pgo_triggers += 1
+                        last_online_pgo_chunk = chunk_idx
+                        last_online_pgo_loops = num_loop_edges
+                        last_online_pgo_kept = len(kept_on)
 
             if (
                 self.cfg.gcr.enabled
@@ -2885,119 +3534,99 @@ class AsymStreamPi4Pipeline:
                     gcr_rejected_rpe_guard += 1
 
         # 5. Global Sim(3) Pose-Graph Optimization over PCM-verified loop-closed chunks
-        pg_stats: Dict[str, float] = {"init_cost": 0.0, "final_cost": 0.0, "iters": 0.0}
+        pg_stats: Dict[str, float] = {"init_cost": 0.0, "final_cost": 0.0, "iters": 0.0, "gnc_inlier_loops": 0.0}
         skip_pgo_for_gcr = bool(self.cfg.sim3.loop_skip_when_gcr_applied) and final_gcr_applied
         want_pgo = (
             (self.cfg.sim3.enable_pose_graph_opt or self.cfg.sim3.enable_loop_subwindow_pgo)
             and not skip_pgo_for_gcr
         )
-        active_pg_edges: List[Sim3Edge] = list(pose_graph_edges)
-        effective_loop_count = 0 if skip_pgo_for_gcr else num_loop_edges
-        if want_pgo and num_loop_edges > 0 and self.cfg.sim3.enable_pcm_loop_filter:
-            seq_edges = [e for e in pose_graph_edges if abs(e.dst - e.src) == 1]
-            raw_loops = [e for e in pose_graph_edges if abs(e.dst - e.src) > 1]
+        seq_edges = [e for e in pose_graph_edges if abs(e.dst - e.src) == 1]
+        raw_loops = [e for e in pose_graph_edges if abs(e.dst - e.src) > 1]
+        if skip_pgo_for_gcr:
+            pgo_rejected_reason = "skipped_global_gcr"
+            pcm_kept_edges = 0
+        elif want_pgo and num_loop_edges > 0 and chunk_idx >= 3:
             ch_centers = [
                 global_poses[chunk_keyframes[k], :3, 3].astype(np.float64)
                 if k in chunk_keyframes and 0 <= chunk_keyframes[k] < t_len
                 else np.asarray(chunk_sim3_init[k].translation, dtype=np.float64)
                 for k in range(len(chunk_sim3_init))
             ]
-            kept_loops, _pcm_stats = filter_pcm_consistent_loop_edges(
+            opt_nodes, kept_loops, pg_stats, pgo_safe, pgo_reason, pgo_safe_stats = self._solve_pcm_and_pgo(
                 chunk_sim3_init=chunk_sim3_init,
-                loop_edges=raw_loops,
-                min_clique_size=int(self.cfg.sim3.pcm_min_clique_size),
-                max_rot_deg=float(self.cfg.sim3.pcm_max_rot_deg),
-                max_scale_log=float(self.cfg.sim3.pcm_max_scale_log),
-                max_trans_ratio=float(self.cfg.sim3.pcm_max_trans_ratio),
-                max_trans_floor=float(self.cfg.sim3.pcm_max_trans_floor),
+                seq_edges=seq_edges,
+                raw_loops=raw_loops,
                 chunk_centers=ch_centers,
-                rot_drift_deg_per_100m=float(self.cfg.sim3.pcm_rot_drift_per_100m),
-                scale_drift_per_100m=float(self.cfg.sim3.pcm_scale_drift_per_100m),
-                scale_invariant_arc=bool(self.cfg.sim3.pcm_scale_invariant_arc),
-                trans_floor_steps=float(self.cfg.sim3.pcm_trans_floor_steps),
+                min_req_loops=1,
             )
             pcm_kept_edges = len(kept_loops)
-            effective_loop_count = pcm_kept_edges
-            active_pg_edges = seq_edges + kept_loops
-        else:
-            pcm_kept_edges = 0 if skip_pgo_for_gcr else num_loop_edges
-
-        if want_pgo and effective_loop_count > 0 and chunk_idx >= 3:
-            pg_huber = (
-                float(self.cfg.sim3.pose_graph_huber_delta)
-                if self.cfg.sim3.enable_loop_subwindow_pgo
-                else float(self.cfg.sim3.huber_delta)
-            )
-            pg_opt = Sim3PoseGraphOptimizer(
-                max_iters=self.cfg.sim3.pose_graph_max_iters,
-                huber_delta=pg_huber,
-                normalize_translation=bool(self.cfg.sim3.pose_graph_normalize_trans),
-            )
-            opt_nodes, pg_stats = pg_opt.optimize(chunk_sim3_init, active_pg_edges)
-            if self.cfg.sim3.enable_loop_subwindow_pgo:
-                # Smooth ray-invariant trajectory warp anchored at every chunk keyframe (zero seam jumps)
-                pg_kfs: List[int] = []
-                pg_tgts: List[np.ndarray] = []
-                pg_scales: List[float] = []
-                max_pgo_rot_deg = 0.0
-                max_pgo_log_scale = 0.0
-                for k in range(chunk_idx):
-                    kf = chunk_keyframes.get(k)
-                    if kf is None or not (0 <= kf < t_len):
-                        continue
-                    delta_k = opt_nodes[k].compose(chunk_sim3_init[k].inverse())
-                    tr_dk = float(np.clip((np.trace(delta_k.rotation) - 1.0) * 0.5, -1.0, 1.0))
-                    max_pgo_rot_deg = max(max_pgo_rot_deg, float(np.degrees(np.arccos(tr_dk))))
-                    max_pgo_log_scale = max(max_pgo_log_scale, abs(float(np.log(max(float(delta_k.scale), 1e-6)))))
-                    pg_kfs.append(int(kf))
-                    pg_tgts.append(delta_k.apply_camera_poses(global_poses[kf]))
-                    pg_scales.append(float(delta_k.scale))
-                pgo_safe = True
-                if self.cfg.sim3.loop_max_corr_rot_deg > 0.0:
-                    rot_cap = max(float(self.cfg.sim3.loop_max_corr_rot_deg) * 1.25, 15.0)
-                    if max_pgo_rot_deg > rot_cap or max_pgo_log_scale > 0.45:
-                        pgo_safe = False
-                if pgo_safe and len(pg_kfs) >= 2:
-                    new_poses, scales_pf, deltas_pf = warp_trajectory_to_keyframe_poses(
-                        global_poses, pg_kfs, np.stack(pg_tgts, axis=0), pg_scales
-                    )
-                    global_poses[:] = new_poses.astype(np.float32)
-                    for t in range(t_len):
-                        dt = deltas_pf[t]
-                        if frame_scales is not None:
-                            frame_scales[t] *= float(scales_pf[t])
-                        else:
-                            global_local_pts[t] = (global_local_pts[t] * float(scales_pf[t])).astype(np.float32)
-                        if out_3d is not None:
-                            fin = np.isfinite(out_3d[:, t]).all(axis=-1)
-                            if np.any(fin):
-                                out_3d[fin, t] = dt.apply_points(out_3d[fin, t]).astype(np.float32)
-                        if ref_3d is not None:
-                            rfin = np.isfinite(ref_3d[:, t]).all(axis=-1)
-                            if np.any(rfin):
-                                ref_3d[rfin, t] = dt.apply_points(ref_3d[rfin, t]).astype(np.float32)
-                        if origin_3d is not None:
-                            ofin = np.isfinite(origin_3d[:, t]).all(axis=-1)
-                            if np.any(ofin):
-                                origin_3d[ofin, t] = dt.apply_points(origin_3d[ofin, t]).astype(np.float32)
-            else:
-                for k in range(chunk_idx):
-                    f_mask = chunk_frame_owner == k
-                    if not np.any(f_mask):
-                        continue
-                    delta_k = opt_nodes[k].compose(chunk_sim3_init[k].inverse())
-                    global_poses[f_mask] = delta_k.apply_camera_poses(global_poses[f_mask]).astype(np.float32)
-                    global_world_pts[f_mask] = delta_k.apply_points(global_world_pts[f_mask]).astype(np.float32)
-                    if frame_scales is not None:
-                        frame_scales[f_mask] *= float(delta_k.scale)
+            loop_max_span_kept = int(pgo_safe_stats.get("max_span_kept", 0.0))
+            pgo_rejected_reason = pgo_reason
+            if pgo_safe and pcm_kept_edges > 0:
+                if self.cfg.sim3.enable_loop_subwindow_pgo:
+                    # Smooth ray-invariant trajectory warp anchored at every chunk keyframe (zero seam jumps)
+                    pg_kfs: List[int] = []
+                    pg_tgts: List[np.ndarray] = []
+                    pg_scales: List[float] = []
+                    for k in range(chunk_idx):
+                        kf = chunk_keyframes.get(k)
+                        if kf is None or not (0 <= kf < t_len):
+                            continue
+                        delta_k = opt_nodes[k].compose(chunk_sim3_init[k].inverse())
+                        pg_kfs.append(int(kf))
+                        pg_tgts.append(delta_k.apply_camera_poses(global_poses[kf]))
+                        pg_scales.append(float(delta_k.scale))
+                    if len(pg_kfs) >= 2:
+                        new_poses, scales_pf, deltas_pf = warp_trajectory_to_keyframe_poses(
+                            global_poses, pg_kfs, np.stack(pg_tgts, axis=0), pg_scales
+                        )
+                        global_poses[:] = new_poses.astype(np.float32)
+                        for t in range(t_len):
+                            dt = deltas_pf[t]
+                            if frame_scales is not None:
+                                frame_scales[t] *= float(scales_pf[t])
+                            else:
+                                global_local_pts[t] = (global_local_pts[t] * float(scales_pf[t])).astype(np.float32)
+                            if out_3d is not None:
+                                fin = np.isfinite(out_3d[:, t]).all(axis=-1)
+                                if np.any(fin):
+                                    out_3d[fin, t] = dt.apply_points(out_3d[fin, t]).astype(np.float32)
+                            if ref_3d is not None:
+                                rfin = np.isfinite(ref_3d[:, t]).all(axis=-1)
+                                if np.any(rfin):
+                                    ref_3d[rfin, t] = dt.apply_points(ref_3d[rfin, t]).astype(np.float32)
+                            if origin_3d is not None:
+                                ofin = np.isfinite(origin_3d[:, t]).all(axis=-1)
+                                if np.any(ofin):
+                                    origin_3d[ofin, t] = dt.apply_points(origin_3d[ofin, t]).astype(np.float32)
+                        pgo_applied = True
+                        pgo_rejected_reason = "ok"
                     else:
-                        global_local_pts[f_mask] = (global_local_pts[f_mask] * float(delta_k.scale)).astype(np.float32)
-                    if out_3d is not None:
-                        out_3d[:, f_mask] = delta_k.apply_points(out_3d[:, f_mask]).astype(np.float32)
-                    if ref_3d is not None:
-                        ref_3d[:, f_mask] = delta_k.apply_points(ref_3d[:, f_mask]).astype(np.float32)
-                    if origin_3d is not None:
-                        origin_3d[:, f_mask] = delta_k.apply_points(origin_3d[:, f_mask]).astype(np.float32)
+                        pgo_rejected_reason = "insufficient_keyframes"
+                else:
+                    for k in range(chunk_idx):
+                        f_mask = chunk_frame_owner == k
+                        if not np.any(f_mask):
+                            continue
+                        delta_k = opt_nodes[k].compose(chunk_sim3_init[k].inverse())
+                        global_poses[f_mask] = delta_k.apply_camera_poses(global_poses[f_mask]).astype(np.float32)
+                        global_world_pts[f_mask] = delta_k.apply_points(global_world_pts[f_mask]).astype(np.float32)
+                        if frame_scales is not None:
+                            frame_scales[f_mask] *= float(delta_k.scale)
+                        else:
+                            global_local_pts[f_mask] = (global_local_pts[f_mask] * float(delta_k.scale)).astype(np.float32)
+                        if out_3d is not None:
+                            out_3d[:, f_mask] = delta_k.apply_points(out_3d[:, f_mask]).astype(np.float32)
+                        if ref_3d is not None:
+                            ref_3d[:, f_mask] = delta_k.apply_points(ref_3d[:, f_mask]).astype(np.float32)
+                        if origin_3d is not None:
+                            origin_3d[:, f_mask] = delta_k.apply_points(origin_3d[:, f_mask]).astype(np.float32)
+                    pgo_applied = True
+                    pgo_rejected_reason = "ok"
+        else:
+            pcm_kept_edges = 0
+            loop_max_span_kept = 0
+            pgo_rejected_reason = "no_loops" if num_loop_edges == 0 else "pgo_disabled"
 
         # Materialize lazy per-frame scale multipliers once (avoids 10+ full memmap rewrites during GCR)
         if frame_scales is not None:
@@ -3087,9 +3716,19 @@ class AsymStreamPi4Pipeline:
         extra: Dict[str, object] = {
             "num_loop_edges": num_loop_edges,
             "loop_edges_pcm_kept": pcm_kept_edges,
+            "loop_max_span_kept": loop_max_span_kept,
             "online_pgo_triggers": online_pgo_triggers,
             "loop_candidates_tried": loop_candidates_tried,
             "loop_skipped_radius": loop_skipped_radius,
+            "loop_rejected_patch_geo": loop_reject_stats["patch_geo"],
+            "loop_rejected_neural": loop_reject_stats["neural"],
+            "pgo_applied": bool(pgo_applied),
+            "pgo_rejected_reason": pgo_rejected_reason,
+            "max_pgo_rot_deg": float(pgo_safe_stats.get("max_pgo_rot_deg", 0.0)),
+            "max_pgo_log_scale": float(pgo_safe_stats.get("max_pgo_log_scale", 0.0)),
+            "max_seq_rot_deg": float(pgo_safe_stats.get("max_seq_rot_deg", 0.0)),
+            "max_seq_log_scale": float(pgo_safe_stats.get("max_seq_log_scale", 0.0)),
+            "gnc_inlier_loops": float(pg_stats.get("gnc_inlier_loops", 0.0)),
             "pg_init_cost": pg_stats["init_cost"],
             "pg_final_cost": pg_stats["final_cost"],
             "ttt_beta_mean": float(np.mean(ttt_betas)) if ttt_betas else 1.0,

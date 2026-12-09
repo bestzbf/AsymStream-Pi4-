@@ -213,6 +213,7 @@ class FrozenPi4Adapter:
 
         self.dino_cache = _LRUTensorCache(max_items=max_cache_frames)
         self.dino_proto_cache: Dict[int, np.ndarray] = {}
+        self.dino_pyramid_cache: Dict[int, np.ndarray] = {}
         self.tracker_feat_cache = _LRUTensorCache(max_items=max_cache_frames)
         self.motion_mask_cache = _LRUTensorCache(max_items=max_cache_frames)
         self.geo_conf_cache = _LRUTensorCache(max_items=max_cache_frames)
@@ -220,6 +221,7 @@ class FrozenPi4Adapter:
     def reset_caches(self) -> None:
         self.dino_cache.clear()
         self.dino_proto_cache.clear()
+        self.dino_pyramid_cache.clear()
         self.tracker_feat_cache.clear()
         self.motion_mask_cache.clear()
         self.geo_conf_cache.clear()
@@ -253,6 +255,40 @@ class FrozenPi4Adapter:
         sampled = F.grid_sample(fmap, grid, mode="bilinear", padding_mode="border", align_corners=False)
         feats = sampled[0, :, 0, :].transpose(0, 1)
         return F.normalize(feats, dim=-1, eps=1e-8)
+
+    def get_frame_dino_tokens(self, frame_idx: int) -> Optional[torch.Tensor]:
+        """Return cached CPU DINOv3 patch tokens [H_p*W_p, C] if still resident in LRU."""
+        return self.dino_cache.get(int(frame_idx))
+
+    def get_frame_dino_pyramid_prototype(
+        self, frame_idx: int, image_hw: Tuple[int, int]
+    ) -> Optional[np.ndarray]:
+        """Return [4, C] float16 2x2 spatial-quadrant L2-normalized DINOv3 descriptors (~8 KB/kf CPU)."""
+        idx = int(frame_idx)
+        cached_pyr = self.dino_pyramid_cache.get(idx)
+        if cached_pyr is not None:
+            return cached_pyr
+        cached = self.dino_cache.get(idx)
+        if cached is None:
+            return None
+        hp, wp = int(image_hw[0]) // 16, int(image_hw[1]) // 16
+        if hp < 2 or wp < 2 or cached.shape[0] != hp * wp:
+            return None
+        fmap = cached.float().reshape(hp, wp, -1)
+        hm, wm = hp // 2, wp // 2
+        quads = torch.stack(
+            (
+                fmap[:hm, :wm].mean(dim=(0, 1)),
+                fmap[:hm, wm:].mean(dim=(0, 1)),
+                fmap[hm:, :wm].mean(dim=(0, 1)),
+                fmap[hm:, wm:].mean(dim=(0, 1)),
+            ),
+            dim=0,
+        )
+        quads = F.normalize(quads, dim=-1, eps=1e-8)
+        arr = quads.numpy().astype(np.float16)
+        self.dino_pyramid_cache[idx] = arr
+        return arr
 
     def get_frame_dino_prototype(self, frame_idx: int) -> Optional[np.ndarray]:
         """Return L2-normalized [1024] DINOv3 global prototype vector (retained permanently on CPU)."""

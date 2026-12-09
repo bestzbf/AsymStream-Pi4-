@@ -147,6 +147,39 @@ class Sim3Config:
     online_pgo_min_chunk_gap: int = 20
     pose_graph_huber_delta: float = 0.05
     pose_graph_normalize_trans: bool = False
+    # Track 1: Fine-grained visual-geometric patch verification + Cascaded Span-Weighted PCM + GNC-TLS
+    loop_enable_patch_reproj_verify: bool = False
+    loop_patch_reproj_min_cos: float = 0.42
+    loop_patch_reproj_min_cos_p75: float = 0.0
+    loop_patch_reproj_min_inlier_frac: float = 0.25
+    loop_patch_min_lowe_margin: float = 0.03
+    loop_patch_min_lowe_p75: float = 0.0
+    loop_patch_min_spatial_spread: float = 0.15
+    loop_use_spatial_pyramid_retrieval: bool = False
+    loop_stratified_candidate_selection: bool = False
+    loop_adaptive_rot_base_deg: float = 25.0
+    loop_adaptive_rot_per_10chunks: float = 2.5
+    loop_adaptive_rot_cap_deg: float = 85.0
+    loop_adaptive_scale_per_10chunks: float = 0.0
+    loop_adaptive_scale_cap: float = 1.80
+    loop_wide_heading_deg: float = 140.0
+    loop_wide_heading_min_patch_cos: float = 0.52
+    pcm_span_weighted: bool = False
+    pcm_span_weight_beta: float = 0.75
+    enable_cascaded_pcm_pgo: bool = False
+    pose_graph_robust_kernel: str = "huber"  # "huber" | "gnc_tls"
+    pose_graph_gnc_cbar: float = 0.12
+    pose_graph_gnc_stages: int = 8
+    pgo_seq_distortion_guard: bool = False
+    pgo_max_seq_rot_deg: float = 6.0
+    pgo_max_seq_log_scale: float = 0.12
+    # Track 2: Frozen-Pi4-preserving Sim(3)-invariant NeuralLoopFactorNet
+    neural_factor_enabled: bool = False
+    neural_factor_checkpoint: Optional[str] = None
+    neural_factor_prob_thresh: float = 0.55
+    neural_factor_use_odom_cov: bool = True
+    neural_factor_use_loop_cov: bool = True
+    neural_factor_weight_clamp: float = 1.2
 
 
 @dataclass
@@ -411,4 +444,6 @@ def load_config(path: str | Path, overrides: Optional[List[str]] = None) -> Expe
     cfg.weights_path = _resolve_portable_path(cfg.weights_path) or cfg.weights_path
     cfg.output_dir = _resolve_portable_path(cfg.output_dir) or cfg.output_dir
     cfg.ssm_refiner.checkpoint = _resolve_portable_path(cfg.ssm_refiner.checkpoint)
+    cfg.latent_adapter.checkpoint = _resolve_portable_path(cfg.latent_adapter.checkpoint)
+    cfg.sim3.neural_factor_checkpoint = _resolve_portable_path(cfg.sim3.neural_factor_checkpoint)
     return cfg

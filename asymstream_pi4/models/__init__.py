@@ -4,6 +4,16 @@ from .latent_adapter import (
     LatentRecurrentCrossChunkAdapter,
     LatentStateReadBlock,
 )
+from .neural_factor_net import (
+    LOOP_GLOBAL_DIM,
+    LOOP_SPATIAL_CHANNELS,
+    LOOP_SPATIAL_HW,
+    ODOM_FEAT_DIM,
+    LoopPatchCrossVerifier,
+    NeuralLoopFactorNet,
+    OdomUncertaintyNet,
+    load_neural_factor_net_strict,
+)
 from .ssm_refiner import (
     BidirectionalDiagonalSSMBlock,
     CrossChunkDualStateSSMRefiner,
@@ -22,8 +32,15 @@ __all__ = [
     "BidirectionalDiagonalSSMBlock",
     "CrossChunkDualStateSSMRefiner",
     "GatedDeltaNetBlock",
+    "LOOP_GLOBAL_DIM",
+    "LOOP_SPATIAL_CHANNELS",
+    "LOOP_SPATIAL_HW",
     "LatentRecurrentCrossChunkAdapter",
     "LatentStateReadBlock",
+    "LoopPatchCrossVerifier",
+    "NeuralLoopFactorNet",
+    "ODOM_FEAT_DIM",
+    "OdomUncertaintyNet",
     "SelectiveDiagonalSSMBlock",
     "Spatial3DNeighborhoodCoupler",
     "Tier2RefinerLoss",
@@ -31,5 +48,6 @@ __all__ = [
     "build_tier2_refiner_features",
     "compute_propagated_zbuffer_depth_diff",
     "compute_zbuffer_depth_diff",
+    "load_neural_factor_net_strict",
     "parallel_associative_scan",
 ]

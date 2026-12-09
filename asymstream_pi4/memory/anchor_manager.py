@@ -207,6 +207,7 @@ class AnchorManager:
         self.static_chunk_idx: Dict[int, int] = {}
         self.chunk_place_frames: Dict[int, List[int]] = {}
         self.chunk_place_protos: Dict[int, List[np.ndarray]] = {}
+        self.chunk_place_pyramids: Dict[int, List[np.ndarray]] = {}
         self.query_states: Dict[int, QueryAnchorState] = {}
 
     def reset(self) -> None:
@@ -218,6 +219,7 @@ class AnchorManager:
         self.static_chunk_idx.clear()
         self.chunk_place_frames.clear()
         self.chunk_place_protos.clear()
+        self.chunk_place_pyramids.clear()
         self.query_states.clear()
 
     def register_queries(
@@ -436,11 +438,14 @@ class AnchorManager:
         chunk_idx: int,
         frames: Sequence[int],
         protos: Sequence[Optional[np.ndarray]],
+        pyramid_protos: Optional[Sequence[Optional[np.ndarray]]] = None,
     ) -> None:
-        """Archive lightweight 1D DINOv3 place descriptors per chunk (~4 KB/kf CPU, 0 B GPU)."""
+        """Archive lightweight 1D (+ optional 2x2 spatial pyramid) DINOv3 descriptors per chunk."""
         valid_f: List[int] = []
         valid_p: List[np.ndarray] = []
-        for f, p in zip(frames, protos):
+        valid_pyr: List[np.ndarray] = []
+        has_pyr = pyramid_protos is not None and len(pyramid_protos) == len(protos)
+        for idx_i, (f, p) in enumerate(zip(frames, protos)):
             if p is None:
                 continue
             arr = np.asarray(p, dtype=np.float32).reshape(-1)
@@ -448,9 +453,27 @@ class AnchorManager:
             if nrm > 1e-6:
                 valid_f.append(int(f))
                 valid_p.append((arr / nrm).astype(np.float32))
+                if has_pyr and pyramid_protos is not None and pyramid_protos[idx_i] is not None:
+                    pyr = np.asarray(pyramid_protos[idx_i], dtype=np.float32)
+                    if pyr.shape[0] == 4:
+                        pn = np.linalg.norm(pyr, axis=-1, keepdims=True).clip(min=1e-6)
+                        valid_pyr.append((pyr / pn).astype(np.float16))
         if valid_p:
             self.chunk_place_frames[int(chunk_idx)] = valid_f
             self.chunk_place_protos[int(chunk_idx)] = valid_p
+            if len(valid_pyr) == len(valid_p):
+                self.chunk_place_pyramids[int(chunk_idx)] = valid_pyr
+
+    @staticmethod
+    def _pyramid_pair_sim(q_cur: np.ndarray, q_src: np.ndarray) -> float:
+        """2x2 quadrant cosine similarity with horizontal pan tolerance (TL,TR,BL,BR)."""
+        c = q_cur.astype(np.float32)
+        s = q_src.astype(np.float32)
+        direct = float(np.mean(np.sum(c * s, axis=-1)))
+        # Horizontal shift: cur right half vs src left half, or cur left half vs src right half
+        shift_rl = 0.5 * (float(np.dot(c[1], s[0])) + float(np.dot(c[3], s[2])))
+        shift_lr = 0.5 * (float(np.dot(c[0], s[1])) + float(np.dot(c[2], s[3])))
+        return max(direct, shift_rl, shift_lr)
 
     def retrieve_loop_chunks(
         self,
@@ -460,20 +483,31 @@ class AnchorManager:
         cos_thresh: float = 0.78,
         max_hits: int = 1,
         use_max_sim: bool = False,
+        cur_pyramids: Optional[Sequence[Optional[np.ndarray]]] = None,
+        use_pyramid: bool = False,
+        stratified: bool = False,
     ) -> List[Tuple[int, float]]:
-        """Sequence-consistent retrieval over ALL historical chunks (not limited to k_static=4)."""
+        """Sequence-consistent retrieval over ALL historical chunks (with optional pyramid + long-span strata)."""
         valid_cur = []
-        for p in cur_protos:
+        valid_cur_pyr = []
+        has_cur_pyr = bool(use_pyramid and cur_pyramids is not None and len(cur_pyramids) == len(cur_protos))
+        for idx_i, p in enumerate(cur_protos):
             if p is None:
                 continue
             arr = np.asarray(p, dtype=np.float32).reshape(-1)
             nrm = float(np.linalg.norm(arr))
             if nrm > 1e-6:
                 valid_cur.append(arr / nrm)
+                if has_cur_pyr and cur_pyramids is not None and cur_pyramids[idx_i] is not None:
+                    pyr = np.asarray(cur_pyramids[idx_i], dtype=np.float32)
+                    if pyr.shape[0] == 4:
+                        pn = np.linalg.norm(pyr, axis=-1, keepdims=True).clip(min=1e-6)
+                        valid_cur_pyr.append(pyr / pn)
         if not valid_cur or not self.chunk_place_protos:
             return []
 
         cur_mat = np.stack(valid_cur, axis=0)  # [M_cur, C]
+        can_use_pyr = has_cur_pyr and len(valid_cur_pyr) == len(valid_cur)
         min_member_thresh = max(0.0, float(cos_thresh) - 0.08)
         hits: List[Tuple[int, float]] = []
         for src_chunk, src_protos in self.chunk_place_protos.items():
@@ -481,6 +515,13 @@ class AnchorManager:
                 continue
             src_mat = np.stack(src_protos, axis=0)  # [M_src, C]
             sim_mat = np.clip(cur_mat @ src_mat.T, -1.0, 1.0)
+            src_pyrs = self.chunk_place_pyramids.get(src_chunk)
+            if can_use_pyr and src_pyrs is not None and len(src_pyrs) == len(src_protos):
+                pyr_mat = np.empty_like(sim_mat)
+                for ii in range(len(valid_cur_pyr)):
+                    for jj in range(len(src_pyrs)):
+                        pyr_mat[ii, jj] = self._pyramid_pair_sim(valid_cur_pyr[ii], src_pyrs[jj])
+                sim_mat = 0.5 * sim_mat + 0.5 * np.clip(pyr_mat, -1.0, 1.0)
             if use_max_sim:
                 score = float(sim_mat.max())
                 if score >= float(cos_thresh):
@@ -492,7 +533,27 @@ class AnchorManager:
                 if mean_sim >= float(cos_thresh) and min_sim >= min_member_thresh:
                     hits.append((int(src_chunk), mean_sim))
         hits.sort(key=lambda x: -x[1])
-        return hits[: max(1, int(max_hits))]
+        cap = max(1, int(max_hits))
+        if not stratified or cap < 2 or len(hits) <= cap:
+            return hits[:cap]
+
+        # Reserve up to half of slots (at least 1) for long-span historical matches so dense
+        # recent loops cannot starve outer-loop closures on long walks.
+        long_span_gap = max(24, int(current_chunk_idx) // 3)
+        long_quota = max(1, cap // 2)
+        long_hits = [h for h in hits if (int(current_chunk_idx) - h[0]) >= long_span_gap]
+        if not long_hits:
+            return hits[:cap]
+        selected: List[Tuple[int, float]] = list(long_hits[:long_quota])
+        sel_chunks = {h[0] for h in selected}
+        for h in hits:
+            if len(selected) >= cap:
+                break
+            if h[0] not in sel_chunks:
+                selected.append(h)
+                sel_chunks.add(h[0])
+        selected.sort(key=lambda x: -x[1])
+        return selected
 
     def select_covisible_static_anchors(
         self,

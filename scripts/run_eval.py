@@ -99,6 +99,10 @@ def compute_run_provenance(cfg: ExperimentConfig) -> Dict[str, str]:
         la_path = Path(cfg.latent_adapter.checkpoint)
         if la_path.is_file():
             prov["latent_adapter_checkpoint_sha256"] = hashlib.sha256(la_path.read_bytes()).hexdigest()
+    if cfg.sim3.neural_factor_enabled and cfg.sim3.neural_factor_checkpoint:
+        nf_path = Path(cfg.sim3.neural_factor_checkpoint)
+        if nf_path.is_file():
+            prov["neural_factor_checkpoint_sha256"] = hashlib.sha256(nf_path.read_bytes()).hexdigest()
     return prov
 
 

@@ -1,0 +1,12 @@
+# Row 9: Frozen-Pi4-Preserving Sim(3)-Invariant NeuralLoopFactorNet on top of Track 1 (Row 5n)
+# Operates 100% outside frozen Pi4 (zero modification to Pi4 decoder/geometry) on dimensionless cross-half
+# DINOv3 patch-reprojection maps + odometry stitching features, trained across MegaDepth + DL3DV + ScanNet + Waymo.
+base: row5n_patch_gnc_pgo.yaml
+name: row9_neural_factor_pgo
+sim3:
+  neural_factor_enabled: true
+  neural_factor_checkpoint: /workspace/track2_factor_net/best_ema_factor.pt
+  neural_factor_prob_thresh: 0.55
+  neural_factor_use_odom_cov: true
+  neural_factor_use_loop_cov: true
+  neural_factor_weight_clamp: 1.2
