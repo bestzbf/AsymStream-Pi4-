@@ -2032,7 +2032,7 @@ class AsymStreamPi4Pipeline:
                 corr_rot_deg=best_corr_rot_deg,
                 tau_motion=self.cfg.sim3.tau_motion,
             )
-            if self.neural_factor_net is not None and self.cfg.sim3.neural_factor_enabled:
+            if self.neural_factor_net is not None and self.cfg.sim3.neural_factor_enabled and not self.cfg.sim3.neural_factor_soft_fusion:
                 p_loop, info7 = self.neural_factor_net.score_loop(
                     sp_grid, gl_vec, clamp=float(self.cfg.sim3.neural_factor_weight_clamp)
                 )
@@ -2048,65 +2048,20 @@ class AsymStreamPi4Pipeline:
                 if self.cfg.sim3.neural_factor_use_loop_cov:
                     edge_info_diag = info7
             else:
-                base_min_cos = float(self.cfg.sim3.loop_patch_reproj_min_cos)
-                base_min_cos_p75 = float(self.cfg.sim3.loop_patch_reproj_min_cos_p75)
-                base_min_lowe_p75 = float(self.cfg.sim3.loop_patch_min_lowe_p75)
-                base_min_mnn = float(self.cfg.sim3.loop_patch_reproj_min_inlier_frac)
-                is_extended_regime = bool(
-                    is_wide_heading
-                    or best_corr_rot_deg > 25.0
-                    or rel_path_shift > 0.10
-                    or scale_log_diff > base_max_log_s
+                res_fuse = self.evaluate_analytical_and_soft_neural_loop(
+                    p_stats=p_stats,
+                    sp_grid=sp_grid,
+                    gl_vec=gl_vec,
+                    is_wide_heading=is_wide_heading,
+                    best_corr_rot_deg=best_corr_rot_deg,
+                    rel_path_shift=rel_path_shift,
+                    scale_log_diff=scale_log_diff,
+                    base_max_log_s=base_max_log_s,
+                    reject_stats=reject_stats,
                 )
-                if is_extended_regime:
-                    min_cos = (
-                        float(self.cfg.sim3.loop_wide_heading_min_patch_cos)
-                        if is_wide_heading
-                        else base_min_cos
-                    )
-                    min_cos_p75 = (
-                        max(base_min_cos_p75, 0.56) if base_min_cos_p75 > 0.0 else 0.0
-                    )
-                    min_lowe_p75 = base_min_lowe_p75 * (0.75 if is_wide_heading else 1.0)
-                    min_mnn_frac = (
-                        min(base_min_mnn, 0.03) if is_wide_heading else base_min_mnn
-                    )
-                else:
-                    min_cos = max(0.36, base_min_cos - 0.08)
-                    min_cos_p75 = (
-                        max(0.46, base_min_cos_p75 - 0.09)
-                        if base_min_cos_p75 > 0.0
-                        else 0.0
-                    )
-                    min_lowe_p75 = (
-                        max(0.022, base_min_lowe_p75 * 0.55)
-                        if base_min_lowe_p75 > 0.0
-                        else 0.0
-                    )
-                    min_mnn_frac = min(base_min_mnn, 0.03)
-                ok_patch = (
-                    p_stats["reproj_cos_med"] >= min_cos
-                    and (min_cos_p75 <= 0.0 or p_stats["reproj_cos_p75"] >= min_cos_p75)
-                    and p_stats["mnn_geo_inlier_frac"] >= min_mnn_frac
-                    and p_stats["lowe_margin_med"] >= float(self.cfg.sim3.loop_patch_min_lowe_margin)
-                    and (min_lowe_p75 <= 0.0 or p_stats["lowe_margin_p75"] >= min_lowe_p75)
-                    and p_stats["spatial_spread"] >= float(self.cfg.sim3.loop_patch_min_spatial_spread)
-                )
-                if not ok_patch:
-                    if reject_stats is not None:
-                        reject_stats["patch_geo"] = reject_stats.get("patch_geo", 0) + 1
+                if res_fuse is None:
                     return None
-                edge_quality = float(
-                    np.clip(
-                        0.40 * p_stats["reproj_cos_p75"]
-                        + 0.30 * p_stats["reproj_cos_med"]
-                        + 0.15 * min(1.0, p_stats["mnn_geo_inlier_frac"] / 0.25)
-                        + 0.15 * min(1.0, p_stats["lowe_margin_p75"] / 0.08),
-                        0.10,
-                        1.0,
-                    )
-                )
-                edge_weight = float(self.cfg.sim3.loop_subwindow_edge_weight) * (0.5 + edge_quality)
+                edge_weight, edge_quality, edge_info_diag = res_fuse
 
         t_dst_target = corr_dst.compose(chunk_sim3_init[dst_chunk])
         rel_loop = chunk_sim3_init[src_chunk].inverse().compose(t_dst_target)
@@ -2119,6 +2074,104 @@ class AsymStreamPi4Pipeline:
             quality=edge_quality,
             is_loop=True,
         )
+
+    def evaluate_analytical_and_soft_neural_loop(
+        self,
+        p_stats: Dict[str, float],
+        sp_grid: np.ndarray,
+        gl_vec: np.ndarray,
+        is_wide_heading: bool,
+        best_corr_rot_deg: float,
+        rel_path_shift: float,
+        scale_log_diff: float,
+        base_max_log_s: float,
+        reject_stats: Optional[Dict[str, int]] = None,
+    ) -> Optional[Tuple[float, float, Optional[np.ndarray]]]:
+        """Run Track 1 analytical patch-reprojection gate and optional Track 2 soft neural fusion."""
+        base_min_cos = float(self.cfg.sim3.loop_patch_reproj_min_cos)
+        base_min_cos_p75 = float(self.cfg.sim3.loop_patch_reproj_min_cos_p75)
+        base_min_lowe_p75 = float(self.cfg.sim3.loop_patch_min_lowe_p75)
+        base_min_mnn = float(self.cfg.sim3.loop_patch_reproj_min_inlier_frac)
+        is_extended_regime = bool(
+            is_wide_heading
+            or best_corr_rot_deg > 25.0
+            or rel_path_shift > 0.10
+            or scale_log_diff > base_max_log_s
+        )
+        if is_extended_regime:
+            min_cos = (
+                float(self.cfg.sim3.loop_wide_heading_min_patch_cos)
+                if is_wide_heading
+                else base_min_cos
+            )
+            min_cos_p75 = (
+                max(base_min_cos_p75, 0.56) if base_min_cos_p75 > 0.0 else 0.0
+            )
+            min_lowe_p75 = base_min_lowe_p75 * (0.75 if is_wide_heading else 1.0)
+            min_mnn_frac = (
+                min(base_min_mnn, 0.03) if is_wide_heading else base_min_mnn
+            )
+        else:
+            min_cos = max(0.36, base_min_cos - 0.08)
+            min_cos_p75 = (
+                max(0.46, base_min_cos_p75 - 0.09)
+                if base_min_cos_p75 > 0.0
+                else 0.0
+            )
+            min_lowe_p75 = (
+                max(0.022, base_min_lowe_p75 * 0.55)
+                if base_min_lowe_p75 > 0.0
+                else 0.0
+            )
+            min_mnn_frac = min(base_min_mnn, 0.03)
+
+        ok_patch = (
+            p_stats["reproj_cos_med"] >= min_cos
+            and (min_cos_p75 <= 0.0 or p_stats["reproj_cos_p75"] >= min_cos_p75)
+            and p_stats["mnn_geo_inlier_frac"] >= min_mnn_frac
+            and p_stats["lowe_margin_med"] >= float(self.cfg.sim3.loop_patch_min_lowe_margin)
+            and (min_lowe_p75 <= 0.0 or p_stats["lowe_margin_p75"] >= min_lowe_p75)
+            and p_stats["spatial_spread"] >= float(self.cfg.sim3.loop_patch_min_spatial_spread)
+        )
+        if not ok_patch:
+            if reject_stats is not None:
+                reject_stats["patch_geo"] = reject_stats.get("patch_geo", 0) + 1
+            return None
+
+        q_geo = float(
+            np.clip(
+                0.40 * p_stats["reproj_cos_p75"]
+                + 0.30 * p_stats["reproj_cos_med"]
+                + 0.15 * min(1.0, p_stats["mnn_geo_inlier_frac"] / 0.25)
+                + 0.15 * min(1.0, p_stats["lowe_margin_p75"] / 0.08),
+                0.10,
+                1.0,
+            )
+        )
+        edge_quality = q_geo
+        edge_info_diag: Optional[np.ndarray] = None
+        if (
+            self.neural_factor_net is not None
+            and self.cfg.sim3.neural_factor_enabled
+            and self.cfg.sim3.neural_factor_soft_fusion
+        ):
+            p_loop, info7 = self.neural_factor_net.score_loop(
+                sp_grid, gl_vec, clamp=float(self.cfg.sim3.neural_factor_weight_clamp)
+            )
+            soft_min_p = float(self.cfg.sim3.neural_factor_prob_thresh)
+            if soft_min_p > 0.0 and p_loop < soft_min_p:
+                if reject_stats is not None:
+                    reject_stats["neural"] = reject_stats.get("neural", 0) + 1
+                return None
+            alpha = float(np.clip(self.cfg.sim3.neural_factor_quality_alpha, 0.0, 1.0))
+            edge_quality = float(
+                np.clip((1.0 - alpha) * q_geo + alpha * float(p_loop), 0.10, 1.0)
+            )
+            if self.cfg.sim3.neural_factor_use_loop_cov:
+                edge_info_diag = info7
+
+        edge_weight = float(self.cfg.sim3.loop_subwindow_edge_weight) * (0.5 + edge_quality)
+        return edge_weight, edge_quality, edge_info_diag
 
     @torch.inference_mode()
     def run(
@@ -2608,7 +2661,7 @@ class AsymStreamPi4Pipeline:
                         tau_motion=self.cfg.sim3.tau_motion,
                     )
                     odom_info_diag = self.neural_factor_net.score_odom(
-                        od_feat, clamp=float(self.cfg.sim3.neural_factor_weight_clamp)
+                        od_feat, clamp=float(self.cfg.sim3.neural_factor_odom_clamp)
                     )
                 pose_graph_edges.append(
                     Sim3Edge(

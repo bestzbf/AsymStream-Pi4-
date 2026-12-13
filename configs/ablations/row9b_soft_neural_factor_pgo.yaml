@@ -1,0 +1,16 @@
+# Row 9b: Track 2 v2 - Soft-Fused Drift-Invariant NeuralLoopFactorNet on top of Track 1 (Row 5n)
+# Preserves Track 1's analytical two-tier cross-half patch-reprojection gate, uses the drift-augmented
+# neural verifier strictly for soft loop-quality blending + bounded loop-edge uncertainty (no hard
+# OOD rejections, no compliance hinges on sequential odometry edges).
+base: row5n_patch_gnc_pgo.yaml
+name: row9b_soft_neural_factor_pgo
+sim3:
+  neural_factor_enabled: true
+  neural_factor_soft_fusion: true
+  neural_factor_checkpoint: /mnt/zbf/track2_factor_net_v2/best_ema_factor.pt
+  neural_factor_prob_thresh: 0.0
+  neural_factor_quality_alpha: 0.50
+  neural_factor_use_odom_cov: false
+  neural_factor_use_loop_cov: true
+  neural_factor_weight_clamp: 0.50
+  neural_factor_odom_clamp: 0.25

@@ -342,3 +342,95 @@ def test_pgo_safety_guard_span_adaptive_log_scale():
     )
     assert safe_b is False
     assert reason_b == "seq_scale_distortion"
+
+
+def test_soft_fusion_retains_analytical_loops_and_bounds_covariances():
+    cfg = load_config("configs/ablations/row9b_soft_neural_factor_pgo.yaml")
+    # Force an extreme negative bias so a hard gate would reject (p_loop << 0.5),
+    # verifying soft fusion with prob_thresh=0.0 still keeps analytical passes.
+    net = NeuralLoopFactorNet().eval()
+    with torch.no_grad():
+        net.loop_net.loop_head.bias.fill_(-4.0)
+        net.loop_net.prec_head[-1].bias.fill_(5.0)
+        net.odom_net.head[-1].bias.fill_(5.0)
+
+    pipe = AsymStreamPi4Pipeline.__new__(AsymStreamPi4Pipeline)
+    pipe.cfg = cfg
+    pipe.neural_factor_net = net
+
+    sp = np.zeros((LOOP_SPATIAL_CHANNELS, *LOOP_SPATIAL_HW), dtype=np.float32)
+    gl = np.zeros((LOOP_GLOBAL_DIM,), dtype=np.float32)
+    p_stats_good = {
+        "reproj_cos_med": 0.72,
+        "reproj_cos_p75": 0.80,
+        "mnn_geo_inlier_frac": 0.22,
+        "lowe_margin_med": 0.08,
+        "lowe_margin_p75": 0.12,
+        "spatial_spread": 0.40,
+    }
+    rej: dict[str, int] = {}
+    out = pipe.evaluate_analytical_and_soft_neural_loop(
+        p_stats=p_stats_good,
+        sp_grid=sp,
+        gl_vec=gl,
+        is_wide_heading=False,
+        best_corr_rot_deg=5.0,
+        rel_path_shift=0.02,
+        scale_log_diff=0.05,
+        base_max_log_s=0.35,
+        reject_stats=rej,
+    )
+    assert out is not None and rej.get("neural", 0) == 0 and rej.get("patch_geo", 0) == 0
+    edge_weight, edge_quality, info7 = out
+    assert edge_weight > 0.0
+    # Blended quality with p_loop ~= sigmoid(-4.0) < 0.02 must lie strictly below pure q_geo
+    assert 0.10 <= edge_quality < 0.55
+    assert info7 is not None and info7.shape == (7,)
+    cap_loop = float(np.exp(cfg.sim3.neural_factor_weight_clamp))
+    assert np.allclose(info7, np.full(7, cap_loop), atol=1e-4)
+
+    # Analytical failure must still reject cleanly even under soft fusion
+    p_stats_bad = dict(p_stats_good, reproj_cos_med=0.10)
+    out_bad = pipe.evaluate_analytical_and_soft_neural_loop(
+        p_stats=p_stats_bad,
+        sp_grid=sp,
+        gl_vec=gl,
+        is_wide_heading=False,
+        best_corr_rot_deg=5.0,
+        rel_path_shift=0.02,
+        scale_log_diff=0.05,
+        base_max_log_s=0.35,
+        reject_stats=rej,
+    )
+    assert out_bad is None and rej["patch_geo"] == 1
+
+    # Verify odom_clamp bounds score_odom separately from loop weight_clamp
+    assert cfg.sim3.neural_factor_odom_clamp < cfg.sim3.neural_factor_weight_clamp
+    od_feat = np.zeros((ODOM_FEAT_DIM,), dtype=np.float32)
+    odom_info = net.score_odom(od_feat, clamp=cfg.sim3.neural_factor_odom_clamp)
+    cap_odom = float(np.exp(cfg.sim3.neural_factor_odom_clamp))
+    assert np.allclose(odom_info, np.full(7, cap_odom), atol=1e-4)
+
+
+def test_long_horizon_drift_aug_only_perturbs_drift_columns():
+    import sys
+    from pathlib import Path
+
+    scripts_dir = str(Path(__file__).resolve().parents[1] / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    from train_neural_factor_net import apply_long_horizon_drift_aug
+
+    torch.manual_seed(0)
+    gl = torch.full((32, LOOP_GLOBAL_DIM), 0.15, dtype=torch.float32)
+    gl_aug = apply_long_horizon_drift_aug(gl, prob=1.0)
+    assert gl_aug.shape == gl.shape
+    assert torch.allclose(gl_aug[:, :18], gl[:, :18])
+    assert torch.allclose(gl_aug[:, 23:], gl[:, 23:])
+    assert (gl_aug[:, 18] >= 0.15).all() and (gl_aug[:, 18] <= 2.0).all()
+    assert (gl_aug[:, 19] >= 0.15).all() and (gl_aug[:, 19] <= 1.0).all()
+    assert (gl_aug[:, 20] >= 0.15).all() and (gl_aug[:, 20] <= 2.0).all()
+    assert (gl_aug[:, 21] >= 0.0).all() and (gl_aug[:, 21] <= 1.0).all()
+    assert (gl_aug[:, 22] >= 0.35).all() and (gl_aug[:, 22] <= 1.0).all()
+    # At least one drift column strictly changed across batch
+    assert not torch.allclose(gl_aug[:, 18:23], gl[:, 18:23])

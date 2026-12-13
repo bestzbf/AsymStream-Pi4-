@@ -176,10 +176,13 @@ class Sim3Config:
     # Track 2: Frozen-Pi4-preserving Sim(3)-invariant NeuralLoopFactorNet
     neural_factor_enabled: bool = False
     neural_factor_checkpoint: Optional[str] = None
+    neural_factor_soft_fusion: bool = False
+    neural_factor_quality_alpha: float = 0.50
     neural_factor_prob_thresh: float = 0.55
     neural_factor_use_odom_cov: bool = True
     neural_factor_use_loop_cov: bool = True
     neural_factor_weight_clamp: float = 1.2
+    neural_factor_odom_clamp: float = 0.25
 
 
 @dataclass

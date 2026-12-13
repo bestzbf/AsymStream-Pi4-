@@ -55,6 +55,42 @@ def _compute_binary_metrics(y_true: np.ndarray, y_score: np.ndarray) -> Dict[str
     return {"roc_auc": roc_auc, "pr_auc": pr_auc, "fpr95": fpr95, "prec80": prec80}
 
 
+def apply_long_horizon_drift_aug(
+    gl_b: torch.Tensor,
+    prob: float = 0.5,
+    generator: Optional[torch.Generator] = None,
+) -> torch.Tensor:
+    """Symmetrically perturb drift/horizon columns [18..22] to prevent short-horizon shortcuts.
+
+    Applies identical drift perturbations to positives and negatives so the verifier
+    learns from geometric patch-reprojection consistency rather than sequence length
+    or accumulated monocular log-scale drift.
+    """
+    if prob <= 0.0 or gl_b.shape[0] == 0:
+        return gl_b
+    out = gl_b.clone()
+    dev = out.device
+    n = out.shape[0]
+    mask = torch.rand(n, device=dev, generator=generator) < float(prob)
+    if not bool(mask.any()):
+        return out
+    k = int(mask.sum().item())
+    # col 18: scale_log_diff in [0, 2.0]
+    d_scale = torch.rand(k, device=dev, generator=generator) * 1.35
+    out[mask, 18] = (out[mask, 18] + d_scale).clamp(0.0, 2.0)
+    # col 19: corr_rot_deg / 180 in [0, 1.0]
+    d_rot = torch.rand(k, device=dev, generator=generator) * 0.40
+    out[mask, 19] = (out[mask, 19] + d_rot).clamp(0.0, 1.0)
+    # col 20: rel_path_shift in [0, 2.0]
+    d_shift = torch.rand(k, device=dev, generator=generator) * 0.35
+    out[mask, 20] = (out[mask, 20] + d_shift).clamp(0.0, 2.0)
+    # col 21: odom_heading_deg / 180 in [0, 1.0]
+    out[mask, 21] = torch.rand(k, device=dev, generator=generator)
+    # col 22: log1p(chunk_gap) / 6.0 in [0.35, 1.0]
+    out[mask, 22] = 0.35 + torch.rand(k, device=dev, generator=generator) * 0.65
+    return out
+
+
 def _track1_heuristic_score(heur: np.ndarray) -> np.ndarray:
     """Smooth analytical score matching Row 5n's verification signals [cos, mnn_frac, lowe, spread]."""
     cos_v = np.clip((heur[:, 0] - 0.32) / 0.35, 0.0, 1.0)
@@ -92,6 +128,7 @@ def evaluate_split(
     cache: Dict,
     domain_filter: Optional[List[str]] = None,
     device: str = "cuda",
+    loop_prec_clamp: float = 1.2,
 ) -> Dict[str, Dict[str, float]]:
     net.eval()
     domains_all = cache["loop_domain"]
@@ -137,7 +174,7 @@ def evaluate_split(
             err_p = le[pm_t]
             n_sq = (err_p / sig_l).pow(2).clamp(max=25.0)
             nll_loop_base = float((0.5 * n_sq).mean().item())
-            w_p = d_prec_l[pm_t].clamp(-1.2, 1.2)
+            w_p = d_prec_l[pm_t].clamp(-float(loop_prec_clamp), float(loop_prec_clamp))
             nll_loop_net = float((0.5 * (torch.exp(w_p) * n_sq - w_p)).mean().item())
 
         nll_odom_base = 0.0
@@ -178,6 +215,8 @@ def _train_model(
     lr: float = 3e-4,
     seed: int = 42,
     device: str = "cuda",
+    scale_drift_aug: bool = False,
+    loop_prec_clamp: float = 1.2,
 ) -> Tuple[NeuralLoopFactorNet, Dict[str, Dict[str, float]]]:
     torch.manual_seed(seed)
     np.random.seed(seed)
@@ -206,11 +245,17 @@ def _train_model(
     net = NeuralLoopFactorNet(
         spatial_channels=LOOP_SPATIAL_CHANNELS, global_dim=LOOP_GLOBAL_DIM, odom_dim=ODOM_FEAT_DIM
     ).to(device)
+    if scale_drift_aug:
+        norm_gen = torch.Generator(device="cpu")
+        norm_gen.manual_seed(int(seed) + 101)
+        gl_for_norm = apply_long_horizon_drift_aug(gl_tr, prob=0.5, generator=norm_gen)
+    else:
+        gl_for_norm = gl_tr
     net.set_normalization(
         sp_tr.mean(dim=(0, 2, 3)).to(device),
         sp_tr.std(dim=(0, 2, 3)).to(device),
-        gl_tr.mean(dim=0).to(device),
-        gl_tr.std(dim=0).to(device),
+        gl_for_norm.mean(dim=0).to(device),
+        gl_for_norm.std(dim=0).to(device),
         od_f_tr.mean(dim=0).to(device),
         od_f_tr.std(dim=0).to(device),
     )
@@ -246,13 +291,15 @@ def _train_model(
             if random.random() < 0.5:
                 drop_m = (torch.rand(sp_b.shape[0], 1, sp_b.shape[2], sp_b.shape[3], device=device) > 0.10).float()
                 sp_b = sp_b * drop_m
+            if scale_drift_aug:
+                gl_b = apply_long_horizon_drift_aug(gl_b, prob=0.5)
             gl_b = gl_b + 0.015 * torch.randn_like(gl_b)
 
             logits, d_prec_l = net.forward_loop(sp_b, gl_b)
             loss_cls = _focal_bce_with_logits(logits, lb_b, gamma=1.5)
             pos_m = lb_b > 0.5
             loss_l_prec = (
-                _heteroscedastic_nll(d_prec_l[pos_m], er_b[pos_m], sig_l, reg_w=0.05, clamp=1.2)
+                _heteroscedastic_nll(d_prec_l[pos_m], er_b[pos_m], sig_l, reg_w=0.05, clamp=float(loop_prec_clamp))
                 if pos_m.any()
                 else torch.zeros((), device=device)
             )
@@ -275,7 +322,13 @@ def _train_model(
         sched.step()
 
         # Validate on held-out val domains
-        val_m = evaluate_split(ema_net, val_cache, domain_filter=val_domains, device=device)
+        val_m = evaluate_split(
+            ema_net,
+            val_cache,
+            domain_filter=val_domains,
+            device=device,
+            loop_prec_clamp=loop_prec_clamp,
+        )
         all_m = val_m.get("ALL", {})
         sc = float(all_m.get("net_pr_auc", 0.0)) - 0.5 * float(all_m.get("net_fpr95", 1.0))
         if sc > best_score:
@@ -303,7 +356,13 @@ def _train_model(
                 best_lt = float(lt)
         ema_net.log_temp_loop.fill_(best_lt)
 
-    final_metrics = evaluate_split(ema_net, val_cache, domain_filter=val_domains, device=device)
+    final_metrics = evaluate_split(
+        ema_net,
+        val_cache,
+        domain_filter=val_domains,
+        device=device,
+        loop_prec_clamp=loop_prec_clamp,
+    )
     return ema_net, final_metrics
 
 
@@ -315,6 +374,8 @@ def main() -> None:
     parser.add_argument("--batch-size", type=int, default=128)
     parser.add_argument("--lr", type=float, default=3e-4)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--scale-drift-aug", action="store_true")
+    parser.add_argument("--loop-prec-clamp", type=float, default=1.2)
     args = parser.parse_args()
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -342,6 +403,8 @@ def main() -> None:
             lr=args.lr,
             seed=args.seed,
             device=device,
+            scale_drift_aug=args.scale_drift_aug,
+            loop_prec_clamp=args.loop_prec_clamp,
         )
         h_stats = m_unseen.get(held_out, {})
         lodo_report[f"held_out_{held_out}"] = h_stats
@@ -364,6 +427,8 @@ def main() -> None:
         lr=args.lr,
         seed=args.seed,
         device=device,
+        scale_drift_aug=args.scale_drift_aug,
+        loop_prec_clamp=args.loop_prec_clamp,
     )
     print("\n=== UNSEEN VALIDATION DOMAINS (Full 4-Domain Model vs Track 1 Analytical) ===")
     domains_beaten = 0
@@ -380,8 +445,39 @@ def main() -> None:
             f"NLL_odom {st['nll_odom_base']:.3f}->{st['nll_odom_net']:.3f}"
         )
 
+    # Deterministic synthetic long-horizon drift OOD check on val_cache
+    val_cache_drift = dict(val_cache)
+    gl_drift = val_cache["loop_global"].clone()
+    gl_drift[:, 18] = (gl_drift[:, 18] + 0.85).clamp(0.0, 2.0)
+    gl_drift[:, 19] = (gl_drift[:, 19] + 0.20).clamp(0.0, 1.0)
+    gl_drift[:, 20] = (gl_drift[:, 20] + 0.20).clamp(0.0, 2.0)
+    gl_drift[:, 22] = 0.85
+    val_cache_drift["loop_global"] = gl_drift
+    drift_ood_val = evaluate_split(
+        full_net,
+        val_cache_drift,
+        domain_filter=val_domains_all,
+        device=device,
+        loop_prec_clamp=args.loop_prec_clamp,
+    )
+    dr_all = drift_ood_val.get("ALL", {})
+    if dr_all:
+        print(
+            f"[DRIFT_OOD_VAL ALL] ROC={dr_all.get('net_roc_auc',0):.4f} (t1 {dr_all.get('t1_roc_auc',0):.4f}) | "
+            f"PR={dr_all.get('net_pr_auc',0):.4f} (t1 {dr_all.get('t1_pr_auc',0):.4f}) | "
+            f"FPR95={dr_all.get('net_fpr95',1):.4f} (t1 {dr_all.get('t1_fpr95',1):.4f})"
+        )
+
     gate_passed = (len(val_domains_all) == 0) or (domains_beaten >= min(3, len(val_domains_all)))
-    audit = {"lodo": lodo_report, "unseen_val": val_metrics, "domains_beaten": domains_beaten, "gate_passed": gate_passed}
+    audit = {
+        "lodo": lodo_report,
+        "unseen_val": val_metrics,
+        "drift_ood_val": drift_ood_val,
+        "domains_beaten": domains_beaten,
+        "gate_passed": gate_passed,
+        "scale_drift_aug": bool(args.scale_drift_aug),
+        "loop_prec_clamp": float(args.loop_prec_clamp),
+    }
     (odir / "lodo_audit.json").write_text(json.dumps(audit, indent=2))
 
     ckpt_path = odir / "best_ema_factor.pt"
