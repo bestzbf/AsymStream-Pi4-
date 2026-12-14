@@ -1,0 +1,7 @@
+# Row 9c: Track 2 v3 Mega - 9-Domain Drift-Invariant Soft-Fused NeuralLoopFactorNet on top of Track 1 (Row 5n)
+# Scales training from 4 domains (3,888 loops) to 9 diverse domains (7,986 loops, zero test/Oxford leakage)
+# while keeping Track 1's analytical patch-reprojection gate and soft bounded uncertainty fusion.
+base: row9b_soft_neural_factor_pgo.yaml
+name: row9c_mega_neural_factor_pgo
+sim3:
+  neural_factor_checkpoint: /mnt/zbf/track2_factor_net_v3_mega/best_ema_factor.pt

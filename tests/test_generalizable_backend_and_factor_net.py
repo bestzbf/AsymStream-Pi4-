@@ -434,3 +434,49 @@ def test_long_horizon_drift_aug_only_perturbs_drift_columns():
     assert (gl_aug[:, 22] >= 0.35).all() and (gl_aug[:, 22] <= 1.0).all()
     # At least one drift column strictly changed across batch
     assert not torch.allclose(gl_aug[:, 18:23], gl[:, 18:23])
+
+
+def test_extract_mugen_mega_preset_disjoint_domains():
+    """Verify mega preset exposes 9 train / 5 val domains with zero split or slice overlap."""
+    from pathlib import Path
+    from scripts.extract_mugen_factor_cache import _is_unordered_domain, build_domain_specs
+
+    mroot = Path("/data7/mugen")
+    tr_def, va_def = build_domain_specs("default", mroot, None, None)
+    assert len(tr_def) == 4 and len(va_def) == 3
+
+    tr_mega, va_mega = build_domain_specs("mega", mroot, None, None)
+    assert len(tr_mega) == 9 and len(va_mega) == 5
+
+    tr_map = {row[0]: row for row in tr_mega}
+    va_map = {row[0]: row for row in va_mega}
+    for base in ("megadepth", "dl3dv", "mapillary"):
+        t_row = tr_map[base]
+        v_row = va_map[f"{base}_val"]
+        assert t_row[1] == v_row[1] and t_row[2] == v_row[2] == "train"
+        assert t_row[3][1] <= v_row[3][0]
+
+    for base in ("scannetpp", "waymo"):
+        assert tr_map[base][2] == "train"
+        assert va_map[f"{base}_val"][2] == "test"
+
+    for name in ("megadepth", "blended_mvg", "mapillary"):
+        assert _is_unordered_domain(name) is True
+    for name in ("dl3dv", "scannet", "waymo", "vkitti", "wildrgbd"):
+        assert _is_unordered_domain(name) is False
+
+
+def test_row9c_mega_config_loads_soft_fusion_defaults():
+    """Verify Row 9c inherits Track 2 v2 soft-fusion invariants and points to v3 Mega weights."""
+    from pathlib import Path
+    from asymstream_pi4.config import load_config
+
+    cfg_path = Path(__file__).resolve().parents[1] / "configs/ablations/row9c_mega_neural_factor_pgo.yaml"
+    cfg = load_config(cfg_path)
+    assert cfg.name == "row9c_mega_neural_factor_pgo"
+    assert cfg.sim3.neural_factor_enabled is True
+    assert cfg.sim3.neural_factor_soft_fusion is True
+    assert cfg.sim3.neural_factor_prob_thresh == 0.0
+    assert cfg.sim3.neural_factor_use_odom_cov is False
+    assert cfg.sim3.neural_factor_weight_clamp == 0.5
+    assert cfg.sim3.neural_factor_checkpoint.endswith("track2_factor_net_v3_mega/best_ema_factor.pt")

@@ -146,6 +146,11 @@ def _sanity_check_w2c_depth(
         )
 
 
+def _is_unordered_domain(domain_name: str) -> bool:
+    """Return True for phototourism / wide-baseline unordered multi-view datasets."""
+    return domain_name.startswith(("megadepth", "blended_mvg", "mapillary"))
+
+
 def _sample_scene_frames(
     h5_grp: h5py.Group,
     cam_stride: int,
@@ -235,7 +240,7 @@ def _extract_domain_split(
 
         for s_i, sc_id in enumerate(cand_keys):
             try:
-                is_phototourism = domain_name.startswith("megadepth")
+                is_phototourism = _is_unordered_domain(domain_name)
                 loaded = _sample_scene_frames(
                     f[split][sc_id],
                     cam_stride=cam_stride,
@@ -291,7 +296,7 @@ def _extract_domain_split(
                 }
 
             # 1) Sequential odometry stitching samples (video domains only, not unordered phototourism)
-            odom_picks = [] if domain_name.startswith("megadepth") else list(range(1, n_chunks))
+            odom_picks = [] if _is_unordered_domain(domain_name) else list(range(1, n_chunks))
             if len(odom_picks) > max_odom_per_scene:
                 odom_picks = sorted(rng.sample(odom_picks, max_odom_per_scene))
             for k in odom_picks:
@@ -510,13 +515,65 @@ def _pack_records(
     }
 
 
+def build_domain_specs(
+    preset: str,
+    mroot: Path,
+    max_scenes_override: Optional[int],
+    val_scenes_override: Optional[int],
+) -> Tuple[List[Tuple[Any, ...]], List[Tuple[Any, ...]]]:
+    """Return (train_specs, val_specs) with zero test-split leakage across domains."""
+    if preset == "default":
+        msc = 90 if max_scenes_override is None else int(max_scenes_override)
+        vsc = 25 if val_scenes_override is None else int(val_scenes_override)
+        return (
+            [
+                ("megadepth", str(mroot / "megadepth.h5"), "train", (0, 170), 1, 1, 150.0, msc),
+                ("dl3dv", str(mroot / "dl3dv.h5"), "train", (0, 1200), 1, 1, 120.0, msc),
+                ("scannet", str(mroot / "scannet.h5"), "train", (0, -1), 1, 2, 25.0, msc),
+                ("waymo", str(mroot / "waymo.h5"), "train", (0, -1), 5, 1, 150.0, msc),
+            ],
+            [
+                ("megadepth_val", str(mroot / "megadepth.h5"), "train", (170, 213), 1, 1, 150.0, vsc),
+                ("dl3dv_val", str(mroot / "dl3dv.h5"), "train", (1200, 1400), 1, 1, 120.0, vsc),
+                ("scannetpp_val", str(mroot / "scannetpp.h5"), "test", (0, -1), 1, 1, 25.0, vsc),
+            ],
+        )
+    if preset == "mega":
+        def _cap(n: int, ov: Optional[int]) -> int:
+            return n if ov is None else int(ov)
+
+        return (
+            [
+                ("megadepth", str(mroot / "megadepth.h5"), "train", (0, 170), 1, 1, 150.0, _cap(150, max_scenes_override)),
+                ("dl3dv", str(mroot / "dl3dv.h5"), "train", (0, 1200), 1, 1, 120.0, _cap(200, max_scenes_override)),
+                ("scannet", str(mroot / "scannet.h5"), "train", (0, -1), 1, 2, 25.0, _cap(180, max_scenes_override)),
+                ("waymo", str(mroot / "waymo.h5"), "train", (0, -1), 5, 1, 150.0, _cap(180, max_scenes_override)),
+                ("blended_mvg", str(mroot / "blended_mvg.h5"), "train", (0, -1), 1, 1, 150.0, _cap(180, max_scenes_override)),
+                # mapillary/test contains static identity extrinsics; split mapillary/train disjointly at 0:50 vs 50:74
+                ("mapillary", str(mroot / "mapillary.h5"), "train", (0, 50), 1, 1, 150.0, _cap(50, max_scenes_override)),
+                ("scannetpp", str(mroot / "scannetpp.h5"), "train", (0, -1), 1, 2, 25.0, _cap(180, max_scenes_override)),
+                ("vkitti", str(mroot / "vkitti.h5"), "train", (0, -1), 1, 2, 150.0, _cap(50, max_scenes_override)),
+                ("wildrgbd", str(mroot / "wildrgbd.h5"), "train", (0, -1), 1, 2, 25.0, _cap(150, max_scenes_override)),
+            ],
+            [
+                ("megadepth_val", str(mroot / "megadepth.h5"), "train", (170, 213), 1, 1, 150.0, _cap(43, val_scenes_override)),
+                ("dl3dv_val", str(mroot / "dl3dv.h5"), "train", (1200, 1400), 1, 1, 120.0, _cap(40, val_scenes_override)),
+                ("scannetpp_val", str(mroot / "scannetpp.h5"), "test", (0, -1), 1, 1, 25.0, _cap(50, val_scenes_override)),
+                ("mapillary_val", str(mroot / "mapillary.h5"), "train", (50, 74), 1, 1, 150.0, _cap(24, val_scenes_override)),
+                ("waymo_val", str(mroot / "waymo.h5"), "test", (0, -1), 5, 1, 150.0, _cap(40, val_scenes_override)),
+            ],
+        )
+    raise ValueError(f"Unknown preset: {preset}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", type=str, default="configs/ablations/row5n_patch_gnc_pgo.yaml")
     parser.add_argument("--out-dir", type=str, default="/workspace/track2_factor_cache")
     parser.add_argument("--mugen-root", type=str, default="/data7/mugen")
-    parser.add_argument("--max-scenes-per-domain", type=int, default=90)
-    parser.add_argument("--val-scenes-per-domain", type=int, default=25)
+    parser.add_argument("--preset", type=str, default="default", choices=["default", "mega"])
+    parser.add_argument("--max-scenes-per-domain", type=int, default=None)
+    parser.add_argument("--val-scenes-per-domain", type=int, default=None)
     parser.add_argument("--max-frames", type=int, default=128)
     parser.add_argument("--domains", type=str, default="")
     parser.add_argument("--shard-name", type=str, default="")
@@ -561,17 +618,9 @@ def main() -> None:
     sanity_checked: set[str] = set()
     domain_filter = {d.strip() for d in args.domains.split(",") if d.strip()}
 
-    train_specs = [
-        ("megadepth", str(mroot / "megadepth.h5"), "train", (0, 170), 1, 1, 150.0, args.max_scenes_per_domain),
-        ("dl3dv", str(mroot / "dl3dv.h5"), "train", (0, 1200), 1, 1, 120.0, args.max_scenes_per_domain),
-        ("scannet", str(mroot / "scannet.h5"), "train", (0, -1), 1, 2, 25.0, args.max_scenes_per_domain),
-        ("waymo", str(mroot / "waymo.h5"), "train", (0, -1), 5, 1, 150.0, args.max_scenes_per_domain),
-    ]
-    val_specs = [
-        ("megadepth_val", str(mroot / "megadepth.h5"), "train", (170, 213), 1, 1, 150.0, args.val_scenes_per_domain),
-        ("dl3dv_val", str(mroot / "dl3dv.h5"), "train", (1200, 1400), 1, 1, 120.0, args.val_scenes_per_domain),
-        ("scannetpp_val", str(mroot / "scannetpp.h5"), "test", (0, -1), 1, 1, 25.0, args.val_scenes_per_domain),
-    ]
+    train_specs, val_specs = build_domain_specs(
+        args.preset, mroot, args.max_scenes_per_domain, args.val_scenes_per_domain
+    )
 
     train_loops = []
     train_odoms = []
